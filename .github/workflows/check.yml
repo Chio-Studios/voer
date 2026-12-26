@@ -5,6 +5,7 @@ on:
     branches: [main]
   # Never pull_request_target: code from outside must not come near secrets or write access.
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
