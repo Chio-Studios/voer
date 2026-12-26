@@ -75,6 +75,24 @@
     box-shadow: none;
     animation: none;
 }
+.master[data-side='right'] {
+    inset: var(--gap) var(--gap) var(--gap) auto;
+    box-shadow: -24px 0 60px var(--shadow);
+    animation-name: slide-left;
+}
+.master[data-side='right'][data-pinned] {
+    order: 1;
+    inset: auto;
+    margin: var(--gap) var(--gap) var(--gap) 0;
+    box-shadow: none;
+    animation: none;
+}
+/* The notepads make room and open on the other side */
+.master[data-side='right'] ~ .pads {
+    inset: var(--gap) auto var(--gap) var(--gap);
+    box-shadow: 24px 0 60px var(--shadow);
+    animation-name: slide;
+}
 .master-preview {
     position: absolute;
     top: 0;
@@ -84,6 +102,10 @@
     width: max(360px, calc(100vw - 100% - 3 * var(--gap)));
     background: var(--bg);
     border-radius: var(--island);
+}
+.master[data-side='right'] > .master-preview {
+    right: calc(100% + var(--gap));
+    left: auto;
 }
 .master-preview > .panel {
     flex: 1;

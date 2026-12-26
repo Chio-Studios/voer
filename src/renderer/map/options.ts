@@ -5,6 +5,7 @@ import type { NodeKind, SortKey } from './graph.ts';
 import { t } from '../../texts/index.ts';
 
 export type Layout = 'map' | 'orbit' | 'matrix' | 'table';
+export type MasterSide = 'left' | 'right';
 export type TableKind = Exclude<NodeKind, 'folder' | 'tool'>;
 
 export interface MapOptions {
@@ -44,6 +45,8 @@ export interface MapOptions {
     hearsAll: boolean;
     /** The camera move when the app starts. */
     intro: boolean;
+    /** Where the master opens. */
+    masterSide: MasterSide;
     /** Cards moved by hand, as a share of the area. */
     moved: Record<string, { x: number; y: number }>;
 }
@@ -71,7 +74,7 @@ export function sortsFor({ layout, table }: Pick<MapOptions, 'layout' | 'table'>
     return sorts().flatMap(([key]): [SortKey, string][] => (names[key] ? [[key, names[key]]] : []));
 }
 
-const DEFAULTS: MapOptions = { layout: 'map', sort: 'recent', table: 'session', filter: '', tasks: true, taskOrder: 'important', taskFilter: 'all', showsUpdates: false, notes: false, ended: true, hub: '', lens: true, aperture: 170, speed: 14, autopilot: false, widgetsIn: ['map', 'table'], pack: 'flight', volume: 75, space: 48, bass: 1.5, hearsAll: true, intro: true, moved: {} };
+const DEFAULTS: MapOptions = { layout: 'map', sort: 'recent', table: 'session', filter: '', tasks: true, taskOrder: 'important', taskFilter: 'all', showsUpdates: false, notes: false, ended: true, hub: '', lens: true, aperture: 170, speed: 14, autopilot: false, widgetsIn: ['map', 'table'], pack: 'flight', volume: 75, space: 48, bass: 1.5, hearsAll: true, intro: true, masterSide: 'left', moved: {} };
 const KEY = 'map-options';
 
 function load(): MapOptions {
