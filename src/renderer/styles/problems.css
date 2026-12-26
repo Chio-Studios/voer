@@ -1,0 +1,128 @@
+/* Loading: line at the title, placeholders in the content */
+.widget > header {
+    position: relative;
+}
+.widget[data-loading] > header::after,
+.loading-line::before {
+    content: '';
+    background: linear-gradient(90deg, transparent, var(--own, var(--accent)), transparent);
+    background-size: 45% 100%;
+    background-repeat: no-repeat;
+    animation: sweep 1.1s ease-in-out infinite;
+}
+.widget[data-loading] > header::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+}
+.loading-line::before {
+    display: inline-block;
+    width: 46px;
+    height: 2px;
+    margin-right: 9px;
+    vertical-align: middle;
+}
+@keyframes sweep {
+    from {
+        background-position: -80% 0;
+    }
+    to {
+        background-position: 180% 0;
+    }
+}
+.loading {
+    display: grid;
+    gap: 13px;
+    padding: 14px 12px;
+}
+.loading > div {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.loading i {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.loading span {
+    height: 9px;
+    border-radius: var(--island);
+}
+.loading i,
+.loading span,
+.loading-word {
+    background: linear-gradient(90deg, var(--border) 25%, var(--strong) 50%, var(--border) 75%);
+    background-size: 300% 100%;
+    animation: shimmer 1.5s linear infinite;
+}
+.loading-word {
+    display: inline-block;
+    width: 90px;
+    height: 22px;
+    border-radius: var(--island);
+}
+@keyframes shimmer {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: -50% 0;
+    }
+}
+
+.problems {
+    padding: 10px 12px;
+    font-size: 13px;
+}
+.problems ul {
+    display: grid;
+    gap: 10px;
+}
+.problems li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 10px;
+    padding: 10px 12px;
+    background: color-mix(in srgb, var(--alert) 8%, transparent);
+    border-left: 3px solid var(--alert);
+    list-style: none;
+}
+.problems li > :not(b, small) {
+    grid-column: 1 / -1;
+}
+.problems p {
+    margin: 0;
+    color: var(--fg2);
+}
+.problems small,
+.problems .problems-times,
+.problems summary {
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.problems details {
+    padding: 0;
+    border: 0;
+}
+.problems pre {
+    margin: 6px 0 0;
+    font: 11px/1.5 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.problems .problems-times {
+    margin-top: 10px;
+}
+.problems-fine .dot {
+    display: inline-block;
+    margin-right: 6px;
+    background: var(--green);
+}
+.settings .problems ul {
+    margin: 0;
+    padding: 0;
+}

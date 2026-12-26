@@ -1,0 +1,374 @@
+.body {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 12px;
+}
+.head {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    flex: none;
+    font: 10.5px/16px var(--mono);
+    color: var(--fg3);
+    white-space: nowrap;
+}
+.primary .eyebrow,
+.asks .eyebrow,
+.done .eyebrow {
+    color: var(--tone);
+}
+.card.stuck .eyebrow {
+    color: var(--alert);
+}
+.card.finished .eyebrow {
+    color: var(--green);
+}
+.head .tag {
+    display: none;
+    margin-left: auto;
+    max-width: 55%;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: 1px solid var(--strong);
+    color: var(--fg2);
+}
+.card .title {
+    flex: none;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.card .meta,
+.card .foot {
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.card .foot {
+    margin-top: auto;
+}
+.card .claim {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--fg2);
+    font-size: 12.5px;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+.card.folder .claim,
+.card.note .claim {
+    -webkit-line-clamp: 7;
+    white-space: pre-line;
+}
+.caption {
+    margin-bottom: 5px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border);
+    font: 10.5px var(--mono);
+    color: var(--fg3);
+}
+.track {
+    display: block;
+    height: 3px;
+    overflow: hidden;
+    background: var(--border);
+}
+.track i {
+    display: block;
+    height: 100%;
+    background: var(--fg3);
+    transform-origin: left;
+    animation: grow 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.top > .track i,
+.primary .factors .track i {
+    background: var(--tone);
+}
+@keyframes grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+@keyframes print {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0);
+    }
+}
+.mix,
+.wide,
+.factors {
+    flex: none;
+}
+.factors > div,
+.rows5 > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px 42px;
+    gap: 10px;
+    align-items: center;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--fg2);
+}
+.factors span:first-child,
+.rows5 span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.factors b,
+.rows5 b {
+    font: 500 11px var(--mono);
+    text-align: right;
+    color: var(--fg);
+}
+.card-rows {
+    flex: none;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+}
+.card-rows > div {
+    display: grid;
+    grid-template-columns: 13px minmax(0, 1fr) auto;
+    gap: 9px;
+    align-items: center;
+    font-size: 12px;
+    line-height: 21px;
+    color: var(--fg2);
+}
+.card-rows .glyph {
+    stroke: var(--fg3);
+}
+.card-rows span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.card-rows b {
+    font: 500 11px var(--mono);
+    color: var(--fg);
+}
+.card-dots {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+}
+.card-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tint);
+}
+@container card (min-width: 150px) and (min-height: 100px) {
+    .card-dots {
+        display: none;
+    }
+}
+.wide {
+    grid-template-columns: 190px minmax(0, 420px);
+    gap: 26px;
+    align-items: center;
+}
+.radar {
+    width: 100%;
+}
+.radar .web {
+    fill: none;
+    stroke: var(--strong);
+    stroke-width: 0.75;
+}
+.radar .shape {
+    fill: color-mix(in srgb, var(--tone) 18%, transparent);
+    stroke: var(--tone);
+    stroke-width: 1.4;
+}
+.radar text {
+    font: 8px var(--mono);
+    fill: var(--fg3);
+    text-anchor: middle;
+}
+
+.lod1,
+.lod2,
+.lod3,
+.lod4 {
+    display: none !important;
+}
+@container card (max-height: 51px) {
+    .body {
+        display: none;
+    }
+    .line-view {
+        display: flex;
+    }
+}
+@container card (max-width: 72px) {
+    .body,
+    .line-view {
+        display: none;
+    }
+}
+@container card (max-width: 110px) {
+    .line-view .micro {
+        display: none;
+    }
+}
+@container card (max-height: 72px) {
+    .body {
+        gap: 1px;
+        padding: 5px 10px;
+    }
+    .card .title,
+    .title {
+        -webkit-line-clamp: 1 !important;
+        font-size: 12px;
+    }
+}
+@container card (min-width: 420px) and (max-height: 51px) {
+    .line-title {
+        flex: 0 0 34%;
+    }
+    .line-pill,
+    .line-tag {
+        display: block;
+    }
+    .line-claim {
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .line-tag {
+        flex: 0 0 104px;
+        text-align: right;
+    }
+}
+@container card (min-width: 760px) and (max-height: 51px) {
+    .line-pill {
+        flex: 0 0 84px;
+        text-align: center;
+    }
+    .line-meta {
+        display: block;
+        flex: 0 0 170px;
+        color: var(--fg2);
+    }
+}
+@container card (min-width: 150px) and (min-height: 112px) {
+    .lod1 {
+        display: block !important;
+        animation: print 0.24s steps(18) backwards;
+    }
+    .claim.lod1 {
+        display: -webkit-box !important;
+    }
+    .title {
+        font-size: 15px;
+        animation: print 0.17s steps(14) backwards;
+    }
+}
+@container card (min-width: 210px) and (min-height: 112px) {
+    .head .tag {
+        display: block;
+    }
+}
+@container card (min-width: 150px) and (min-height: 160px) {
+    .lod2 {
+        display: block !important;
+    }
+}
+@container card (min-width: 260px) and (min-height: 236px) {
+    .lod3 {
+        display: block !important;
+    }
+}
+@container card (min-width: 620px) and (min-height: 380px) {
+    .body {
+        gap: 16px;
+        padding: 28px 34px;
+    }
+    .title {
+        font-size: 28px;
+    }
+    .card .claim,
+    .claim {
+        font-size: 16px !important;
+        -webkit-line-clamp: 6 !important;
+    }
+    .lod2.mix:not(.days) {
+        display: none !important;
+    }
+    .days-chart {
+        height: 130px;
+    }
+    .lod4 {
+        display: grid !important;
+    }
+    .factors {
+        max-width: 636px;
+    }
+}
+/* If a project has a lot to say, there is only enough height for the history later on. */
+@container card (max-height: 300px) {
+    .body:has(.card-rows > div:nth-child(3)) > .mix.days {
+        display: none !important;
+    }
+}
+/* Unfolded table row: wide and flat, hence two columns. */
+@container card (min-width: 620px) and (min-height: 120px) and (max-height: 379px) {
+    .body {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        grid-auto-rows: min-content;
+        column-gap: 34px;
+        padding: 14px 18px;
+    }
+    .head,
+    .title,
+    .foot {
+        grid-column: 1 / -1;
+    }
+    .title {
+        font-size: 19px;
+    }
+    .meta,
+    .claim {
+        grid-column: 1;
+    }
+    .card .claim,
+    .claim {
+        -webkit-line-clamp: 6 !important;
+    }
+    .mix {
+        grid-column: 2;
+        grid-row: 3 / span 2;
+    }
+    .factors {
+        grid-column: 2;
+    }
+    .caption {
+        padding-top: 0;
+        border: 0;
+    }
+    .foot {
+        position: absolute;
+        right: 18px;
+        bottom: 12px;
+        left: 18px;
+    }
+}

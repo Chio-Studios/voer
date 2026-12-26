@@ -1,0 +1,124 @@
+# Set a tag such as v1.2.0 on main. The tag waits for approval in the environment “release”, afterwards a draft with the
+# signed app is there. People and the app itself only see it once someone publishes the draft.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Everything that runs code of other packages happens here, without any secret.
+  build:
+    if: github.repository == 'Chio-Studios/voer'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: The tag belongs to the version and is on main
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      # Node no longer brings corepack along.
+      - run: npm install -g "$(node -p "require('./package.json').packageManager")"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm gates
+      - run: node scripts/make-app.mjs --public
+      # As an archive, because single files would lose their rights and links.
+      - run: tar -czf "$RUNNER_TEMP/app.tgz" -C release.noindex Voer.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 1
+
+  # Only scripts of this repo and tools from Apple run next to the secrets, no installed package.
+  sign:
+    if: github.repository == 'Chio-Studios/voer'
+    needs: build
+    runs-on: macos-latest
+    environment: release
+    # Apple usually takes minutes, sometimes much longer.
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: ${{ runner.temp }}
+      - run: mkdir -p release.noindex && tar -xzf "$RUNNER_TEMP/app.tgz" -C release.noindex
+      - name: Keychain for this run
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          umask 077
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(openssl rand -hex 24)"
+          printf '%s' "$MAC_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain"
+      - name: Sign, have Apple check it, pack
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/key.p8"
+          printf '%s' "$APPLE_API_KEY" > "$APPLE_API_KEY_PATH"
+          unset APPLE_API_KEY
+          node scripts/release.mjs --app=release.noindex/Voer.app
+      - name: Clean up
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/key.p8" "$RUNNER_TEMP/certificate.p12"
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upload
+          path: release.noindex/upload
+          retention-days: 7
+
+  draft:
+    if: github.repository == 'Chio-Studios/voer'
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upload
+          path: upload
+      - name: Draft with the files, published by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd upload
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Vör ${GITHUB_REF_NAME#v}" --notes-file NOTES.md ./*.dmg ./*.zip SHA256SUMS.txt

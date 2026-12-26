@@ -1,0 +1,114 @@
+.slideshow {
+    position: relative;
+    height: 100%;
+    background: var(--bg);
+}
+.slideshow img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: arrive 0.8s ease-out;
+}
+@keyframes arrive {
+    from {
+        opacity: 0;
+    }
+}
+.slideshow[data-fill] img {
+    object-fit: cover;
+}
+.slideshow > div {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 8px 8px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 85%, transparent));
+    font: 11px var(--mono);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.slideshow:hover > div,
+.slideshow:focus-within > div {
+    opacity: 1;
+}
+.slideshow button {
+    padding: 2px 9px;
+    background: var(--surface);
+    font-size: 12px;
+}
+
+.blocks {
+    display: grid;
+    gap: 4px;
+    padding: 6px 0;
+}
+.blocks > p:not(.quiet) {
+    margin: 6px 12px;
+    white-space: pre-line;
+    color: var(--fg2);
+}
+.blocks > button {
+    margin: 2px 12px;
+}
+.block-value {
+    display: grid;
+    padding: 6px 12px;
+    color: var(--fg2);
+    font-size: 12.5px;
+}
+.block-value strong {
+    font: 600 30px/1.2 var(--sans);
+    color: var(--fg);
+}
+.block-value svg {
+    width: 100%;
+    height: 38px;
+}
+.block-value polyline {
+    fill: none;
+    stroke: var(--own);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+.block-list li {
+    padding: 4px 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+}
+.block-command summary {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.block-command summary small {
+    margin: 0 auto 0 0 !important;
+}
+.block-command .dot {
+    background: var(--strong);
+}
+.block-command[data-state='running'] .dot {
+    background: var(--accent);
+    animation: pulse 1.6s infinite;
+}
+.block-command[data-state='ok'] .dot {
+    background: var(--green);
+}
+.block-command[data-state='failed'] .dot {
+    background: var(--alert);
+}
+.block-command pre {
+    max-height: 220px;
+    margin: 8px 0 0;
+    padding: 9px;
+    overflow: auto;
+    background: var(--bg);
+    font: 11px/1.5 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

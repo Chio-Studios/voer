@@ -1,0 +1,65 @@
+.modal.away {
+    width: min(1010px, 94vw);
+}
+.away > header h2 {
+    font-size: 20px;
+}
+.away > header small {
+    font: 13px var(--mono);
+    color: var(--fg3);
+}
+.away > header button {
+    margin-left: auto;
+}
+.away-parts {
+    flex: 1;
+    min-height: 0;
+}
+.away h3 {
+    margin: 0;
+    padding: 16px 24px 6px;
+    font-size: 14px;
+    color: var(--fg2);
+}
+.away li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 24px;
+}
+.away li + li {
+    border-top: 1px solid var(--border);
+}
+.away li > .dot {
+    align-self: start;
+    margin-top: 6px;
+    background: var(--accent);
+}
+.away li[data-kind='asks'] > .dot,
+.away li[data-kind='stuck'] > .dot {
+    background: var(--alert);
+}
+.away li[data-kind='finished'] > .dot {
+    background: var(--green);
+}
+.away li b {
+    margin-right: 10px;
+    font-size: 15px;
+    color: var(--fg);
+}
+.away li small {
+    font: 12.5px var(--mono);
+    color: var(--fg3);
+}
+.away li p {
+    margin: 3px 0 0;
+    color: var(--fg2);
+    overflow-wrap: anywhere;
+}
+.away > footer {
+    justify-content: space-between;
+    padding: 14px 24px;
+    color: var(--fg3);
+    font-size: 13px;
+}

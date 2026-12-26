@@ -1,0 +1,29 @@
+.build-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.tasks .build-rows {
+    display: block;
+}
+.build-repos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 12px;
+}
+.build-repos > section {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--tint);
+    background: color-mix(in srgb, var(--tint) 6%, var(--surface));
+}
+.build-repos h4 {
+    margin: 0;
+    padding: 9px 12px 3px;
+    font-size: 13px;
+}
+.build-rows .widget-row small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}

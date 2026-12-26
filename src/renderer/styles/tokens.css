@@ -1,0 +1,118 @@
+/* Colors based on "Continuous UI" by Chuanqi Sun (MIT), see LICENSES.md */
+/* Shape: parts are islands with gaps, controls inside are slightly rounded */
+:root {
+    --island: 12px;
+    --control: 6px;
+    --gap: 10px;
+}
+:root,
+[data-theme='oblivion'] {
+    --bg: #030508;
+    --canvas: #06090e;
+    --surface: #0b1017;
+    --focus: #0f1723;
+    --sunken: #080c12;
+    --fg: #eef4fb;
+    --fg2: #aebed0;
+    --fg3: #7a8da5;
+    --border: #192330;
+    --strong: #2d3f56;
+    --accent: #38e8ff;
+    --on-accent: #05080d;
+    --alert: #ff6a5c;
+    --blue: #7aa8ff;
+    --green: #5fe0a0;
+    --grid-solid: rgb(162, 194, 230);
+    --edge: #22303f;
+}
+[data-theme='elite'] {
+    --bg: #050403;
+    --canvas: #080705;
+    --surface: #120f0b;
+    --focus: #1b160f;
+    --sunken: #0d0b08;
+    --fg: #f6f0e6;
+    --fg2: #c9bca7;
+    --fg3: #988870;
+    --border: #282016;
+    --strong: #4d3d28;
+    --accent: #ff9e1b;
+    --on-accent: #080705;
+    --alert: #ff6a5c;
+    --blue: #f5d08a;
+    --green: #b9d36a;
+    --grid-solid: rgb(222, 194, 150);
+    --edge: #33291b;
+}
+[data-theme='nasa'] {
+    --bg: #07080a;
+    --canvas: #0b0c0f;
+    --surface: #14161b;
+    --focus: #1b1e25;
+    --sunken: #0f1115;
+    --fg: #f7f7f3;
+    --fg2: #b7bdc6;
+    --fg3: #89909a;
+    --border: #252932;
+    --strong: #444b59;
+    --accent: #ff6a3d;
+    --on-accent: #0b0c0f;
+    --alert: #e5b94e;
+    --blue: #cfd6e0;
+    --green: #9ad0a0;
+    --grid-solid: rgb(205, 210, 220);
+    --edge: #2b303a;
+}
+:root {
+    /* What a diff adds, also green with fewer colors */
+    --added: var(--green);
+    /* Code as in the dark scheme of JetBrains */
+    --code-keyword: #cf8e6d;
+    --code-string: #6aab73;
+    --code-number: #2aacb8;
+    --code-comment: #7a7e85;
+    --code-call: #56a8f5;
+    --code-type: #b9bcd1;
+    --code-constant: #c77dbb;
+    --code-tag: #d5b778;
+    --code-attribute: #b3ae60;
+    /* Kinds of tools and lines in charts, checked on a dark background and for color blindness */
+    --mix-1: #3987e5;
+    --mix-2: #d95926;
+    --mix-3: #199e70;
+    --mix-4: #c98500;
+    --mix-5: #9085e9;
+    --gauge-middle: #f0c75e;
+    --gauge-high: #ff6a5c;
+    --project-red: #ff6b6b;
+    --project-orange: #ff9f43;
+    --project-yellow: #f4d35e;
+    --project-green: #5fd38d;
+    --project-teal: #2ec4b6;
+    --project-blue: #5b9dff;
+    --project-violet: #a78bfa;
+    --project-pink: #f472b6;
+    /* The 16 colors of the terminal */
+    --term-black: #1b2430;
+    --term-red: #ff6b5e;
+    --term-green: #5fe0a0;
+    --term-yellow: #f0c75e;
+    --term-blue: #7aa8ff;
+    --term-magenta: #c79bff;
+    --term-cyan: #38e8ff;
+    --term-white: #cfdae6;
+    --term-bright-black: #64758a;
+    --term-bright-red: #ff8f85;
+    --term-bright-green: #8cf0bd;
+    --term-bright-yellow: #ffdf8a;
+    --term-bright-blue: #a5c4ff;
+    --term-bright-magenta: #dcbfff;
+    --term-bright-cyan: #8bf2ff;
+    --term-bright-white: #ffffff;
+    --scheme: dark;
+    /* Labels move their color towards it */
+    --label-ink: white;
+    --shadow: rgba(0, 0, 0, 0.6);
+    --sans: 'Space Grotesk', Inter, system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', Menlo, monospace;
+}

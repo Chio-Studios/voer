@@ -1,0 +1,33 @@
+[data-bars='compact'] .map-bar {
+    height: 32px;
+}
+[data-bars='compact'] .map-bar > button {
+    padding: 1px 9px;
+}
+[data-bars='compact'] .map-bar input,
+[data-bars='compact'] .map-bar select {
+    height: 23px;
+    padding-block: 0;
+}
+[data-bars='compact'] .choice {
+    padding: 1px;
+}
+[data-bars='compact'] .choice > button {
+    padding-block: 1px;
+    font-size: 11.5px;
+}
+[data-bars='compact'] .panel > header {
+    height: 34px;
+}
+[data-bars='compact'] .panel-bar {
+    padding-bottom: 7px;
+}
+[data-bars='compact'] .statusbar {
+    min-height: 32px;
+    padding-block: 2px;
+}
+[data-bars='compact'] .master > header,
+[data-bars='compact'] .pads > header {
+    height: 32px;
+    min-height: 0;
+}

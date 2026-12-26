@@ -1,0 +1,109 @@
+.with-status {
+    display: flex;
+    flex-direction: column;
+}
+.with-status > div:first-child {
+    flex: 1;
+    min-height: 0;
+}
+.statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    align-items: center;
+    flex: none;
+    min-height: 38px;
+    margin: 0 var(--gap) var(--gap);
+    padding: 4px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--island);
+    font-size: 12px;
+    color: var(--fg2);
+    white-space: nowrap;
+}
+.statusbar > * {
+    flex: none;
+}
+.statusbar-side {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: inherit;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    margin-left: auto;
+}
+.statusbar b {
+    font-weight: 600;
+    color: var(--fg);
+}
+.statusbar button {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 10px;
+    font-size: 12px;
+}
+.bar-label {
+    color: var(--fg3);
+}
+.statusbar button em {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.statusbar .lit {
+    border-color: var(--accent);
+    color: var(--fg);
+}
+.changed {
+    color: var(--gauge-middle);
+}
+.ahead {
+    color: var(--accent);
+}
+.behind {
+    color: var(--alert);
+}
+.statusbar[data-measuring] {
+    flex-wrap: nowrap;
+}
+.statusbar[data-measuring] > .statusbar-side {
+    flex: none;
+    flex-wrap: nowrap;
+}
+.wide-tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+/* At the Claude window: status large, next to it the buttons of the session */
+.claude-window {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+.claude-window > .panel {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    border-bottom: 0;
+    border-radius: var(--island) var(--island) 0 0;
+}
+.claude-window > .claude-bar {
+    border: 1px solid var(--border);
+    border-radius: 0 0 var(--island) var(--island);
+}
+.narrow-tools,
+.statusbar[data-fold~='1'] .wide-tools {
+    display: none;
+}
+.statusbar[data-fold~='1'] .narrow-tools {
+    display: block;
+}
+.view {
+    container: view / inline-size;
+}

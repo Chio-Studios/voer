@@ -1,0 +1,132 @@
+.relay {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--sunken);
+    white-space: normal;
+}
+/* A card in the middle, otherwise the lines get too long on a wide monitor */
+.relay-card {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    max-width: 920px;
+    margin-inline: auto;
+    padding: 13px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--island);
+}
+.relay[data-stage='review'] .relay-card {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.relay-card > header,
+.relay-card > footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+}
+.relay-card > header {
+    justify-content: space-between;
+}
+.relay-card > footer {
+    gap: 8px;
+}
+.relay-card > footer button {
+    padding: 4px 12px;
+}
+.relay h3 {
+    margin: 0;
+    font-size: 14px;
+    color: var(--fg);
+}
+.relay p {
+    margin: 0;
+}
+.relay-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    color: var(--fg3);
+}
+.relay-steps li {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.relay-steps i {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--strong);
+    border-radius: 50%;
+    font: 10.5px var(--mono);
+}
+.relay-steps .glyph {
+    stroke: var(--green);
+}
+.relay-steps [aria-current] {
+    font-weight: 600;
+    color: var(--fg);
+}
+.relay-steps [aria-current] i {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+.relay-prompt {
+    max-height: min(300px, 34vh);
+    padding: 12px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--fg2);
+    overflow-wrap: anywhere;
+}
+.relay-prompt .markdown > :first-child {
+    margin-top: 0;
+}
+.relay-prompt .markdown > :last-child {
+    margin-bottom: 0;
+}
+.relay-prompt .markdown p {
+    margin: 0 0 0.75em;
+}
+.relay-prompt li + li {
+    margin-top: 0.35em;
+}
+.relay-warning {
+    color: var(--gauge-middle);
+}
+.relay-line {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.relay-line span {
+    flex: 1;
+    min-width: 0;
+}
+.relay textarea,
+.field-wide textarea {
+    width: 100%;
+    padding: 9px 11px;
+    resize: vertical;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--control);
+    font: 13px/1.5 var(--sans);
+    color: var(--fg);
+}
+.relay-prompt button.link {
+    display: inline;
+    padding: 0;
+    font-size: inherit;
+}

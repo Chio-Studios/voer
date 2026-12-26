@@ -1,0 +1,66 @@
+.terminal {
+    background: var(--bg);
+}
+.terminal-box {
+    flex: 1;
+    min-height: 0;
+    padding: 10px 6px 6px 14px;
+}
+.xterm-host,
+.xterm-host .xterm {
+    height: 100%;
+}
+.strip {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex: none;
+    padding: 11px 16px;
+    border-top: 1px solid var(--strong);
+    background: var(--surface);
+    color: var(--fg2);
+}
+.chat {
+    flex: 1;
+    min-height: 0;
+    padding: 16px 22px;
+}
+.chat article {
+    padding: 8px 0;
+    color: var(--fg2);
+}
+.chat .user {
+    margin: 12px 0;
+    padding: 9px 14px;
+    background: var(--focus);
+    border-left: 2px solid var(--accent);
+    color: var(--fg);
+}
+.chat time {
+    float: right;
+    margin-left: 12px;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+
+.repos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    flex: none;
+    max-height: 86px;
+    overflow: auto;
+    padding: 7px 13px;
+    border-bottom: 1px solid var(--border);
+}
+.repos button {
+    max-width: 230px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.repos .show-all {
+    margin-left: auto;
+}
+.repos .quiet {
+    border-color: var(--border);
+}

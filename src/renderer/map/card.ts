@@ -1,0 +1,236 @@
+import { hostOf } from '../widgets/hosts.ts';
+import type { Bar, CardContent, MapNode } from './graph.ts';
+import { t } from '../../texts/index.ts';
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** Glyphs based on “Continuous UI” (MIT), one per state and kind. */
+type Glyph = CardContent['glyph'] | NonNullable<CardContent['rows']>[number]['icon'];
+const GLYPHS: Record<Glyph, string> = {
+    busy: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M6 4.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8',
+    asks: 'M6 1.2 10.8 6 6 10.8 1.2 6ZM6 3.6V8.4',
+    done: 'M6 1.2 10.8 6 6 10.8 1.2 6ZM4.2 6 5.6 7.4 8 4.8',
+    ready: 'M6 1.6 10.5 9.8H1.5Z',
+    paused: 'M4 2.5V9.5M8 2.5V9.5',
+    ended: 'M4.2 1.8H1.8V10.2H4.2M7.8 1.8H10.2V10.2H7.8M4.2 6H7.8',
+    session: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    project: 'M2.6 4.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2M9.4 4.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2M4.2 6H7.8',
+    folder: 'M1.5 3H5L6 4.2H10.5V9.6H1.5Z',
+    issue: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M6 5.4a.6 .6 0 1 0 0 1.2a.6 .6 0 1 0 0-1.2',
+    pull: 'M3 1.6a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4M3 4v4M3 8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4M9 8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4M9 8V4.6L6.4 2.6',
+    tool: 'M1.5 2h9v8h-9ZM1.5 4.6h9',
+    note: 'M2.5 1.5H7.5L9.5 3.5V10.5H2.5ZM4.3 5.5H7.7M4.3 7.7H7.7',
+    branch: 'M3 1.5v9M3 7.5c4 0 6-1 6-4M9 1.6a1 1 0 1 0 0 2a1 1 0 1 0 0-2',
+    live: 'M6 10V2M2.8 5.2 6 2l3.2 3.2',
+};
+
+function el(tag: string, className: string, ...children: (Node | string)[]): HTMLElement {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.append(...children);
+    return element;
+}
+
+function glyph(name: Glyph): SVGElement {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 12 12');
+    svg.setAttribute('class', 'glyph');
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', GLYPHS[name]);
+    svg.append(path);
+    return svg;
+}
+
+function track(share: number, delay: number): HTMLElement {
+    const fill = el('i', '');
+    fill.style.width = `${Math.round(share * 100)}%`;
+    fill.style.animationDelay = `${delay}ms`;
+    return el('span', 'track', fill);
+}
+
+function tinted(element: HTMLElement, color: string): HTMLElement {
+    element.style.setProperty('--tint', color);
+    return element;
+}
+
+const mixColor = (index: number) => `var(--mix-${index + 1})`;
+const MICRO_DAYS = 14;
+/** Narrower than this a widget only shows title and value, see widget-extras.css. */
+const LEAST_WIDGET = 240;
+
+/** Tiny picture for narrow rows. */
+function micro({ bars, chart }: CardContent): HTMLElement {
+    const shown = chart === 'days' ? bars.slice(-MICRO_DAYS) : bars;
+    return el(
+        'span',
+        `micro ${chart}`,
+        ...shown.map((bar, index) => {
+            const column = el('i', bar.share > 0 ? 'on' : '');
+            column.style.height = `${Math.max(2, Math.round(bar.share * 11))}px`;
+            return chart === 'mix' ? tinted(column, mixColor(index)) : column;
+        }),
+    );
+}
+
+/** One bar of all kinds, below it name and number per kind. */
+function mixChart(bars: Bar[]): HTMLElement {
+    const parts = bars.map((bar, index) => ({ bar, index, amount: Number(bar.text) })).filter(({ amount }) => amount > 0);
+    const segments = parts.map(({ bar, index, amount }) => {
+        const segment = tinted(el('i', ''), mixColor(index));
+        segment.style.flexGrow = String(amount);
+        segment.title = `${bar.name}: ${bar.text}`;
+        return segment;
+    });
+    const names = parts.map(({ bar, index }) => tinted(el('span', '', el('i', ''), bar.short, el('b', '', bar.text)), mixColor(index)));
+    return el('div', 'mix-chart', el('div', 'share-bar', ...segments), el('div', 'mix-names', ...names));
+}
+
+function daysChart(bars: Bar[]): HTMLElement {
+    const columns = bars.map((bar) => {
+        const fill = el('i', '');
+        fill.style.height = `${Math.round(bar.share * 100)}%`;
+        const column = el('span', '', fill);
+        column.title = `${bar.name}: ${bar.text}`;
+        return column;
+    });
+    return el('div', 'days-chart', ...columns);
+}
+
+function chipRow(chips: CardContent['chips']): HTMLElement {
+    return el('div', 'card-chips', ...chips.map(({ name, color }) => tinted(el('span', 'gh-tag', name), color)));
+}
+
+/** The click on it arrives in `MapView`. */
+function resumeButton(): HTMLElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'card-resume';
+    button.textContent = t.map.carryOn;
+    button.title = t.map.opensTheProjectTheWay;
+    return button;
+}
+
+const dotRow = (colors: string[]) => el('span', 'card-dots', ...colors.map((color) => tinted(el('i', ''), color)));
+
+const cardRows = (rows: NonNullable<CardContent['rows']>) => el('div', 'card-rows lod3', ...rows.map(({ icon, text, amount }) => el('div', '', glyph(icon), el('span', '', text), el('b', '', amount))));
+
+function contextMeter(share: number): HTMLElement {
+    const text = `${Math.round(share * 100)} %`;
+    const row = el('div', 'context lod1', el('span', '', t.map.context), track(share, 0), el('b', '', text));
+    if (share >= 0.8) row.classList.add('tight');
+    return row;
+}
+
+const RADAR = { size: 120, center: 60, radius: 41 };
+
+function radar(bars: Bar[]): SVGElement {
+    const point = (index: number, share: number) => {
+        const angle = -Math.PI / 2 + (index * Math.PI * 2) / bars.length;
+        return `${(RADAR.center + Math.cos(angle) * RADAR.radius * share).toFixed(1)},${(RADAR.center + Math.sin(angle) * RADAR.radius * share).toFixed(1)}`;
+    };
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${RADAR.size} ${RADAR.size}`);
+    svg.setAttribute('class', 'radar');
+    for (const [className, shares] of [
+        ['web', bars.map(() => 0.33)],
+        ['web', bars.map(() => 0.66)],
+        ['web', bars.map(() => 1)],
+        ['shape', bars.map((bar) => Math.max(0.04, bar.share))],
+    ] as const) {
+        const shape = document.createElementNS(SVG, 'polygon');
+        shape.setAttribute('class', className);
+        shape.setAttribute('points', shares.map((share, index) => point(index, share)).join(' '));
+        svg.append(shape);
+    }
+    bars.forEach((bar, index) => {
+        const label = document.createElementNS(SVG, 'text');
+        const [x = '0', y = '0'] = point(index, 1.24).split(',');
+        label.setAttribute('x', x);
+        label.setAttribute('y', String(Number(y) + 3));
+        label.textContent = bar.short;
+        svg.append(label);
+    });
+    return svg;
+}
+
+function body(content: CardContent): HTMLElement {
+    const { bars, chart, chips } = content;
+    const isMix = chart === 'mix' && bars.length > 0;
+    const top = Math.max(0, ...bars.map((bar) => bar.share));
+    const hasData = bars.some((bar) => bar.share > 0);
+    return el(
+        'div',
+        'body',
+        el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
+        el('div', 'title', content.title),
+        el('div', 'meta lod1', content.meta),
+        ...(chips.length ? [chipRow(chips)] : []),
+        ...(content.canResume ? [resumeButton()] : []),
+        el('div', 'claim lod1', content.claim),
+        ...(content.context === undefined ? [] : [contextMeter(content.context)]),
+        ...(content.rows?.length ? [cardRows(content.rows)] : []),
+        ...(hasData ? [el('div', `mix lod2 ${chart}`, el('div', 'caption', content.barsTitle), isMix ? mixChart(bars) : daysChart(bars))] : []),
+        ...(isMix && hasData ? [el('div', 'wide lod4', radar(bars), el('div', 'rows5', ...bars.map((bar, index) => tinted(el('div', bar.share === top ? 'top' : '', el('span', '', bar.name), track(bar.share, index * 26), el('b', '', bar.text)), mixColor(index)))))] : []),
+        el('div', 'factors lod3', ...content.factors.map((factor, index) => el('div', '', el('span', '', factor.name), track(factor.share, 15 + index * 32), el('b', '', factor.text)))),
+        el('div', 'foot lod3', content.foot),
+    );
+}
+
+function line(content: CardContent): HTMLElement {
+    return el('div', 'line-view', glyph(content.glyph), el('span', 'line-title', content.title), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
+}
+
+export interface CardState {
+    attention: number;
+    isPrimary: boolean;
+    isNeighbor: boolean;
+    isOpenFolder: boolean;
+    isQuiet: boolean;
+}
+
+/** A card in the DOM. Its size alone decides how much it shows (container queries in map.css). */
+export class Card {
+    readonly element = document.createElement('article');
+    private content = '';
+    private look = '';
+    private box = '';
+    private kind = '';
+    private need: number | undefined;
+
+    constructor(node: MapNode) {
+        this.element.tabIndex = 0;
+        this.element.dataset.id = node.id;
+        this.update(node);
+    }
+
+    update(node: MapNode): void {
+        this.need = node.need;
+        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''}`;
+        this.element.toggleAttribute('data-mark', node.color !== undefined);
+        this.element.style.setProperty('--mark', node.color ?? '');
+        const key = JSON.stringify(node.content);
+        if (key === this.content) return;
+        this.content = key;
+        this.element.setAttribute('aria-label', node.content.title);
+        if (node.kind === 'tool') this.element.replaceChildren(el('i', 'glow'), hostOf(node.id));
+        else this.element.replaceChildren(el('i', 'glow'), line(node.content), body(node.content));
+    }
+
+    place(x: number, y: number, w: number, h: number, state: CardState): void {
+        const { style } = this.element;
+        style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        const box = `${w.toFixed(1)}:${h.toFixed(1)}`;
+        if (box !== this.box) {
+            this.box = box;
+            style.width = `${w.toFixed(1)}px`;
+            style.height = `${h.toFixed(1)}px`;
+            // Flat but complete, a widget should not collapse into one line.
+            if (this.need !== undefined) this.element.querySelector('.widget-host')?.toggleAttribute('data-fits', h >= this.need - 4 && w >= LEAST_WIDGET);
+        }
+        const depth = state.isPrimary ? 60 : Math.round(state.attention * 40) + (state.isNeighbor ? 5 : 0);
+        const look = `${this.kind}${state.isPrimary ? ' primary' : ''}${state.isNeighbor ? ' neighbor' : ''}${state.isOpenFolder ? ' open' : ''}${state.isQuiet ? ' quiet' : ''}|${depth}`;
+        if (look === this.look) return;
+        this.look = look;
+        this.element.className = look.split('|')[0] ?? '';
+        style.zIndex = String(state.isOpenFolder ? 0 : depth + 1);
+    }
+}

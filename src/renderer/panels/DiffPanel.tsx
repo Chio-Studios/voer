@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DiffFile, DiffOverview, DiffScope } from '../../shared/types.ts';
+import { api, errorText } from '../lib/api.ts';
+import { reviewText, type ReviewComment } from '../lib/diff.ts';
+import { count } from '../lib/format.ts';
+import { notice, useStore } from '../lib/store.ts';
+import { CodeSelection } from './CodeSelection.tsx';
+import { FileDiff } from './FileDiff.tsx';
+import { Empty, Panel } from './Panel.tsx';
+import { Button, CloseButton } from '../ui/Button.tsx';
+import { Choice } from '../ui/Choice.tsx';
+import { t } from '../../texts/index.ts';
+
+const REFRESH = 4000;
+const allScopes = (): [DiffScope, string][] => [
+    ['session', t.panels.thisSession],
+    ['working', t.panels.everythingOpen],
+    ['unpushed', t.panels.notPushed2],
+    ['commit', t.panels.lastCommit],
+];
+
+interface DiffPanelProps {
+    repos: string[];
+    /** With this the diff first only shows what this session has changed. */
+    sessionId?: string | undefined;
+    /** Id of a commit shown instead of the suggestion. */
+    commit?: string | undefined;
+    isActive: boolean;
+    /** Sends text to the session; missing if none is running. */
+    onSend?: (text: string) => Promise<boolean>;
+    onInsert?: (text: string) => Promise<boolean>;
+    /** In the project view: there the diff does not belong to the parts of the window. */
+    onClose?: () => void;
+}
+
+const projectScopes = () => allScopes().filter(([scope]) => scope !== 'session');
+
+/** What is shown the first time: the repo the session last worked on, or the first state that contains something. */
+async function firstFilled(repos: string[], sessionId: string | undefined): Promise<DiffOverview | undefined> {
+    const [first] = repos;
+    if (!first) return undefined;
+    if (sessionId) {
+        for (const repo of repos) {
+            const overview = await api.request('diff', repo, 'session', sessionId);
+            if (overview.files.length > 0) return overview;
+        }
+        return api.request('diff', first, 'session', sessionId);
+    }
+    for (const [scope] of projectScopes()) {
+        const overview = await api.request('diff', first, scope);
+        if (overview.files.length > 0) return overview;
+    }
+    return api.request('diff', first, 'working');
+}
+
+interface Choices {
+    repo?: string;
+    scope?: DiffScope;
+}
+
+function useDiff(repos: string[], sessionId: string | undefined, isActive: boolean, commit: string | undefined) {
+    const [overview, setOverview] = useState<DiffOverview>();
+    const [error, setError] = useState('');
+    const [choices, setChoices] = useState<Choices>(() => startWith(repos, commit));
+    const context = `${sessionId ?? ''} ${repos.join(' ')}`;
+    // As long as nothing is chosen the suggestion may move, until the session changes something for the first time.
+    const load = useCallback(
+        async (isCurrent: () => boolean) => {
+            try {
+                const repo = choices.repo && repos.includes(choices.repo) ? choices.repo : undefined;
+                const next = repo && choices.scope ? await api.request('diff', repo, choices.scope, sessionId) : await firstFilled(repo ? [repo] : repos, sessionId);
+                if (!isCurrent()) return;
+                if (next && next.files.length > 0 && !choices.scope) setChoices({ repo: next.repo, scope: next.scope });
+                setOverview((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+                setError('');
+            } catch (reason) {
+                if (isCurrent()) setError(errorText(reason));
+            }
+        },
+        [context, choices],
+    );
+    useEffect(() => {
+        setChoices(startWith(repos, commit));
+        setOverview(undefined);
+    }, [sessionId, repos[0], commit]);
+    useEffect(() => {
+        if (!isActive) return;
+        let isMounted = true;
+        const run = () => void load(() => isMounted);
+        run();
+        const timer = setInterval(run, REFRESH);
+        return () => {
+            isMounted = false;
+            clearInterval(timer);
+        };
+    }, [load, isActive]);
+    return { overview, error, choose: (next: Choices) => setChoices({ repo: overview?.repo ?? repos[0], scope: overview?.scope, ...next } as Choices) };
+}
+
+const startWith = ([repo]: string[], commit: string | undefined): Choices => (repo && commit ? { repo, scope: `commit:${commit}` } : {});
+
+const versionOf = (file: DiffFile) => `${file.path}:${file.status}:${file.added}:${file.removed}`;
+
+function DiffFacts({ files }: { files: DiffFile[] }) {
+    return (
+        <>
+            {count(files.length, t.panels.file, t.panels.files)}, <u>+{files.reduce((sum, file) => sum + file.added, 0)}</u> <s>-{files.reduce((sum, file) => sum + file.removed, 0)}</s>
+        </>
+    );
+}
+
+export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert, onClose }: DiffPanelProps) {
+    const projects = useStore((state) => state.data.projects);
+    const { overview, error, choose } = useDiff(repos, sessionId, isActive, commit);
+    const scopes: [DiffScope, string][] = [...(sessionId ? allScopes() : projectScopes()), ...(commit ? [[`commit:${commit}`, t.panels.selectedCommit] satisfies [DiffScope, string]] : [])];
+    const repo = overview?.repo ?? repos[0];
+    const [seen, setSeen] = useState(() => new Set<string>());
+    const [comments, setComments] = useState<ReviewComment[]>([]);
+    const content = useRef<HTMLDivElement>(null);
+    const files = overview?.files ?? [];
+    const project = projects.find((entry) => entry.path === repo);
+    const amounts: Partial<Record<DiffScope, number>> = { working: project?.changed ?? 0, unpushed: project?.ahead ?? 0 };
+    const nameOf = (path: string) => projects.find((project) => project.path === path)?.name ?? path.split('/').at(-1) ?? path;
+
+    const toggleSeen = (file: DiffFile) => {
+        const next = new Set(seen);
+        if (!next.delete(versionOf(file))) next.add(versionOf(file));
+        setSeen(next);
+    };
+    const show = (path: string) => content.current?.querySelector(`[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: 'start' });
+    const send = async () => {
+        const text = reviewText(repo ?? '', comments);
+        if (onSend) {
+            if (!(await onSend(text))) return notice(t.panels.theClaudeWindow2);
+            notice(t.panels.sentToClaude);
+        } else {
+            await navigator.clipboard.writeText(text);
+            notice(t.panels.commentsCopied);
+        }
+        setComments([]);
+    };
+
+    return (
+        <Panel title={t.panels.diff} {...(onClose ? { tools: <CloseButton className="panel-icon" aria-label={t.panels.closeDiff} onClick={onClose} /> } : { kind: 'diff' as const })} className="diff" fact={overview && <DiffFacts files={files} />} bar={overview && <Choice label={t.panels.whatIsCompared} value={overview.scope} options={scopes.map(([key, name]) => [key, name, amounts[key]])} onChange={(scope) => choose({ scope })} />}>
+            {repos.length > 1 && (
+                <div className="repos">
+                    {repos.map((path) => (
+                        <Button key={path} aria-pressed={path === repo} title={path} onClick={() => choose({ repo: path })}>
+                            {nameOf(path)}
+                        </Button>
+                    ))}
+                </div>
+            )}
+            {!repo && <Empty>{t.panels.thisSessionHasNotWorked}</Empty>}
+            {error && <Empty>{error}</Empty>}
+            {overview && (overview.scope.startsWith('commit') || overview.scope === 'unpushed') && <div className="diff-title">{overview.title}</div>}
+            {overview && files.length === 0 && <Empty>{overview.scope === 'session' ? t.panels.thisSessionHasNotChanged : t.panels.nothingChanged}</Empty>}
+            {files.length > 1 && (
+                <ul className="files scroll">
+                    {files.map((file) => (
+                        <li key={file.path}>
+                            <input type="checkbox" aria-label={t.panels.viewed(file.path)} checked={seen.has(versionOf(file))} onChange={() => toggleSeen(file)} />
+                            <Button title={file.path} onClick={() => show(file.path)}>
+                                <span dir="rtl">
+                                    <bdi>{file.path}</bdi>
+                                </span>
+                                <u>+{file.added}</u>
+                                <s>-{file.removed}</s>
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div ref={content} className="diff-content scroll">
+                <CodeSelection repo={repo ?? ''} onSend={onSend} onInsert={onInsert}>
+                    {overview &&
+                        repo &&
+                        files.map((file) => (
+                        <FileDiff
+                            key={`${repo}:${overview.scope}:${file.path}`}
+                            repo={repo}
+                            scope={overview.scope}
+                            sessionId={sessionId}
+                            file={file}
+                            isSeen={seen.has(versionOf(file))}
+                            onSeen={() => toggleSeen(file)}
+                            comments={comments.filter((comment) => comment.path === file.path)}
+                            onComment={(comment) => setComments([...comments, comment])}
+                            onRemove={(id) => setComments(comments.filter((comment) => comment.id !== id))}
+                        />
+                        ))}
+                </CodeSelection>
+            </div>
+            {comments.length > 0 && (
+                <div className="strip">
+                    <Button icon={onSend ? 'send' : 'copy'} variant="primary" onClick={() => void send()}>
+                        {onSend ? t.panels.sendComments(comments.length) : t.panels.copyComments(comments.length)}
+                    </Button>
+                    <Button icon="trash" onClick={() => setComments([])}>
+                        {t.panels.discard}
+                    </Button>
+                </div>
+            )}
+        </Panel>
+    );
+}

@@ -1,0 +1,268 @@
+/* Frame for the overview and passing on prompts: header and footer stay, in between it scrolls */
+.modal {
+    display: flex;
+    flex-direction: column;
+    width: min(760px, 92vw);
+    max-height: 86vh;
+    background: var(--surface);
+    border: 1px solid var(--strong);
+    border-radius: var(--island);
+    box-shadow: 0 24px 80px var(--shadow);
+    -webkit-app-region: no-drag;
+}
+.modal > header,
+.modal > footer {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex: none;
+    padding: 14px 20px;
+}
+.modal > header > span {
+    margin-left: auto;
+}
+.modal > footer {
+    border-top: 1px solid var(--border);
+}
+.modal h2 {
+    margin: 0;
+    font-size: 17px;
+}
+.modal > ul {
+    flex: 1;
+    min-height: 120px;
+    border-top: 1px solid var(--border);
+}
+.modal ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.modal .quiet {
+    padding: 16px 20px;
+    color: var(--fg3);
+}
+.master-handle {
+    position: absolute;
+    inset: 0 -5px 0 auto;
+    z-index: 4;
+    width: 9px;
+    cursor: col-resize;
+}
+.master-handle:hover,
+.master-handle:focus-visible {
+    background: linear-gradient(90deg, transparent 3px, var(--master) 3px, var(--master) 6px, transparent 6px);
+    outline: 0;
+}
+.resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+.handover textarea {
+    flex: none;
+    height: 220px;
+    margin: 0 20px 14px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: 12.5px/1.5 var(--mono);
+    resize: vertical;
+}
+.modal.handover > ul {
+    padding: 6px 0;
+}
+.handover .team-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr);
+    gap: 9px;
+    align-items: center;
+    width: 100%;
+    padding: 5px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 12.5px;
+    text-align: left;
+}
+.handover .team-row:hover {
+    background: var(--focus);
+}
+.handover .team-row b,
+.handover .team-row span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.handover .team-row b {
+    font-weight: 600;
+    color: var(--fg);
+}
+.handover .team-row span {
+    color: var(--fg3);
+}
+.handover footer select {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 9px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12px;
+}
+.handover-prompts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.handover-prompts li {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+}
+.handover-prompts p {
+    display: -webkit-box;
+    margin: 0 0 9px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    white-space: pre-line;
+}
+.markdown .code-block {
+    position: relative;
+}
+.markdown .code-block > button {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    padding: 2px 9px;
+    background: var(--surface);
+    font-size: 11px;
+}
+.modal.overview {
+    width: min(1180px, 94vw);
+}
+.overview-parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 1px;
+    flex: 1;
+    min-height: 0;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+}
+.overview > .overview-parts {
+    display: flex;
+    flex-wrap: wrap;
+}
+.overview > .overview-parts > section {
+    flex: 1 1 340px;
+}
+.overview > .overview-parts > .day-plan {
+    flex-basis: 100%;
+}
+.overview-quiet {
+    flex: none;
+    margin: 0;
+    padding: 11px 20px;
+    border-top: 1px solid var(--border);
+    color: var(--fg3);
+    font-size: 12.5px;
+}
+.overview-parts > section {
+    min-width: 0;
+    padding: 16px 20px 20px;
+    background: var(--surface);
+}
+.overview-parts section > header {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin-bottom: 8px;
+}
+.overview-parts section > header span {
+    color: var(--fg3);
+    font-size: 12px;
+}
+.overview-parts section > header button {
+    margin-left: auto;
+    padding: 2px 9px;
+    font-size: 11px;
+}
+.overview-parts h3,
+.overview-parts h4 {
+    margin: 0;
+}
+.overview-parts h3 {
+    font-size: 14px;
+}
+.overview-parts h4 {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.overview-parts h4 small {
+    color: var(--fg3);
+}
+.overview-parts ul {
+    min-height: 0;
+    border: 0;
+}
+.modal.overview .quiet {
+    padding: 4px 0;
+}
+.overview footer label {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    cursor: pointer;
+}
+.version-news {
+    margin: 12px 0;
+    padding-left: 18px;
+    color: var(--fg2);
+    font-size: 12.5px;
+}
+.version-output {
+    max-height: 260px;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font: 11.5px/1.5 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.license-folder {
+    margin-top: 14px;
+}
+.license-text {
+    max-height: 420px;
+    margin-bottom: 12px;
+    user-select: text;
+}
+.release-notes {
+    margin: 4px 0 14px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--control);
+    background: var(--sunken);
+}
+.release-notes h4 {
+    margin: 0 0 6px;
+}
+.master {
+    container: master / inline-size;
+}
+.modal.servers {
+    width: min(560px, 92vw);
+}
+.modal.servers > p {
+    margin: 0;
+    padding: 0 20px 16px;
+    color: var(--fg2);
+}
+.modal.servers > footer {
+    flex-wrap: wrap;
+}

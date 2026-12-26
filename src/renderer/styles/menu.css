@@ -1,0 +1,97 @@
+.menu-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    -webkit-app-region: no-drag;
+}
+.menu {
+    position: fixed;
+    display: grid;
+    min-width: 230px;
+    max-width: 340px;
+    padding: 5px;
+    background: var(--surface);
+    border: 1px solid var(--strong);
+    border-radius: 3px;
+    box-shadow: 0 12px 40px var(--shadow);
+}
+.menu > b {
+    padding: 6px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--fg3);
+}
+.menu > button {
+    padding: 6px 10px;
+    border-color: transparent;
+    background: none;
+    color: var(--fg);
+    text-align: left;
+}
+.menu > button:hover,
+.menu > button:focus {
+    background: var(--focus);
+}
+.menu > button[data-group] {
+    margin-top: 5px;
+    border-top-color: var(--border);
+}
+
+.menu-heading {
+    margin-top: 5px;
+    padding: 8px 10px 4px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--fg3);
+}
+.menu > button[aria-checked] {
+    position: relative;
+    padding-left: 30px;
+}
+.menu > button[aria-checked] > svg {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    translate: 0 -50%;
+}
+.menu-colors {
+    margin-top: 5px;
+    padding: 9px 10px 6px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--fg3);
+}
+.menu-colors > div {
+    display: flex;
+    gap: 6px;
+    margin-top: 7px;
+}
+.menu-colors button {
+    width: 21px;
+    height: 21px;
+    padding: 0;
+    border-radius: 50%;
+}
+.menu-colors button:focus-visible,
+.menu-colors [aria-checked='true'] {
+    outline: 2px solid var(--fg);
+    outline-offset: 1px;
+}
+.card[data-mark] {
+    border-top: 2px solid var(--mark);
+}
+.card.project[data-mark] {
+    border-top-width: 3px;
+}
+
+.layer[data-half] {
+    width: 50%;
+}
+.layer[data-half='right'] {
+    left: 50%;
+}
+main[data-staging] > .layer[data-half='right'] {
+    transform-origin: -100% 0;
+}

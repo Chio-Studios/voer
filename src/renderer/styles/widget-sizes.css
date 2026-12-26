@@ -1,0 +1,111 @@
+/* Frames of the widgets, each kind in its color */
+.card.tool,
+.widget-slot {
+    --own: var(--mark, var(--tint));
+}
+.card.tool,
+.widget-slot > .widget {
+    border-top: 2px solid var(--own);
+}
+.card.tool .widget > header,
+.widget-slot > .widget > header {
+    background: color-mix(in srgb, var(--own) 9%, transparent);
+}
+.card.tool .fact,
+.widget-slot .fact {
+    color: var(--own);
+}
+.widget[data-alert] .fact,
+.widget[data-alert] > header h2 {
+    color: var(--alert) !important;
+}
+.widget-edit {
+    opacity: 0;
+}
+.widget:hover .widget-edit,
+.widget-edit:focus-visible {
+    opacity: 1;
+}
+@container card (max-width: 239px) or (max-height: 189px) {
+    .fact {
+        font-size: 15px;
+    }
+    .widget[data-kind='clock'] .fact,
+    .widget[data-kind='countdown'] .fact,
+    .widget[data-kind='timer'] .fact,
+    .widget[data-kind='weather'] .fact {
+        font: 600 26px var(--sans);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.big-show {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: 12px;
+    text-align: center;
+    color: var(--fg2);
+}
+.big-text {
+    font: 600 clamp(34px, min(24cqw, 38cqh), 260px) / 1.05 var(--sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+}
+.big-show > span {
+    font-size: clamp(13px, min(5cqw, 8cqh), 42px);
+}
+.timer .big-text {
+    font-size: clamp(30px, min(15cqw, 15cqh), 150px);
+}
+.timer > span {
+    font-size: 13px;
+}
+.big-show.timer {
+    padding-bottom: 50px;
+}
+.timer > svg {
+    position: absolute;
+    inset: 8px 8px 46px;
+    width: calc(100% - 16px);
+    height: calc(100% - 54px);
+    pointer-events: none;
+}
+.timer circle {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 2.5;
+}
+.timer .left {
+    stroke: var(--own);
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: center;
+}
+.timer[data-phase='pause'] .left {
+    stroke: var(--green);
+}
+.timer .actions {
+    position: absolute;
+    bottom: 10px;
+    display: flex;
+    gap: 6px;
+}
+.timer button {
+    padding: 3px 11px;
+    font-size: 12px;
+}
+.timer-line {
+    padding: 2px 8px;
+    border: 1px solid var(--project-red);
+    border-radius: 9px;
+    color: var(--fg);
+}
+.timer-line[data-phase='pause'] {
+    border-color: var(--green);
+}

@@ -1,0 +1,36 @@
+import type { GitHubPull } from '../../shared/github.ts';
+import type { SessionState, Snapshot } from '../../shared/types.ts';
+import { count } from './format.ts';
+import type { View } from './store.ts';
+import { masterTab, needsYou, openTabs } from './tabs.ts';
+import { t } from '../../texts/index.ts';
+
+export interface WaitingItem {
+    key: string;
+    title: string;
+    reason: string;
+    mark: SessionState;
+    view?: View;
+    pull?: GitHubPull;
+}
+
+/** Why a PR needs something from you, empty if not. */
+export function pullReason(pull: GitHubPull): string {
+    if (pull.wantsReview) return t.lib.yourReviewIsRequested;
+    if (!pull.isMine) return '';
+    const reasons = [pull.checks === 'failed' ? t.lib.checksRed : '', pull.review === 'changes' ? t.lib.changesRequested : '', pull.openThreads > 0 ? count(pull.openThreads, t.lib.openComment, t.lib.openComments) : ''];
+    return reasons.filter(Boolean).join(', ') || (pull.review === 'approved' && pull.checks !== 'running' ? t.lib.approvedReadyToMerge : '');
+}
+
+/** Everything currently waiting for you, sessions before GitHub. */
+export function waitingItems(data: Pick<Snapshot, 'sessions' | 'terminals' | 'github'>): WaitingItem[] {
+    const sessions = [masterTab(data) ?? [], openTabs(data)]
+        .flat()
+        .filter((tab) => needsYou(tab.state))
+        .map((tab): WaitingItem => ({ key: tab.key, title: tab.title, reason: tab.state === 'asks' ? t.lib.asks(tab.line) : t.lib.finished2, mark: tab.state, view: tab.view }));
+    const pulls = data.github.pulls.flatMap((pull): WaitingItem[] => {
+        const reason = pullReason(pull);
+        return reason ? [{ key: pull.url, title: `#${pull.number} ${pull.title}`, reason, mark: pull.checks === 'failed' ? 'asks' : 'ready', pull }] : [];
+    });
+    return [...sessions, ...pulls];
+}

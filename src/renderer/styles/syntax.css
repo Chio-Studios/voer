@@ -1,0 +1,40 @@
+.code-keyword {
+    color: var(--code-keyword);
+}
+.code-string {
+    color: var(--code-string);
+}
+.code-number {
+    color: var(--code-number);
+}
+.code-comment {
+    color: var(--code-comment);
+    font-style: italic;
+}
+.code-call {
+    color: var(--code-call);
+}
+.code-type {
+    color: var(--code-type);
+}
+.code-constant {
+    color: var(--code-constant);
+}
+.code-tag {
+    color: var(--code-tag);
+}
+.code-attribute {
+    color: var(--code-attribute);
+}
+.line mark {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.line.add mark {
+    background: color-mix(in srgb, var(--added) 26%, transparent);
+}
+.line.remove mark {
+    background: color-mix(in srgb, var(--alert) 30%, transparent);
+}
+.line mark:not([class]) {
+    color: inherit;
+}

@@ -1,0 +1,23 @@
+/* Fewer colors, on top of every look: accent and warning stay. The menu keeps them, project colors are chosen there. */
+:root[data-few-colors] #root > :not(.menu-veil) {
+    --green: var(--accent);
+    --blue: var(--fg2);
+    --gauge-middle: var(--fg2);
+    --gauge-high: var(--alert);
+    --project-red: var(--fg3);
+    --project-orange: var(--fg3);
+    --project-yellow: var(--fg3);
+    --project-green: var(--fg3);
+    --project-teal: var(--fg3);
+    --project-blue: var(--fg3);
+    --project-violet: var(--fg3);
+    --project-pink: var(--fg3);
+    --mix-1: var(--accent);
+    --mix-2: color-mix(in srgb, var(--accent) 50%, var(--fg3));
+    --mix-3: var(--fg2);
+    --mix-4: var(--fg3);
+    --mix-5: color-mix(in srgb, var(--fg3) 55%, var(--bg));
+    .gh-tag:not([style*='--alert']) {
+        --tint: var(--fg3) !important;
+    }
+}

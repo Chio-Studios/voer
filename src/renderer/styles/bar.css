@@ -1,0 +1,122 @@
+/* What drops down from the last group of the top bar */
+.bar-drop {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    width: min(400px, 90vw);
+    max-height: min(680px, calc(100vh - 90px));
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--strong);
+    border-radius: var(--island);
+    box-shadow: 0 24px 60px var(--shadow);
+    white-space: normal;
+    color: var(--fg2);
+}
+.bar-drop ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.system-menu > .bar-drop {
+    width: min(480px, 90vw);
+}
+.bar-drop-head {
+    flex: none;
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+}
+.bar-drop-body {
+    min-height: 0;
+    padding-bottom: 10px;
+}
+.widget-hint {
+    font-size: 12px;
+    color: var(--fg3);
+}
+
+.cleanup {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.cleanup > p {
+    margin: 0;
+    padding: 11px 14px;
+    font-size: 12px;
+    color: var(--fg3);
+}
+.cleanup > ul {
+    flex: 1;
+    min-height: 120px;
+    border-top: 1px solid var(--border);
+}
+.cleanup .quiet {
+    padding: 16px 14px;
+    color: var(--fg3);
+}
+.cleanup label,
+.cleanup summary,
+.cleanup-blocked {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 11px;
+    align-items: center;
+    padding: 7px 14px;
+    border-bottom: 1px solid var(--border);
+}
+.cleanup summary,
+.cleanup-blocked {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+.cleanup label,
+.cleanup summary {
+    cursor: pointer;
+}
+.cleanup label:hover,
+.cleanup summary:hover {
+    background: var(--focus);
+}
+.cleanup summary {
+    font-size: 12px;
+    color: var(--fg3);
+}
+.cleanup-blocked {
+    opacity: 0.6;
+}
+.cleanup label > span,
+.cleanup-blocked > span {
+    display: grid;
+    min-width: 0;
+}
+.cleanup li b {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--fg);
+}
+.cleanup li small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--fg3);
+}
+.cleanup li em {
+    font: 12px var(--mono);
+    color: var(--fg);
+}
+.cleanup > footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 11px 14px;
+}
+.cleanup > footer span {
+    flex: 1 1 200px;
+    font-size: 12.5px;
+}

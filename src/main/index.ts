@@ -1,0 +1,175 @@
+import { dirname, join } from 'node:path';
+import { app, dialog, ipcMain, Menu, powerMonitor, type BrowserWindow } from 'electron';
+import { readAppInfo } from './app/bundle.ts';
+import { AwayWatch } from './away/AwayWatch.ts';
+import { Camera } from './app/camera.ts';
+import { checkApp } from './app/downloads.ts';
+import { createDesk } from './app/desk.ts';
+import { connect } from './app/handlers.ts';
+import { applyMoves, currentPath, knownMoves, loadMoves } from './app/moves.ts';
+import { endLeftovers, leftoverSteps } from './app/leftovers.ts';
+import { Notices } from './app/notices.ts';
+import { Secrets } from './app/secrets.ts';
+import { showDockIcon } from './app/dock-icon.ts';
+import { bringForward } from './app/front.ts';
+import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
+import { devUrl, Windows } from './app/windows.ts';
+import { FocusSession } from './focus/focus-session.ts';
+import { Hub } from './hub/Hub.ts';
+import { APP_NAME, PRODUCT } from '../shared/product.ts';
+import { t } from '../texts/index.ts';
+
+// Straight from the source folder it has settings of its own and runs next to the installed app.
+app.setName(app.isPackaged ? APP_NAME : `${APP_NAME} Dev`);
+app.setPath('userData', process.env.VOER_DATA || join(app.getPath('appData'), app.name));
+
+loadMoves(app.getPath('userData'), app.getPath('home'));
+const info = readAppInfo(app.getPath('exe'), app.getAppPath(), currentPath);
+
+/** Short enough that the report is there as soon as someone comes back. */
+const AWAY_EVERY = 2000;
+
+let isEnding = false;
+
+/** When being swapped for a new version nobody is there to answer the question. */
+function endOnSignal(): void {
+    process.on('SIGTERM', () => {
+        isEnding = true;
+        app.quit();
+    });
+}
+
+/** If something is still running, it asks; every session can be resumed afterwards anyway. */
+function mayClose(window: BrowserWindow, busy: number): boolean {
+    if (isEnding || busy === 0) return true;
+    const answer = dialog.showMessageBoxSync(window, { type: 'warning', message: busy === 1 ? t.app.aSessionIsStillWorking : t.app.sessionsAreStillWorking(busy), detail: t.app.closingCancelsThemYouCan, buttons: [t.app.leaveOpen, t.app.closeAnyway], defaultId: 0, cancelId: 0 });
+    return answer === 1;
+}
+
+function menu(): Menu {
+    return Menu.buildFromTemplate([
+        { role: 'appMenu', label: PRODUCT },
+        { role: 'editMenu' },
+        { label: t.app.view, submenu: [{ role: 'togglefullscreen' }, ...(devUrl ? [{ role: 'reload' } as const, { role: 'toggleDevTools' } as const] : [])] },
+        { label: t.app.window, submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'front' }] },
+    ]);
+}
+
+function start(): void {
+    // Registered earlier, Electron replaces the handler with its own at startup.
+    endOnSignal();
+    const data = app.getPath('userData');
+    applyMoves(data, app.getPath('home'));
+    const windows: Windows = new Windows({
+        settings: () => hub.store.settings,
+        bounds: (name) => hub.store.bounds(name),
+        saveBounds: (name, bounds) => hub.store.saveBounds(name, bounds),
+        mayClose: (window) => mayClose(window, hub.sessions.busyCount()),
+        onFocus: () => hub.sessions.seeViewed(),
+        onDetachedClosed: (kind) => hub.saveSettings({ detached: hub.store.settings.detached.filter((entry) => entry !== kind) }),
+    });
+    // Synchronous, because the storage of the interface has to be right before its first line runs.
+    ipcMain.on('moves', (event) => (event.returnValue = windows.isOwnPage(event) ? knownMoves() : []));
+    const notices = new Notices(windows);
+    const hub: Hub = new Hub(
+        data,
+        {
+            onSnapshot: (part) => {
+                windows.emit('snapshot', part);
+                if (part.statuses) notices.limit(hub.snapshot());
+                if (part.speech) Menu.setApplicationMenu(menu());
+                if (part.sessions) notices.countWaiting(part.sessions);
+            },
+            onDetail: (detail) => windows.emit('detail', detail),
+            onData: (id, output) => windows.emit('terminalData', { id, data: output }),
+            onExit: (id) => windows.emit('terminalExit', { id }),
+            onAttention: (session) => notices.attention(session),
+            onPage: (page) => windows.emit('page', page),
+            onNewIssues: (issues) => notices.newIssues(issues),
+            onWatchEnd: (watch) => notices.watchEnded(watch),
+            onHint: (from) => windows.emit('warning', t.app.hasAHint(from)),
+            onFrame: (udid, frame) => windows.emit('simulatorFrame', { udid, data: frame }),
+        },
+        () => windows.isFocused(),
+        new Secrets(data),
+        app.getPreferredSystemLanguages(),
+    );
+    Menu.setApplicationMenu(menu());
+    const desk = createDesk({
+        app: info,
+        role: process.env.VOER_TEST ? 'test' : info.bundle ? 'app' : 'source',
+        data,
+        mailCommand: () => hub.store.settings.mailCommand,
+        ...(info.isDebuggable && process.env.VOER_GITHUB ? { github: { api: process.env.VOER_GITHUB, files: process.env.VOER_GITHUB } } : {}),
+        onUpdate: (state) => windows.emit('update', state),
+        mayAsk: () => hub.store.settings.updateCheck,
+        onRelease: ({ version }) => notices.newVersion(version),
+    });
+    const camera = new Camera();
+    const focus = new FocusSession(join(data, 'focus'));
+    const away = new AwayWatch({
+        minutes: () => hub.store.settings.awayMinutes,
+        isFocused: () => windows.isFocused(),
+        idleSeconds: () => powerMonitor.getSystemIdleTime(),
+        onReturn: (span) => windows.main?.webContents.send('returned', span),
+    });
+    setInterval(() => away.look(), AWAY_EVERY);
+    const comeForward = () => {
+        if (!process.env.VOER_HIDDEN) bringForward(windows.main, () => app.focus({ steal: true }));
+    };
+    app.on('second-instance', comeForward);
+    app.on('activate', comeForward);
+    const finish = async () => {
+        if (focus.needsRelease) await focus.release();
+        const steps = leftoverSteps(`${dirname(dirname(app.getPath('exe')))}/`);
+        // Looked up before, because whoever loses its parent afterwards is harder to find.
+        await steps.look().catch(() => []);
+        desk.stop();
+        hub.stop();
+        await endLeftovers(steps);
+    };
+    let isFinishing = false;
+    let isFinished = false;
+    // macOS shows an app as open as long as anything it started is alive. So it goes last.
+    app.on('will-quit', (event) => {
+        if (isFinished) return;
+        event.preventDefault();
+        if (isFinishing) return;
+        isFinishing = true;
+        void finish()
+            .catch(() => undefined)
+            .then(() => {
+                isFinished = true;
+                app.quit();
+            });
+    });
+    connect({ hub, windows, notices, camera, focus, desk });
+    camera.guard(windows);
+    showDockIcon(hub.store.settings.appIcon);
+    windows.openMain();
+    windows.arrange(hub.store.settings);
+    if (hub.store.settings.isSetUp) void hub.start();
+    // Nothing goes online before the setup is finished.
+    hub.onStarted(() => desk.watch());
+}
+
+/** Swaps the installed app for this one, without a window and next to the running one. */
+async function swapInstead(plan: SwapPlan): Promise<void> {
+    app.setPath('userData', join(plan.data, 'switch/profile'));
+    app.dock?.hide();
+    await app.whenReady();
+    const { release } = plan;
+    // Checked once more by the new version itself, time has passed since the download.
+    app.exit((await swap(plan, { ...systemSteps, verify: (bundle) => (release ? checkApp(bundle, release.version) : undefined) })) ? 0 : 1);
+}
+
+/** Whoever starts the finished app with this could use everything it may do. The fuses do not cover it. */
+const REMOTE = ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address'];
+const isControlled = REMOTE.some((name) => app.commandLine.hasSwitch(name)) && !info.isDebuggable;
+
+app.on('window-all-closed', () => app.quit());
+const plan = readPlan(process.argv);
+if (isControlled) app.exit(1);
+else if (plan) void swapInstead(plan);
+else if (app.requestSingleInstanceLock()) void app.whenReady().then(start);
+else app.quit();

@@ -1,0 +1,73 @@
+.stage {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+.stage > main {
+    min-width: 0;
+}
+.map-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex: none;
+    height: 40px;
+    padding: 0 14px;
+    overflow-x: auto;
+    background: var(--sunken);
+    border-bottom: 1px solid var(--border);
+}
+.map-bar > .choice {
+    flex: none;
+    flex-wrap: nowrap;
+}
+.map-bar > button {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    flex: none;
+    padding: 3px 10px;
+    font-size: 12px;
+}
+.settings [aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--fg);
+}
+.map-bar [aria-pressed='true'] .glyph {
+    stroke: var(--accent);
+}
+.map-bar label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: none;
+    font-size: 12px;
+    color: var(--fg3);
+}
+.map-bar .gap,
+.master .gap {
+    flex: 1;
+}
+.map-bar input,
+.map-bar select,
+.settings input:not(.switch),
+.settings select {
+    padding: 4px 9px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12px;
+}
+.map-bar input {
+    width: 200px;
+}
+
+:root {
+    --master: #a78bfa;
+}
+.dot.master-dot {
+    background: var(--master);
+}

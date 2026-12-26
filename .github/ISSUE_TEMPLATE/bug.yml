@@ -1,0 +1,37 @@
+name: Something is broken
+description: Something does not work the way you expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Vör is a beta, looked after by one person. Every report is read, an answer can take a while. Please don't paste transcripts, keys or other people's code.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: vor
+    attributes:
+      label: Version of Vör
+      description: In the settings under “About Vör”
+    validations:
+      required: true
+  - type: input
+    id: claude
+    attributes:
+      label: Version of Claude Code
+      description: "`claude --version`, or in the settings under “Health”"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Version of macOS
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Messages from “Health”, a screenshot without private content

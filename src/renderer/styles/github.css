@@ -1,0 +1,326 @@
+.github-drawer {
+    position: absolute;
+    inset: var(--gap) auto var(--gap) var(--gap);
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    width: min(100% - 2 * var(--gap), clamp(720px, 62%, 2100px));
+    overflow: hidden;
+    container: github / inline-size;
+    background: var(--sunken);
+    border: 1px solid var(--strong);
+    border-radius: var(--island);
+    box-shadow: 24px 0 60px var(--shadow);
+    animation: slide 0.16s ease-out;
+    outline: 0;
+}
+.github-drawer > header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: none;
+    height: 46px;
+    padding: 0 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.github-drawer h2 {
+    margin: 0 8px 0 0;
+    font-size: 14px;
+}
+.github-drawer .gap {
+    flex: 1;
+}
+.github-drawer > header > button:not(.panel-icon),
+.github-drawer > header select,
+.github-drawer > header input {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+.github-drawer > header select,
+.github-drawer > header input {
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+}
+.github-drawer > header select {
+    max-width: 200px;
+}
+.github-drawer > header input {
+    flex: 0 1 240px;
+}
+/* In a narrow drawer search, selection and order get a row of their own. */
+@container github (max-width: 1150px) {
+    .github-drawer > header {
+        flex-wrap: wrap;
+        height: auto;
+        padding: 8px 14px;
+    }
+    .github-drawer > header > * {
+        flex-shrink: 0;
+    }
+    .github-drawer > header > input {
+        flex: 1 1 50%;
+        order: 1;
+    }
+    .github-drawer > header > input ~ select {
+        order: 2;
+    }
+}
+.github-drawer > header [data-on] {
+    border-color: var(--accent);
+    color: var(--fg);
+}
+
+.modal.issue-form {
+    width: min(620px, 92vw);
+}
+.issue-fields {
+    display: grid;
+    gap: 14px;
+    padding: 4px 20px 20px;
+}
+.issue-fields label {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.issue-fields select,
+.issue-fields input,
+.issue-fields textarea {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    font-size: 13px;
+}
+.issue-fields textarea {
+    resize: vertical;
+}
+.issue-form footer .faint {
+    margin-right: auto;
+    font-size: 12px;
+    color: var(--fg3);
+}
+.issue-labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.issue-labels > span {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.issue-labels .gh-tag[aria-pressed='false'] {
+    background: none;
+    color: var(--fg3);
+}
+
+.tasks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    flex: 1;
+    align-content: start;
+    min-height: 0;
+    padding: 14px;
+}
+.tasks > section[data-kind='pull'] {
+    --kind: var(--project-violet);
+}
+.tasks > section[data-kind='issue'] {
+    --kind: var(--green);
+}
+.tasks h3 {
+    margin: 0 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--kind);
+    font-size: 14px;
+}
+.tasks h3 small {
+    margin-left: 6px;
+    color: var(--kind);
+}
+.tasks ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+    gap: 10px;
+    align-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+@container github (min-width: 1000px) {
+    .tasks {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+}
+.task-card {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 11px 13px;
+    background: color-mix(in srgb, var(--tint) 7%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--tint) 24%, var(--border));
+    border-left: 3px solid var(--tint);
+    border-radius: 3px;
+}
+.task-card:hover {
+    border-color: color-mix(in srgb, var(--tint) 60%, var(--border));
+    border-left-color: var(--tint);
+}
+.task-card[data-open] {
+    grid-column: 1 / -1;
+}
+.task-top,
+.task-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: center;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.task-top strong {
+    color: var(--alert);
+    font-weight: 500;
+}
+.task-top time {
+    margin-left: auto;
+}
+.task-card .task-repo {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 500 11px var(--mono);
+    color: var(--tint);
+}
+.task-card .task-repo:hover {
+    text-decoration: underline;
+}
+.task-card .task-title {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--fg);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.task-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.task-tags:empty {
+    display: none;
+}
+.task-actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+.gh-tag {
+    max-width: 100%;
+    padding: 0 7px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--tint) 20%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tint) 55%, transparent);
+    border-radius: 9px;
+    font: 11px/17px var(--sans);
+    color: color-mix(in srgb, var(--tint) 45%, var(--label-ink));
+}
+.task-foot ins {
+    color: var(--added);
+    text-decoration: none;
+}
+.task-foot del {
+    color: var(--alert);
+    text-decoration: none;
+}
+.task-foot button {
+    padding: 2px 9px;
+    font: 11.5px var(--sans);
+}
+.task-detail {
+    min-width: 0;
+    max-height: 460px;
+    padding: 12px 14px;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong) transparent;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--fg2);
+    overflow-wrap: anywhere;
+}
+.task-detail blockquote {
+    margin: 14px 0 0;
+    padding: 2px 0 2px 12px;
+    border-left: 2px solid var(--tint);
+}
+.task-detail small {
+    color: var(--fg3);
+}
+.task-failed {
+    margin: 0 0 10px;
+    color: var(--alert);
+}
+
+.github-drawer .board h3 {
+    border-bottom: 2px solid var(--tint);
+}
+.github-drawer .board h3 small {
+    color: var(--tint);
+}
+.github-drawer .board > [data-empty] {
+    flex: 0 0 auto;
+    min-width: 0;
+    opacity: 0.55;
+}
+.github-drawer .board-card {
+    gap: 6px;
+    background: color-mix(in srgb, var(--tint) 6%, var(--canvas));
+    border-left: 3px solid var(--tint);
+}
+
+.board-status {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.board-status select,
+.comment-form textarea {
+    padding: 6px 9px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+}
+.comment-form {
+    display: grid;
+    gap: 8px;
+    font-size: 13px;
+}
+.comment-form textarea {
+    width: 100%;
+    resize: vertical;
+}

@@ -1,0 +1,256 @@
+.share {
+    padding: 10px 12px 8px;
+}
+.share-bar {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+}
+.share-bar i {
+    flex: 1 1 0;
+    min-width: 3px;
+    background: var(--tint);
+}
+.share-bar i:first-child {
+    border-radius: 4px 0 0 4px;
+}
+.share-bar i:last-child {
+    border-radius: 0 4px 4px 0;
+}
+.share-names,
+.mix-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 6px;
+    font: 11px/17px var(--mono);
+    color: var(--fg3);
+}
+.share-names button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--fg2);
+    opacity: 1;
+}
+.share-names button:not(:disabled):hover {
+    color: var(--fg);
+    text-decoration: underline;
+}
+.share-names i,
+.mix-names i,
+.load-lines figcaption i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 2px;
+    background: var(--tint);
+}
+.share-names b,
+.mix-names b {
+    margin-left: 4px;
+    font-weight: 500;
+    color: var(--fg);
+}
+.tasks > .share {
+    grid-column: 1 / -1;
+    padding: 0;
+}
+.board-share .share {
+    padding: 14px 14px 0;
+}
+
+.day-columns {
+    margin: 0;
+    padding: 10px 12px 8px;
+}
+.day-columns > div,
+.days-chart {
+    display: flex;
+    gap: 2px;
+    align-items: stretch;
+    height: 48px;
+    border-bottom: 1px solid var(--strong);
+}
+.day-columns > div > span,
+.days-chart > span {
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    justify-content: center;
+    min-width: 0;
+}
+.day-columns > div > span:hover,
+.days-chart > span:hover {
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.day-columns i,
+.days-chart i {
+    width: 100%;
+    max-width: 24px;
+    border-radius: 3px 3px 0 0;
+    background: var(--tint, var(--mark, var(--blue)));
+}
+.days-chart {
+    height: clamp(26px, 18cqh, 120px);
+}
+.day-columns figcaption {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    font: 10.5px var(--mono);
+    color: var(--fg3);
+}
+
+.load-lines {
+    margin: 0;
+    padding: 10px 12px 8px;
+}
+.load-lines svg {
+    display: block;
+    width: 100%;
+    height: 62px;
+}
+.load-lines polyline {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+.load-lines .grid {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+.load-lines figcaption {
+    display: flex;
+    gap: 12px;
+    margin-top: 5px;
+    font: 10.5px var(--mono);
+    color: var(--fg3);
+}
+.load-lines figcaption em {
+    margin-left: auto;
+}
+
+.track[data-level='high'] i {
+    background: var(--project-yellow) !important;
+}
+.track[data-level='tight'] i {
+    background: var(--alert) !important;
+}
+.widget .day-project {
+    border-left: 3px solid var(--tint);
+}
+.pull-size {
+    display: inline-flex;
+    width: 54px;
+    height: 6px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.micro i {
+    opacity: 1;
+    background: var(--strong);
+}
+.micro .on {
+    background: var(--tint, var(--mark, var(--blue)));
+}
+.micro.days {
+    gap: 1px;
+}
+.card[data-mark] {
+    background: color-mix(in srgb, var(--mark) 5%, var(--surface));
+}
+.card[data-mark].primary,
+.card[data-mark].neighbor {
+    background: color-mix(in srgb, var(--mark) 9%, var(--focus));
+}
+.card[data-mark] .glyph {
+    stroke: var(--mark);
+}
+.card.folder {
+    border-top: 2px solid var(--project-violet);
+}
+.card.folder .glyph {
+    stroke: var(--project-violet);
+}
+.mix.days .caption {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.card-chips {
+    display: none;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 19px;
+    overflow: hidden;
+}
+@container card (min-width: 150px) and (min-height: 100px) {
+    .card-chips {
+        display: flex;
+    }
+}
+@container card (min-width: 150px) and (min-height: 200px) {
+    .card-chips {
+        max-height: 42px;
+    }
+}
+@container card (max-width: 170px) {
+    .line-view .micro.days {
+        display: none;
+    }
+}
+.context.lod1 {
+    flex: none;
+    font: 11px/16px var(--mono);
+    color: var(--fg3);
+}
+.context .track {
+    display: inline-block;
+    width: calc(100% - 110px);
+    margin: 0 8px;
+    vertical-align: middle;
+}
+.context .track i {
+    background: var(--accent);
+}
+.context.tight .track i {
+    background: var(--alert);
+}
+.context b {
+    font-weight: 500;
+    color: var(--fg);
+}
+.rows5 > div .track i {
+    background: var(--tint);
+}
+.card-resume {
+    position: absolute;
+    right: 10px;
+    bottom: 9px;
+    display: none;
+    padding: 1px 9px;
+    border-color: var(--strong);
+    font-size: 11.5px;
+    color: var(--fg2);
+}
+.card-resume:hover {
+    border-color: var(--accent);
+    color: var(--fg);
+}
+@container card (min-width: 170px) and (min-height: 130px) {
+    .card-resume {
+        display: block;
+    }
+    .body:has(.card-resume) .foot {
+        padding-right: 112px;
+    }
+}

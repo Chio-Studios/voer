@@ -1,0 +1,44 @@
+.music-controls {
+    display: inline-flex;
+    gap: 5px;
+    flex: none;
+}
+.music-controls button {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 7px;
+}
+.music-icon {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.now-playing {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px;
+    background: var(--focus);
+    border-bottom: 1px solid var(--border);
+}
+.now-playing > div {
+    display: grid;
+    min-width: 0;
+}
+.now-playing b,
+.now-playing small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.now-playing small {
+    color: var(--fg3);
+}
+.prompt-row [aria-pressed='true'] b {
+    color: var(--accent);
+}

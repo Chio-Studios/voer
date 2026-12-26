@@ -1,0 +1,133 @@
+.label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font: 11px var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--fg3);
+    white-space: nowrap;
+}
+button.label {
+    padding: 3px 7px;
+    margin: -4px 0 0 -8px;
+    border-color: transparent;
+    background: none;
+    pointer-events: auto;
+}
+button.label::after {
+    content: ' ▾';
+}
+button.label:hover,
+button.label:focus-visible {
+    border-color: var(--strong);
+    background: var(--surface);
+    color: var(--fg);
+}
+.pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 1px 6px;
+    background: var(--canvas);
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    font: 11px/18px var(--mono);
+    color: var(--accent);
+    white-space: nowrap;
+}
+.pill.in {
+    border-color: var(--blue);
+    color: var(--blue);
+}
+.pill.alert {
+    border-color: var(--alert);
+    color: var(--alert);
+}
+
+.card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--strong);
+    border-radius: 2px;
+    contain: layout style size;
+    container: card / size;
+    pointer-events: auto;
+    cursor: pointer;
+    outline: 0;
+    --tone: var(--accent);
+}
+.card .glow {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--tone);
+    opacity: 0;
+}
+.card.asks,
+.card.done {
+    --tone: var(--alert);
+    border-color: color-mix(in srgb, var(--alert) 55%, transparent);
+}
+.card.asks .glow,
+.card.done .glow {
+    opacity: 0.6;
+}
+.card.busy {
+    border-left: 2px solid var(--accent);
+}
+.card.ready {
+    border-left: 2px solid var(--green);
+}
+.card.project {
+    border-top: 2px solid var(--blue);
+}
+.card.task {
+    border-top: 2px solid var(--green);
+}
+.map.table .card.task:not([data-mark]) {
+    border-top: 1px solid var(--strong);
+}
+.card.neighbor {
+    border-left: 2px solid var(--tone);
+    background: var(--focus);
+}
+.card.primary {
+    background: var(--focus);
+    border-color: var(--tone);
+}
+.card.primary .glow {
+    opacity: 1;
+}
+.card.quiet .line-title,
+.card.quiet .title {
+    color: var(--fg2);
+}
+.card.folder.open {
+    background: var(--sunken);
+    border-color: var(--border);
+    cursor: crosshair;
+}
+.glyph {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    fill: none;
+    stroke: var(--fg3);
+    stroke-width: 1.25;
+}
+.busy .glyph,
+.asks .glyph,
+.done .glyph,
+.neighbor .glyph,
+.primary .glyph {
+    stroke: var(--tone);
+}
+.ready .glyph {
+    stroke: var(--green);
+}
+.busy .glyph {
+    animation: pulse 1.6s infinite;
+}

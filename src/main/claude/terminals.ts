@@ -1,0 +1,299 @@
+import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
+import { existsSync } from 'node:fs';
+import { relative } from 'node:path';
+import { spawn, type IPty } from 'node-pty';
+import type { OpenTerminal } from '../../shared/types.ts';
+import { APP_NAME } from '../../shared/product.ts';
+import { projectName } from '../projects/git.ts';
+import { loginShell } from '../lib/tools.ts';
+import { plainOutput } from './background.ts';
+import type { LiveSession } from './live-sessions.ts';
+import { locale, SpokenError, t } from '../../texts/index.ts';
+
+/** How a window is stored on disk: including text still waiting for its input. */
+export type SavedTerminal = OpenTerminal & { draft?: string };
+
+interface Entry {
+    info: OpenTerminal;
+    pty?: IPty;
+    /** The latest output, so that a reloaded window is not empty. */
+    output: string;
+    /** Text that goes into the input as soon as Claude Code is ready. */
+    draft?: string;
+    /** Send the text right afterwards. */
+    isDraftSent?: boolean;
+    /** Claude Code has reported and accepts input. */
+    isReady?: boolean;
+    startedAt?: number;
+    /** When someone last typed or text went into the input without being sent. */
+    touchedAt?: number;
+    /** Claude Code has reported at least once since the start. */
+    hasReported?: boolean;
+    /** Command that runs once at the first start. */
+    command?: string;
+}
+
+interface Listeners {
+    onData: (id: string, data: string) => void;
+    onExit: (id: string) => void;
+    onChange: () => void;
+}
+
+const MAX_OUTPUT = 400_000;
+const DRAFT_DELAY = 900;
+/** How long Claude Code gets to answer an Esc. */
+const ESCAPE_TAKES = 1200;
+/** How long Claude Code may take to start, three to five seconds were measured. */
+const START_TAKES = 12_000;
+const PASTE_START = '\x1b[200~';
+const PASTE_END = '\x1b[201~';
+
+function environment(): Record<string, string> {
+    const own = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !/^(CLAUDE|ELECTRON|npm_|PNPM_|VITE_|NODE_ENV|NODE_OPTIONS|INIT_CWD)/.test(entry[0]));
+    return { ...Object.fromEntries(own), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: APP_NAME, LANG: process.env.LANG ?? `${locale().replace('-', '_')}.UTF-8` };
+}
+
+/** Text as a paste: control characters would otherwise count as keys. */
+export function asPaste(text: string): string {
+    return PASTE_START + text.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '') + PASTE_END;
+}
+
+/** The words are drawn individually, with jumps in between. */
+export const saysCancelled = (output: string) => plainOutput(output).replace(/[^a-z]/gi, '').toLowerCase().includes('wakeupcancelled');
+
+/** What xterm reports by itself is not typing: focus, mouse and answers to queries from Claude Code. */
+export const isTyping = (data: string) => data.replace(/\x1b[\]P_][\s\S]*?(?:\x07|\x1b\\)|\x1b\[(?:[IO]|<[\d;]*[Mm]|[?>][\d;]*[a-z$]+|[\d;]*[Rnct])/g, '') !== '';
+
+export class Terminals {
+    private readonly entries = new Map<string, Entry>();
+    private readonly listeners: Listeners;
+    private readonly hasTranscript: (sessionId: string) => boolean;
+    private readonly claudeArgs: (terminalId: string) => string[];
+
+    constructor(saved: SavedTerminal[], listeners: Listeners, hasTranscript: (sessionId: string) => boolean, claudeArgs: (terminalId: string) => string[]) {
+        this.listeners = listeners;
+        this.hasTranscript = hasTranscript;
+        this.claudeArgs = claudeArgs;
+        for (const { draft, ...info } of saved) this.entries.set(info.id, { info: { ...info, running: false }, output: '', ...(draft ? { draft } : {}) });
+    }
+
+    list(): OpenTerminal[] {
+        return [...this.entries.values()].map((entry) => entry.info);
+    }
+
+    /** What was about to be sent is missing here: nothing should start by itself after a restart. */
+    saved(): SavedTerminal[] {
+        return [...this.entries.values()].map(({ info, draft, isDraftSent }) => ({ ...info, ...(draft && !isDraftSent ? { draft } : {}) }));
+    }
+
+    isReady(id: string): boolean {
+        return this.entries.get(id)?.isReady === true;
+    }
+
+    /** Before its first report Claude Code only asks whether it may trust the folder or an MCP server. */
+    isHeldAtStart(id: string, now = Date.now()): boolean {
+        const { info, pty, hasReported, startedAt } = this.entries.get(id) ?? {};
+        return info?.kind === 'claude' && pty !== undefined && !hasReported && now - (startedAt ?? now) > START_TAKES;
+    }
+
+    create(kind: OpenTerminal['kind'], cwd: string, { sessionId, title, project, draft: wanted, isDraftSent, role, command, belongsTo }: { isDraftSent?: boolean; belongsTo?: string; role?: 'master'; sessionId?: string; title?: string; project?: string; draft?: string; command?: string } = {}): OpenTerminal {
+        const info: OpenTerminal = { id: randomUUID(), kind, cwd: existsSync(cwd) ? cwd : homedir(), title: title ?? projectName(cwd).name, running: false, ...(project ? { project } : {}), ...(role ? { role } : {}), ...(belongsTo ? { belongsTo } : {}), ...(kind === 'claude' ? { sessionId: sessionId ?? randomUUID() } : {}) };
+        // The note is only in the input and does not get sent, the person simply keeps writing behind it.
+        const draft = wanted ?? (kind === 'claude' && project && project !== info.cwd && !sessionId ? t.sessions.project(relative(info.cwd, project) || project) : '');
+        this.entries.set(info.id, { info, output: '', ...(draft ? { draft } : {}), ...(isDraftSent ? { isDraftSent } : {}), ...(command ? { command } : {}) });
+        this.listeners.onChange();
+        return info;
+    }
+
+    /** The terminal inside a Claude window. If one already stands alone for the same project, it moves in. */
+    own(claudeId: string): OpenTerminal {
+        const claude = this.entries.get(claudeId)?.info;
+        if (claude?.kind !== 'claude') throw new SpokenError(() => t.sessions.thisClaudeWindowIsNo);
+        const known = this.list().find((info) => info.belongsTo === claudeId);
+        if (known) return known;
+        const place = claude.project ?? claude.cwd;
+        const free = [...this.entries.values()].find(({ info }) => info.kind === 'shell' && !info.belongsTo && (info.project ?? info.cwd) === place && info.title === projectName(info.cwd).name);
+        if (!free) return this.create('shell', place, { belongsTo: claudeId, ...(claude.project ? { project: claude.project } : {}) });
+        free.info = { ...free.info, belongsTo: claudeId };
+        this.listeners.onChange();
+        return free.info;
+    }
+
+    /** From now on it stands on its own again. */
+    release(id: string): void {
+        const entry = this.entries.get(id);
+        if (!entry) return;
+        const { belongsTo: _claude, ...info } = entry.info;
+        entry.info = info;
+        this.listeners.onChange();
+    }
+
+    pidOf(id: string): number | undefined {
+        return this.entries.get(id)?.pty?.pid;
+    }
+
+    /** Starts the terminal if it is not running yet and returns the output so far. */
+    start(id: string, cols: number, rows: number): string {
+        const entry = this.entries.get(id);
+        if (!entry) return '';
+        if (entry.pty) {
+            entry.pty.resize(cols, rows);
+            return entry.output;
+        }
+        const { kind, cwd, sessionId } = entry.info;
+        const claude = sessionId && this.hasTranscript(sessionId) ? ['--resume', sessionId] : ['--session-id', sessionId ?? randomUUID()];
+        // The login shell brings the PATH that an app started from the Finder does not have.
+        const args = kind === 'claude' ? ['-lic', 'exec claude "$@"', 'claude', ...claude, ...this.claudeArgs(id)] : ['-l'];
+        const pty = spawn(loginShell(), args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), cols, rows, env: environment() });
+        entry.pty = pty;
+        entry.output = '';
+        entry.isReady = false;
+        entry.startedAt = Date.now();
+        entry.hasReported = false;
+        entry.info = { ...entry.info, running: true };
+        pty.onData((data) => {
+            entry.output = (entry.output + data).slice(-MAX_OUTPUT);
+            this.listeners.onData(id, data);
+        });
+        pty.onExit(() => {
+            entry.pty = undefined;
+            entry.isReady = false;
+            entry.info = { ...entry.info, running: false };
+            this.listeners.onExit(id);
+            this.listeners.onChange();
+        });
+        if (entry.command) pty.write(`${entry.command}\r`);
+        entry.command = undefined;
+        this.listeners.onChange();
+        return '';
+    }
+
+    tail(id: string, length: number): string {
+        return this.entries.get(id)?.output.slice(-length) ?? '';
+    }
+
+    write(id: string, data: string): void {
+        const entry = this.entries.get(id);
+        if (entry && isTyping(data)) entry.touchedAt = Date.now();
+        entry?.pty?.write(data);
+    }
+
+    /** Esc takes back a scheduled wakeup, but only with an empty input. Claude Code only says so on the screen. */
+    async cancelWakeup(id: string): Promise<boolean> {
+        const entry = this.entries.get(id);
+        if (!entry?.pty) return false;
+        const seen: string[] = [];
+        const listener = entry.pty.onData((data) => seen.push(data));
+        entry.pty.write('\x1b');
+        await new Promise((done) => setTimeout(done, ESCAPE_TAKES));
+        listener.dispose();
+        return saysCancelled(seen.join(''));
+    }
+
+    touchedAt(id: string): number {
+        return this.entries.get(id)?.touchedAt ?? 0;
+    }
+
+    resize(id: string, cols: number, rows: number): void {
+        if (cols > 1 && rows > 1) this.entries.get(id)?.pty?.resize(cols, rows);
+    }
+
+    insert(id: string, text: string): boolean {
+        const entry = this.entries.get(id);
+        if (!entry?.pty) return false;
+        this.paste(entry, text);
+        return true;
+    }
+
+    /** If the window is not running, the text waits until Claude Code is ready in it. */
+    handOver(id: string, text: string): void {
+        const entry = this.entries.get(id);
+        if (entry?.info.kind !== 'claude') throw new SpokenError(() => t.sessions.thisSessionIsNoLonger);
+        if (entry.pty && entry.isReady) this.paste(entry, text);
+        else this.queue(entry, text, false);
+    }
+
+    /** A task from the master. If Claude Code is not ready there yet, it goes out afterwards. */
+    deliver(id: string, text: string, isSent: boolean): void {
+        const entry = this.entries.get(id);
+        if (entry?.info.kind !== 'claude') throw new SpokenError(() => t.sessions.thisSessionIsNoLonger);
+        if (!entry.pty || !entry.isReady) this.queue(entry, text, isSent);
+        else if (isSent) this.send(id, text);
+        else this.insert(id, text);
+    }
+
+    private paste(entry: Entry, text: string): void {
+        entry.touchedAt = Date.now();
+        entry.pty?.write(asPaste(text));
+    }
+
+    private queue(entry: Entry, text: string, isSent: boolean): void {
+        // Merged together, the text that should wait for Enter would be sent as well.
+        if (entry.draft && entry.isDraftSent !== isSent) throw new SpokenError(() => t.sessions.anotherTextIsAlreadyWaiting);
+        entry.draft = [entry.draft, text].filter(Boolean).join('\n\n');
+        entry.isDraftSent = isSent;
+        this.listeners.onChange();
+    }
+
+    master(): OpenTerminal | undefined {
+        return this.list().find((info) => info.role === 'master');
+    }
+
+    /** The window whose process is in the list. */
+    ownerOf(isOwner: (pid: number) => boolean): string | undefined {
+        return [...this.entries].find(([, entry]) => entry.pty && isOwner(entry.pty.pid))?.[0];
+    }
+
+    send(id: string, text: string): boolean {
+        const pty = this.entries.get(id)?.pty;
+        if (!pty) return false;
+        pty.write(asPaste(text));
+        // Claude Code needs a moment until the pasted text is in the input.
+        setTimeout(() => pty.write('\r'), 250);
+        return true;
+    }
+
+    /** `/clear` and `/resume` change the session in the same window, the process id stays. */
+    followSessions(live: LiveSession[]): void {
+        const ofPid = new Map(live.map((session) => [session.pid, session]));
+        let changed = false;
+        for (const entry of this.entries.values()) {
+            const session = entry.pty && ofPid.get(entry.pty.pid);
+            const current = session?.sessionId;
+            // If Claude Code asks something when resuming, the text would otherwise become the answer.
+            entry.isReady = session !== undefined && session.status !== 'waiting';
+            if (session) entry.hasReported = true;
+            if (entry.isReady && entry.draft) this.insertDraft(entry);
+            if (entry.info.kind !== 'claude' || !current || current === entry.info.sessionId) continue;
+            entry.info = { ...entry.info, sessionId: current };
+            changed = true;
+        }
+        if (changed) this.listeners.onChange();
+    }
+
+    private insertDraft(entry: Entry): void {
+        const { draft = '', isDraftSent } = entry;
+        entry.draft = undefined;
+        entry.isDraftSent = false;
+        this.listeners.onChange();
+        setTimeout(() => (isDraftSent ? this.send(entry.info.id, draft) : this.paste(entry, draft)), DRAFT_DELAY);
+    }
+
+    ofSession(sessionId: string): OpenTerminal | undefined {
+        return this.list().find((info) => info.sessionId === sessionId);
+    }
+
+    close(id: string): void {
+        const inside = [...this.entries.values()].filter(({ info }) => info.belongsTo === id).map(({ info }) => info.id);
+        for (const each of [id, ...inside]) {
+            this.entries.get(each)?.pty?.kill();
+            this.entries.delete(each);
+        }
+        this.listeners.onChange();
+    }
+
+    stopAll(): void {
+        for (const entry of this.entries.values()) entry.pty?.kill();
+    }
+}

@@ -1,0 +1,88 @@
+.modal.approvals {
+    width: min(860px, 94vw);
+}
+.modal.approvals > ul {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 16px 20px 20px;
+}
+.modal.approvals > .quiet {
+    margin: 0;
+    border-top: 1px solid var(--border);
+}
+.modal.approvals > footer {
+    color: var(--fg3);
+    font-size: 12px;
+}
+.approval {
+    display: grid;
+    gap: 9px;
+    align-content: start;
+    padding: 13px 15px;
+    background: var(--focus);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
+}
+.approval[data-state='returned'] {
+    border-left-color: var(--strong);
+}
+.approval > header {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+}
+.approval h4 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+}
+.approval > header small {
+    color: var(--fg3);
+    font-size: 12px;
+}
+.approval p {
+    margin: 0;
+    color: var(--fg2);
+    font-size: 13px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.approval p b {
+    color: var(--fg);
+}
+.approval-return {
+    display: grid;
+    gap: 8px;
+}
+.approval-return textarea {
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    font-size: 13px;
+    resize: vertical;
+}
+.approval-group {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.approval-group:not(:first-child) {
+    margin-top: 12px;
+}
+.approval-group h3 {
+    flex: 1;
+    margin: 0;
+    font-size: 13px;
+    color: var(--fg2);
+}
+.approval-group small {
+    font-size: 12px;
+    color: var(--fg3);
+}

@@ -1,0 +1,79 @@
+.day-plan .markdown {
+    max-width: 90ch;
+    color: var(--fg2);
+}
+.overview-parts .markdown ul,
+.overview-parts .markdown ol,
+.day-written ul,
+.day-written ol {
+    margin: 0.4em 0;
+    padding-left: 22px;
+}
+.overview-parts .markdown ul,
+.day-written ul {
+    list-style: disc;
+}
+.modal.overview.day-review {
+    width: min(1320px, 94vw);
+    height: 86vh;
+}
+.review-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1px;
+    flex: 1;
+    min-height: 0;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+}
+.review-columns .overview-parts {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    background: var(--surface);
+    border-top: 0;
+}
+.review-columns .overview-parts > section + section {
+    border-top: 1px solid var(--border);
+}
+.day-written {
+    min-height: 0;
+    padding: 16px 22px 24px;
+    background: var(--surface);
+    color: var(--fg2);
+    line-height: 1.6;
+}
+.day-loading {
+    flex: 1;
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+}
+.day-commits h4 {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+}
+.day-commits ul {
+    padding: 5px 0 0 16px;
+}
+.day-commits li {
+    padding: 2px 0;
+    color: var(--fg2);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.overview > footer > button {
+    margin-left: 0;
+}
+.overview > footer > label {
+    margin-right: auto;
+}
+.field-control input[type='time'] {
+    padding: 5px 9px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    color-scheme: var(--scheme);
+    font: 13px var(--mono);
+}

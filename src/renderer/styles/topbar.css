@@ -1,0 +1,247 @@
+/* One bar, every group is its own field: home, session, what needs you, work, computer, tools */
+.topbar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    /* Whatever does not fit moves to a second row, nothing disappears. */
+    justify-content: flex-end;
+    gap: 7px 10px;
+    padding: 6px 10px 7px 88px;
+    border-bottom: 1px solid transparent;
+    -webkit-app-region: drag;
+}
+.topbar.slim {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: center;
+    height: 40px;
+    padding-block: 0;
+    border-bottom-color: var(--border);
+    font-size: 13px;
+}
+.bar-set,
+.tab,
+.topbar .veil {
+    -webkit-app-region: no-drag;
+}
+.bar-set {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
+    padding: 0 2px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.bar-set > button,
+.bar-cell,
+.play-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    font-size: 12px;
+}
+.bar-set > button:hover,
+.bar-set > button[aria-pressed='true'],
+.bar-cell:hover,
+.bar-cell[aria-expanded='true'],
+.play-button:hover {
+    background: var(--focus);
+    color: var(--fg);
+}
+.bar-count {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+}
+.bar-count[data-alert] {
+    color: var(--alert);
+}
+.bar-set[data-needs] {
+    border-color: color-mix(in srgb, var(--alert) 60%, transparent);
+    background: color-mix(in srgb, var(--alert) 8%, var(--surface));
+}
+.bar-set[data-needs] kbd {
+    color: var(--fg2);
+}
+.bar-set[data-needs] > button {
+    font-weight: 600;
+    color: var(--fg);
+}
+.bar-set[data-needs] .bar-count {
+    font-weight: 700;
+    color: var(--alert);
+}
+.bar-set > .home {
+    font-weight: 700;
+    color: var(--fg);
+}
+.home .dot {
+    animation: none;
+}
+.bar-set > .master-button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1px var(--master);
+}
+.bar-set > .master-button:is(.asks, .done) {
+    color: var(--alert);
+}
+
+.topbar nav {
+    display: flex;
+    flex: 1 1 0;
+    gap: 6px;
+    min-width: 0;
+}
+.topbar nav:has(.tab) {
+    min-width: 92px;
+}
+.topbar nav:has(.tab + .tab) {
+    min-width: 190px;
+}
+.tab {
+    position: relative;
+    display: flex;
+    flex: 0 1 420px;
+    align-items: center;
+    min-width: 0;
+    height: 32px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--focus);
+}
+.tab[data-mark]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--mark);
+}
+.tab > button {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    border: 0;
+    background: none;
+}
+.tab > button:first-child {
+    flex: 1;
+    gap: 8px;
+    min-width: 0;
+    padding: 0 0 0 11px;
+    text-align: left;
+}
+.tab > .close {
+    flex: none;
+    padding: 0 10px 0 6px;
+    font-size: 15px;
+}
+.tab b,
+.tab small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tab b {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--fg);
+}
+.tab small {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--fg3);
+}
+.tab:is(.asks, .done) {
+    background: color-mix(in srgb, var(--alert) 13%, var(--surface));
+}
+.tab:is(.asks, .done) small {
+    color: var(--alert);
+}
+
+.header-status {
+    font-variant-numeric: tabular-nums;
+}
+.header-status > .problem-line {
+    color: var(--alert);
+}
+.header-status > .timer-line {
+    margin: 0 4px;
+}
+.bar-menu {
+    position: relative;
+    min-width: 0;
+}
+.bar-text {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+}
+.bar-text b,
+.bar-text small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.bar-text b,
+.bar-level b {
+    font-weight: 600;
+    color: var(--fg);
+}
+.bar-text small,
+.bar-level small {
+    font-size: 11px;
+    color: var(--fg3);
+}
+.music-line {
+    display: flex;
+    align-items: center;
+}
+.play-button {
+    padding: 0 5px 0 8px;
+}
+.music-line[data-playing] :is(.play-button, .bar-text small) {
+    color: var(--accent);
+}
+.music-line .bar-cell {
+    max-width: 240px;
+    padding: 0 8px 0 3px;
+}
+.system-menu > .bar-cell {
+    gap: 14px;
+}
+.bar-level {
+    display: inline-flex;
+    gap: 5px;
+    align-items: baseline;
+}
+.bar-level[data-tight] b {
+    color: var(--gauge-middle);
+}
+.clock {
+    padding: 0 8px 0 6px;
+}
+
+@media (max-width: 2000px) {
+    .topbar kbd,
+    .bar-text small {
+        display: none;
+    }
+    .music-line .bar-cell {
+        max-width: 104px;
+    }
+}
+/* The name of the session needs the room more, the icons say their name on hovering. */
+@media (max-width: 1700px) {
+    .bar-name {
+        display: none;
+    }
+}

@@ -1,0 +1,179 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import type { DiffFile, DiffOverview, DiffScope, Project } from '../../shared/types.ts';
+import { repoName } from '../github/github.ts';
+import { run } from '../lib/run.ts';
+import { nameOfRepo } from './layout.ts';
+import { countBranches } from './branches.ts';
+import { isTouched, type SessionWork } from '../claude/session-work.ts';
+import { t } from '../../texts/index.ts';
+
+const SAFE = ['-c', 'core.quotepath=off', '-c', 'core.fsmonitor=false'];
+const DIFF = ['--no-ext-diff', '--no-textconv', '--no-color', '--no-renames'];
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+const MAX_NEW_FILE = 400_000;
+
+const git = (repo: string, ...args: string[]) => run('git', [...SAFE, ...args], { cwd: repo });
+const lineOf = (repo: string, ...args: string[]) => git(repo, ...args).then((out) => out.trim(), () => '');
+
+const roots = new Map<string, string | undefined>();
+
+/** The repo a folder is in. */
+export function repoOf(dir: string): string | undefined {
+    const known = roots.get(dir);
+    if (known) return known;
+    let current = dir;
+    while (!existsSync(join(current, '.git'))) {
+        const parent = dirname(current);
+        if (parent === current) return undefined;
+        current = parent;
+    }
+    roots.set(dir, current);
+    return current;
+}
+
+const WORKTREE = /^gitdir: (.+)\/\.git\/worktrees\/[^/]+\s*$/;
+
+/** The main project of a worktree; there `.git` is a file pointing to it. */
+export function worktreeOf(path: string): string | undefined {
+    const file = join(path, '.git');
+    if (!existsSync(file) || !statSync(file).isFile()) return undefined;
+    return WORKTREE.exec(readFileSync(file, 'utf8'))?.[1];
+}
+
+export function projectName(path: string): { name: string; group: string } {
+    const main = worktreeOf(path);
+    if (main && main !== path) {
+        const { name, group } = projectName(main);
+        return { name: `${name} › ${basename(path)}`, group };
+    }
+    return nameOfRepo(path);
+}
+
+export function parseStatus(status: string): Pick<Project, 'branch' | 'changed' | 'ahead' | 'behind'> {
+    const lines = status.split('\n').filter(Boolean);
+    const branch = lines.find((line) => line.startsWith('# branch.head '))?.slice(14) ?? '';
+    const [, ahead = '0', behind = '0'] = /# branch\.ab \+(\d+) -(\d+)/.exec(status) ?? [];
+    return { branch, changed: lines.filter((line) => !line.startsWith('#')).length, ahead: Number(ahead), behind: Number(behind) };
+}
+
+const remotes = new Map<string, string>();
+
+async function githubOf(path: string): Promise<string> {
+    const known = remotes.get(path);
+    if (known) return known;
+    const name = repoName(await lineOf(path, 'remote', 'get-url', 'origin'));
+    remotes.set(path, name);
+    return name;
+}
+
+const DAYS = 28;
+
+/** Counts per calendar day, not per 24 hours, otherwise a commit from the evening slips into the wrong day. */
+export function countDays(times: number[], now = Date.now()): number[] {
+    const today = new Date(now).setHours(0, 0, 0, 0);
+    const days = Array.from({ length: DAYS }, () => 0);
+    for (const time of times) {
+        const place = DAYS - 1 - Math.round((today - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
+        if (place >= 0 && place < DAYS) days[place] = (days[place] ?? 0) + 1;
+    }
+    return days;
+}
+
+export async function readProject(path: string): Promise<Project> {
+    const [github, status, last, recent] = await Promise.all([githubOf(path), git(path, 'status', '--porcelain=v2', '--branch'), lineOf(path, 'log', '-1', '--format=%ct %s'), git(path, 'log', `--since=${DAYS}.days`, '--no-merges', '--format=%ct').catch(() => '')]);
+    const [, time = '0', subject = ''] = /^(\d+) (.*)$/.exec(last) ?? [];
+    const main = worktreeOf(path);
+    const branches = main ? undefined : await countBranches(path).catch(() => undefined);
+    return { path, ...(main ? { worktreeOf: main } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent.split('\n').filter(Boolean).map((line) => Number(line) * 1000)) };
+}
+
+interface Compared {
+    title: string;
+    from: string;
+    to?: string;
+}
+
+async function compared(repo: string, scope: DiffScope, work?: SessionWork): Promise<Compared | undefined> {
+    const head = await lineOf(repo, 'rev-parse', '--verify', '--quiet', 'HEAD');
+    if (scope === 'working') return { title: t.git.notCommittedYet, from: head || EMPTY_TREE };
+    if (scope === 'session') {
+        if (!work) return undefined;
+        const before = head && (await lineOf(repo, 'rev-list', '-1', `--before=${new Date(work.startedAt).toISOString()}`, 'HEAD'));
+        return { title: t.git.sinceTheStart, from: before || EMPTY_TREE };
+    }
+    if (!head) return undefined;
+    if (scope === 'commit' || scope.startsWith('commit:')) {
+        const commit = scope === 'commit' ? head : scope.slice('commit:'.length);
+        if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error(t.git.unknownCommit);
+        return { title: await lineOf(repo, 'log', '-1', '--format=%s', commit), from: (await lineOf(repo, 'rev-parse', '--verify', '--quiet', `${commit}^`)) || EMPTY_TREE, to: commit };
+    }
+    const upstream = (await lineOf(repo, 'rev-parse', '--verify', '--quiet', '@{upstream}')) || (await lineOf(repo, 'rev-parse', '--verify', '--quiet', 'origin/HEAD'));
+    const base = upstream && (await lineOf(repo, 'merge-base', upstream, 'HEAD'));
+    if (!base) return undefined;
+    const count = Number(await lineOf(repo, 'rev-list', '--count', `${base}..HEAD`));
+    return { title: count === 1 ? t.git.n1CommitNotPushed : t.git.commitsNotPushed(count), from: base, to: head };
+}
+
+const STATUS: Record<string, DiffFile['status']> = { A: 'added', D: 'deleted' };
+
+export function parseFiles(names: string, numbers: string): DiffFile[] {
+    const status = new Map<string, DiffFile['status']>();
+    const fields = names.split('\0');
+    for (let index = 0; index + 1 < fields.length; index += 2) status.set(fields[index + 1] ?? '', STATUS[fields[index]?.[0] ?? ''] ?? 'modified');
+    return numbers
+        .split('\0')
+        .filter(Boolean)
+        .map((line) => {
+            const [added = '0', removed = '0', ...path] = line.split('\t');
+            const name = path.join('\t');
+            return { path: name, status: status.get(name) ?? 'modified', added: Number(added) || 0, removed: Number(removed) || 0, binary: added === '-' };
+        });
+}
+
+function newFile(repo: string, path: string): string | undefined {
+    const full = inside(repo, path);
+    if (!statSync(full).isFile() || statSync(full).size > MAX_NEW_FILE) return undefined;
+    const content = readFileSync(full);
+    return content.subarray(0, 8000).includes(0) ? undefined : content.toString('utf8');
+}
+
+const linesOf = (content: string) => (content === '' ? [] : content.replace(/\n$/, '').split('\n'));
+
+export function inside(repo: string, path: string): string {
+    const full = resolve(repo, path);
+    if (!full.startsWith(repo.endsWith(sep) ? repo : repo + sep)) throw new Error(t.git.path);
+    return full;
+}
+
+export async function diffOverview(repo: string, scope: DiffScope, work?: SessionWork): Promise<DiffOverview> {
+    const range = await compared(repo, scope, work);
+    const isWanted = (path: string) => scope !== 'session' || (work !== undefined && isTouched(work, repo, path));
+    if (!range) return { repo, scope, title: t.git.noStateToCompareWith, files: [] };
+    const ends = range.to ? [range.from, range.to] : [range.from];
+    const [names, numbers, untracked] = await Promise.all([
+        git(repo, 'diff', ...DIFF, '--name-status', '-z', ...ends),
+        git(repo, 'diff', ...DIFF, '--numstat', '-z', ...ends),
+        range.to ? '' : git(repo, 'ls-files', '--others', '--exclude-standard', '-z'),
+    ]);
+    const added = untracked
+        .split('\0')
+        .filter((path) => path && !path.endsWith('/') && isWanted(path))
+        .slice(0, 400)
+        .map((path): DiffFile => {
+            const content = newFile(repo, path);
+            return { path, status: 'untracked', added: content === undefined ? 0 : linesOf(content).length, removed: 0, binary: content === undefined };
+        });
+    return { repo, scope, title: range.title, files: [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].sort((a, b) => a.path.localeCompare(b.path)) };
+}
+
+export async function filePatch(repo: string, scope: DiffScope, path: string, work?: SessionWork): Promise<string> {
+    inside(repo, path);
+    const range = await compared(repo, scope, work);
+    if (!range) return '';
+    const ends = range.to ? [range.from, range.to] : [range.from];
+    const patch = await git(repo, 'diff', ...DIFF, '-U4', ...ends, '--', path);
+    if (patch || range.to || !existsSync(inside(repo, path))) return patch;
+    const lines = linesOf(newFile(repo, path) ?? '');
+    return lines.length ? [`@@ -0,0 +1,${lines.length} @@`, ...lines.map((line) => `+${line}`)].join('\n') : '';
+}

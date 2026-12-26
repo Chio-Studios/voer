@@ -1,0 +1,43 @@
+.map-info {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 11px var(--mono);
+    color: var(--accent);
+}
+.map-help,
+.map-zoom {
+    flex: none;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.map-help {
+    display: none;
+}
+.notice {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    z-index: 70;
+    max-width: min(720px, 90vw);
+    padding: 9px 16px;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: var(--control);
+    box-shadow: 0 12px 40px var(--shadow);
+    color: var(--fg);
+    white-space: pre-line;
+    pointer-events: none;
+}
+.notice[hidden] {
+    display: none;
+}
+@media (min-width: 2400px) {
+    .map-help {
+        display: block;
+    }
+}

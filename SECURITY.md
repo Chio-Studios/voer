@@ -1,0 +1,16 @@
+# Security
+
+**Please report security problems privately:** [open a report](https://github.com/Chio-Studios/voer/security/advisories/new) here on GitHub, only the maintainer can read it. Please don't describe the problem in a public issue.
+
+Helpful are the version of Vör, what an attacker needs, and the shortest way to see it. There is no reward. You get an answer as soon as possible, and if you like, your name in the release that fixes it.
+
+Only the latest version gets fixes. The app tells you when there is a new one.
+
+## What Vör protects, and what it does not
+
+- Pages in the preview get neither the interface of the app nor camera, microphone, location or notifications.
+- Sessions in a project can only write there with the tools of Claude Code. Commands in the terminal are not covered by that lock.
+- Vör runs the Claude Code you installed, with your rights. What Claude may do is decided by Claude Code and by you.
+- Repos that bring programs of their own in their Git settings are only read without them, until you trust the repo.
+- New versions are only installed if they are signed by us and notarized by Apple.
+- Whoever already controls your user account on the Mac can also control Vör.

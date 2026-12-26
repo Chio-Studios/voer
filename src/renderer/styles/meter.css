@@ -1,0 +1,64 @@
+.folder.open .body {
+    display: flex !important;
+    padding: 5px 12px;
+}
+.folder.open .body > :not(.head) {
+    display: none !important;
+}
+.folder.open .line-view {
+    display: none;
+}
+
+.meter > span:first-child {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.meter b {
+    font: 500 11px var(--mono);
+    color: var(--fg);
+}
+.meter-bar {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    height: 20px;
+    margin-top: 3px;
+    padding: 4px 3px;
+    border: 1px solid var(--border);
+}
+.meter-bar i {
+    width: 1px;
+    background: var(--strong);
+    opacity: 0.6;
+}
+.meter-bar i[data-on] {
+    background: var(--accent);
+    opacity: 1;
+}
+.meter-bar input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+}
+[data-off] {
+    opacity: 0.4;
+}
+.meter-bar:has(:focus-visible) {
+    border-color: var(--accent);
+}
+.map-info b {
+    font-weight: 600;
+}
+.map-info strong {
+    color: var(--fg);
+    font-weight: 600;
+}
+.map-info.asks,
+.map-info.done {
+    color: var(--alert);
+}

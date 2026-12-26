@@ -1,0 +1,139 @@
+.widgets {
+    display: grid;
+    grid-auto-rows: minmax(230px, 1fr);
+    gap: 10px;
+    flex: 0 0 clamp(340px, 18%, 520px);
+    min-height: 0;
+    padding: 10px;
+    background: var(--sunken);
+    border-right: 1px solid var(--border);
+}
+/* From here on all widgets of a side are next to each other, below that all are on top of each other. */
+@media (min-width: 3400px) {
+    .widgets {
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        flex-basis: clamp(880px, 26%, 1360px);
+    }
+}
+.widget-slot {
+    display: grid;
+    container: card / size;
+    min-width: 0;
+    min-height: 0;
+}
+.widget-slot > .widget {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.widget > header {
+    cursor: grab;
+}
+.widget > header:active {
+    cursor: grabbing;
+}
+.widgets[data-side='all'] {
+    display: block;
+}
+.widgets[data-side='all'] > .widget-slot {
+    container-type: inline-size;
+    margin-bottom: 10px;
+}
+.widgets[data-side='right'] {
+    border-right: 0;
+    border-left: 1px solid var(--border);
+}
+.widget {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--control);
+}
+.widget > header {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 38px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+}
+.widget h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+.widget header button,
+.widget-bar button {
+    padding: 2px 9px;
+    font-size: 11.5px;
+}
+.widget em,
+.widget-row small {
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.widget-body {
+    flex: 1;
+    min-height: 0;
+}
+.widgets[data-side='all'] .widget-body {
+    max-height: 420px;
+}
+.widget ul,
+.board ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.widget-row {
+    display: flex;
+    align-items: center;
+    padding-right: 8px;
+}
+.widget-row:hover {
+    background: var(--focus);
+}
+.widget-row > button:first-child {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 9px;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 0;
+    background: none;
+    font-size: 12.5px;
+    text-align: left;
+    opacity: 1;
+}
+.widget-row > button:first-child > span,
+.widget-row > button:first-child > small {
+    grid-column: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.widget-row > button:first-child > span {
+    grid-row: 1;
+    color: var(--fg);
+}
+.widget-row code {
+    font: 11.5px var(--mono);
+    color: var(--accent);
+}
+.widget-row .more {
+    flex: none;
+    margin-left: 5px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+}
+.widget-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 12px;
+}
+.widget-bar em {
+    margin-left: auto;
+}

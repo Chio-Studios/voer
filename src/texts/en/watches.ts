@@ -1,0 +1,27 @@
+import type { watches as Form } from '../de/watches.ts';
+
+export const watches: typeof Form = {
+    watched: 'watched',
+    justFinished: 'just finished',
+    title: 'Watched',
+    whatIsBeingWaitedFor: 'What is being watched right now, across all sessions',
+    counts: (running: number, ended: number) => [running > 0 ? `${running} running` : '', ended > 0 ? `${ended} finished` : ''].filter(Boolean).join(', '),
+    finishedHeading: 'Just finished',
+    watch: 'Watch',
+    stopWatching: 'Being watched, click to stop',
+    toTheSession: 'To the session',
+    end: 'Stop',
+    view: 'View',
+    since: (time: string) => `for ${time}`,
+    ago: (time: string) => `${time} ago`,
+    resultAfter: (result: string, time: string) => `${result} after ${time}`,
+    createdByYou: 'created by you',
+    noReportYet: 'running, no report yet',
+    running: 'running',
+    deploying: 'deploying',
+    checksGreen: (green: number, all: number) => `${green} of ${all} green`,
+    wakesUpAt: (clock: string) => `wakes up at ${clock}`,
+    carriesOnAfterwards: 'Carries on afterwards',
+    nobody: 'nobody',
+    noOutput: 'No output',
+};

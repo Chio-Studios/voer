@@ -1,0 +1,44 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { Project } from '../../shared/types.ts';
+import { readProject } from './git.ts';
+import { mapLimited } from '../lib/run.ts';
+
+const DEPTH = 5;
+const SKIP = new Set(['node_modules', 'archiv', 'Library', 'dist', 'build', 'target', 'Pods', 'vendor']);
+
+function repositories(folder: string, depth: number, found: Set<string>): void {
+    const isRepo = existsSync(join(folder, '.git'));
+    if (isRepo) found.add(folder);
+    if (depth === 0 || (isRepo && depth < DEPTH)) return;
+    let entries;
+    try {
+        entries = readdirSync(folder, { withFileTypes: true });
+    } catch {
+        return;
+    }
+    for (const entry of entries) if (entry.isDirectory() && !entry.name.startsWith('.') && !SKIP.has(entry.name)) repositories(join(folder, entry.name), depth - 1, found);
+}
+
+/** In the main project Git keeps track of its worktrees, including hidden ones like `.claude/worktrees`. */
+export function worktreesOf(repo: string): string[] {
+    const folder = join(repo, '.git/worktrees');
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder)
+        .map((name) => join(folder, name, 'gitdir'))
+        .filter((file) => existsSync(file))
+        .map((file) => dirname(readFileSync(file, 'utf8').trim()))
+        .filter((path) => existsSync(path));
+}
+
+/** All repos below the configured folders, plus every one a session has worked in. */
+export function findRepositories(roots: string[], fromSessions: string[]): string[] {
+    const found = new Set(fromSessions.filter((path) => existsSync(path)));
+    for (const root of roots) repositories(root, DEPTH, found);
+    for (const repo of [...found]) for (const path of worktreesOf(repo)) found.add(path);
+    return [...found];
+}
+
+export async function readProjects(paths: string[]): Promise<Project[]> {
+    return mapLimited(paths, 6, readProject);
+}

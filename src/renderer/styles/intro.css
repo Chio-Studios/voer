@@ -1,0 +1,81 @@
+.intro {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    overflow: hidden;
+    background: var(--bg);
+    -webkit-app-region: no-drag;
+    --light: 0;
+    --greeting: 0;
+    --spacing: 0.5em;
+    --unit: 1;
+}
+/* From the first frame on the cards of the map are seen through it. */
+.intro[data-playing] {
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) calc(var(--light) * 16%), transparent), transparent 58%);
+}
+.intro > canvas,
+.intro > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.intro path {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 2.6;
+}
+.intro .glow path {
+    stroke: var(--accent);
+}
+.intro ellipse {
+    fill: var(--accent);
+}
+.intro > p {
+    position: absolute;
+    inset: calc(50% + var(--unit) * 68px) 0 auto;
+    margin: 0;
+    font: calc(var(--unit) * 10px) var(--mono);
+    letter-spacing: var(--spacing);
+    text-indent: var(--spacing);
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--fg2);
+    opacity: var(--greeting);
+}
+:root[data-intro] {
+    --intro-map: 0;
+    --intro-bar: 0;
+    main,
+    .topbar {
+        background: color-mix(in srgb, var(--canvas) calc(var(--intro-map) * 100%), var(--bg));
+    }
+    .map-bar {
+        opacity: var(--intro-bar);
+    }
+    .map > :is(canvas, .labels, .corner) {
+        opacity: var(--intro-map);
+    }
+}
+.intro path:is(.thin, .broad, .wake, .ray) {
+    stroke: var(--accent);
+    stroke-width: 1.4;
+    opacity: 0.55;
+}
+.intro path.broad {
+    stroke-width: 12;
+    opacity: 0.22;
+}
+.intro path.wake {
+    stroke-width: 62;
+    opacity: 0.13;
+}
+.intro path.ray {
+    stroke-width: 2.4;
+    opacity: 1;
+}
+.intro path.spark {
+    stroke: var(--alert);
+    stroke-width: 7;
+}

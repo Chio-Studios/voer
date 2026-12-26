@@ -1,0 +1,311 @@
+/* More looks. Every text color has at least 4.5:1 on every surface, tests/themes.test.ts checks it. */
+[data-theme='nordic'] {
+    --code-keyword: #c9a6f0;
+    --code-string: #8fd3a5;
+    --code-number: #7fe3c4;
+    --code-comment: #92969d;
+    --code-call: #8fb8f0;
+    --code-type: #b9bcd1;
+    --code-constant: #e0a3c8;
+    --code-tag: #d5b778;
+    --code-attribute: #b3ae60;
+    --project-red: #ff6b6b;
+    --project-orange: #ff9f43;
+    --project-yellow: #f4d35e;
+    --project-green: #5fd38d;
+    --project-teal: #2ec4b6;
+    --project-blue: #5b9dff;
+    --project-violet: #a78bfa;
+    --project-pink: #f472b6;
+    --gauge-middle: #f0c75e;
+    --gauge-high: #f2a07b;
+    --bg: #10171e;
+    --canvas: #121a22;
+    --surface: #19232d;
+    --focus: #202c38;
+    --sunken: #141d26;
+    --fg: #e6edf2;
+    --fg2: #b3c1cc;
+    --fg3: #8899a8;
+    --border: #22303c;
+    --strong: #34485a;
+    --accent: #7fe3c4;
+    --on-accent: #0c1a18;
+    --alert: #f2a07b;
+    --blue: #8fb8f0;
+    --green: #9bd8a4;
+    --grid-solid: #5d7488;
+    --edge: #2b3b49;
+    --island: 16px;
+    --control: 9px;
+    --gap: 14px;
+    --sans: Inter, -apple-system, system-ui, sans-serif;
+}
+[data-theme='plain-light'] {
+    --bg: #f3f4f6;
+    --canvas: #f7f8fa;
+    --surface: #ffffff;
+    --focus: #edf1f8;
+    --sunken: #eff1f4;
+    --fg: #16191f;
+    --fg2: #434a56;
+    --fg3: #616975;
+    --border: #e2e5ea;
+    --strong: #c8cdd6;
+    --accent: #2458d3;
+    --on-accent: #ffffff;
+    --alert: #c23a22;
+    --blue: #3565c4;
+    --green: #1c7a48;
+    --grid-solid: #8b95a5;
+    --edge: #d3d8e0;
+    --gauge-middle: #8a6100;
+    --gauge-high: #c23a22;
+    --code-keyword: #0033b3;
+    --code-string: #046a12;
+    --code-number: #1750eb;
+    --code-comment: #656a71;
+    --code-call: #00627a;
+    --code-type: #3b4350;
+    --code-constant: #871094;
+    --code-tag: #7a5200;
+    --code-attribute: #6a5b00;
+    --project-red: #c82e2e;
+    --project-orange: #a75002;
+    --project-yellow: #8a6500;
+    --project-green: #1c7a48;
+    --project-teal: #0b766d;
+    --project-blue: #2458d3;
+    --project-violet: #6b46d9;
+    --project-pink: #b82a72;
+    --island: 10px;
+    --control: 7px;
+    --gap: 12px;
+    --sans: Inter, -apple-system, system-ui, sans-serif;
+    --mix-1: #2f6fd0;
+    --mix-2: #c2501f;
+    --mix-3: #17845e;
+    --mix-4: #a87000;
+    --mix-5: #7468d6;
+    --scheme: light;
+    --label-ink: black;
+    --shadow: rgba(20, 28, 45, 0.2);
+    --term-black: #16191f;
+    --term-red: #b42318;
+    --term-green: #1a6b40;
+    --term-yellow: #7a5600;
+    --term-blue: #1f4fc0;
+    --term-magenta: #8a2f9a;
+    --term-cyan: #0a6673;
+    --term-white: #434a56;
+    --term-bright-black: #646c79;
+    --term-bright-red: #a11c12;
+    --term-bright-green: #145c35;
+    --term-bright-yellow: #694a00;
+    --term-bright-blue: #1943a6;
+    --term-bright-magenta: #752484;
+    --term-bright-cyan: #07565f;
+    --term-bright-white: #16191f;
+}
+[data-theme='plain-dark'] {
+    --code-keyword: #cf8e6d;
+    --code-string: #6aab73;
+    --code-number: #2aacb8;
+    --code-comment: #989ba1;
+    --code-call: #56a8f5;
+    --code-type: #b9bcd1;
+    --code-constant: #c982bd;
+    --code-tag: #d5b778;
+    --code-attribute: #b3ae60;
+    --project-red: #ff6b6b;
+    --project-orange: #ff9f43;
+    --project-yellow: #f4d35e;
+    --project-green: #5fd38d;
+    --project-teal: #2ec4b6;
+    --project-blue: #5b9dff;
+    --project-violet: #a78bfa;
+    --project-pink: #f472b6;
+    --gauge-middle: #f0c75e;
+    --gauge-high: #ff8a73;
+    --bg: #15171b;
+    --canvas: #181a1f;
+    --surface: #202329;
+    --focus: #2a2e37;
+    --sunken: #1b1e23;
+    --fg: #f0f2f5;
+    --fg2: #c0c5ce;
+    --fg3: #959cab;
+    --border: #2c3038;
+    --strong: #444a56;
+    --accent: #8aaeff;
+    --on-accent: #0d1630;
+    --alert: #ff8a73;
+    --blue: #9bb9f5;
+    --green: #7ccf9d;
+    --grid-solid: #767e8c;
+    --edge: #363b45;
+    --island: 10px;
+    --control: 7px;
+    --gap: 12px;
+    --sans: Inter, -apple-system, system-ui, sans-serif;
+}
+[data-theme='blueprint'] {
+    --code-keyword: #e0b7a2;
+    --code-string: #9fc9a6;
+    --code-number: #7dcbd3;
+    --code-comment: #bdbfc3;
+    --code-call: #8ac3f5;
+    --code-type: #b9bcd1;
+    --code-constant: #ddafd5;
+    --code-tag: #d7ba7d;
+    --code-attribute: #c4c082;
+    --project-red: #ffa8a8;
+    --project-orange: #ffab59;
+    --project-yellow: #f4d35e;
+    --project-green: #5fd38d;
+    --project-teal: #5bd0c6;
+    --project-blue: #97c1ff;
+    --project-violet: #c7b4fa;
+    --project-pink: #f4a9d2;
+    --gauge-middle: #f0c75e;
+    --gauge-high: #ffb09c;
+    --bg: #0e3270;
+    --canvas: #103878;
+    --surface: #123d82;
+    --focus: #184891;
+    --sunken: #0f3574;
+    --fg: #ffffff;
+    --fg2: #d5e3fb;
+    --fg3: #a9c4ef;
+    --border: #2c589f;
+    --strong: #6f97d4;
+    --accent: #ffe27a;
+    --on-accent: #0e2c62;
+    --alert: #ffb09c;
+    --blue: #b9d4ff;
+    --green: #a5ecc0;
+    --grid-solid: #a9c4ef;
+    --edge: #5e88c8;
+    --island: 0px;
+    --control: 0px;
+    --gap: 8px;
+    --sans: 'IBM Plex Mono', Menlo, monospace;
+}
+[data-theme='dusk'] {
+    --code-keyword: #ff9fb0;
+    --code-string: #b6d98c;
+    --code-number: #ffb27d;
+    --code-comment: #9f9ea1;
+    --code-call: #c3adff;
+    --code-type: #b9bcd1;
+    --code-constant: #cd8ac1;
+    --code-tag: #d5b778;
+    --code-attribute: #b3ae60;
+    --project-red: #ff7070;
+    --project-orange: #ff9f43;
+    --project-yellow: #f4d35e;
+    --project-green: #5fd38d;
+    --project-teal: #2ec4b6;
+    --project-blue: #62a0fe;
+    --project-violet: #ab8ff9;
+    --project-pink: #f472b6;
+    --gauge-middle: #f0c75e;
+    --gauge-high: #ff8d92;
+    --bg: #221626;
+    --canvas: #271a2b;
+    --surface: #332238;
+    --focus: #402b45;
+    --sunken: #2b1d30;
+    --fg: #fff2ea;
+    --fg2: #dcc3cb;
+    --fg3: #b395a5;
+    --border: #402c46;
+    --strong: #66486c;
+    --accent: #ffb27d;
+    --on-accent: #2b1420;
+    --alert: #ff8d92;
+    --blue: #c3adff;
+    --green: #b6d98c;
+    --grid-solid: #8f6f8d;
+    --edge: #543b5a;
+    --island: 20px;
+    --control: 14px;
+    --gap: 12px;
+    --sans: 'SF Pro Rounded', ui-rounded, system-ui, sans-serif;
+}
+:root:not([data-theme='oblivion'], [data-theme='elite'], [data-theme='nasa']) {
+    color-scheme: var(--scheme);
+    .line i {
+        opacity: 1;
+        color: color-mix(in srgb, var(--fg3) 65%, var(--fg));
+    }
+    /* The head of a widget is tinted, the faintest text color is too close to it. */
+    .widget > header :is(small, em) {
+        color: var(--fg2);
+    }
+    .xterm-viewport,
+    .xterm-scrollable-element {
+        background: var(--bg) !important;
+    }
+}
+:root:is([data-theme='nordic'], [data-theme='plain-light'], [data-theme='plain-dark'], [data-theme='dusk']) {
+    .label {
+        font-family: var(--sans);
+        letter-spacing: 0;
+    }
+}
+:root[data-theme='nordic'] {
+    .topbar {
+        border-bottom-color: transparent;
+        /* Northern lights along the lower edge */
+        background: linear-gradient(90deg, transparent 5%, var(--accent) 35%, var(--blue) 60%, var(--project-violet) 80%, transparent 98%) bottom / 100% 1px no-repeat border-box;
+    }
+    .panel,
+    .island {
+        border-color: transparent;
+    }
+    .card {
+        border-color: var(--border);
+        border-radius: 12px;
+    }
+}
+:root:is([data-theme='plain-light'], [data-theme='plain-dark']) {
+    .topbar {
+        background: var(--surface);
+    }
+    .card {
+        border-color: var(--border);
+        border-radius: 8px;
+    }
+}
+:root[data-theme='plain-light'] :is(.card, .panel, .island) {
+    box-shadow: 0 1px 2px rgba(20, 28, 45, 0.07);
+}
+:root[data-theme='blueprint'] {
+    .card {
+        border-radius: 0;
+        background: var(--canvas);
+    }
+    .panel,
+    .island,
+    .statusbar {
+        background: transparent;
+        border-color: var(--strong);
+    }
+    .topbar {
+        border-bottom-color: var(--strong);
+    }
+}
+:root[data-theme='dusk'] {
+    .topbar {
+        border-bottom-color: transparent;
+    }
+    .panel,
+    .island {
+        border-color: transparent;
+    }
+    .card {
+        border-color: transparent;
+        border-radius: 16px;
+    }
+}

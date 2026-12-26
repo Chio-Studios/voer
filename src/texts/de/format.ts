@@ -1,0 +1,15 @@
+export const format = {
+    today: (time: string) => `heute ${time}`,
+    hoursAndMinutes: (hours: number, minutes: number) => `${hours} Std. ${minutes} min`,
+    daysAndHours: (days: number, hours: number) => `${days} T. ${hours} Std.`,
+    hoursShort: (hours: number, minutes: string) => `${hours} Std. ${minutes}`,
+    days: (days: number) => `${days} Tage`,
+    oneDayAndHours: (hours: number) => `1 Tag ${hours} Std.`,
+    minutes: (minutes: number) => `${minutes} Min.`,
+    millions: (amount: string) => `${amount} Mio.`,
+    justToday: 'heute',
+    daysAgo: (days: number) => `vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}`,
+    weeksAgo: (weeks: number) => `vor ${weeks} Wochen`,
+    monthsAgo: (months: number) => `vor ${months} Monaten`,
+    yearsAgo: (years: number) => `vor ${years} Jahren`,
+};

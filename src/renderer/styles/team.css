@@ -1,0 +1,141 @@
+.team {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.worker-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 9px;
+    align-items: center;
+    width: 100%;
+    padding: 7px 13px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 12.5px;
+    text-align: left;
+}
+.worker-row:hover,
+.worker-row[aria-expanded='true'] {
+    background: var(--focus);
+}
+.worker-row b,
+.worker-row span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.worker-row b {
+    font-weight: 600;
+    color: var(--fg);
+}
+.worker-row em {
+    color: var(--fg2);
+    font-family: inherit;
+    font-style: normal;
+    font-size: 12px;
+}
+.worker-row span,
+.worker-row small {
+    grid-column: 2 / -1;
+    color: var(--fg2);
+    font-size: 12px;
+}
+.worker-row .worker-step,
+.worker-row small {
+    color: var(--fg3);
+}
+.team > li[data-state='stuck'] em {
+    color: var(--alert);
+}
+.team > li[data-state='stuck'] .dot {
+    background: var(--alert);
+}
+.team > li[data-state='ended'] em {
+    color: var(--green);
+}
+.worker-detail {
+    display: grid;
+    gap: 12px;
+    padding: 10px 13px 14px 30px;
+    background: var(--focus);
+}
+.worker-detail h4 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg2);
+}
+.worker-text {
+    max-height: 240px;
+    overflow: auto;
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+.worker-text ul,
+.worker-text ol {
+    margin: 0 0 8px;
+    padding-left: 18px;
+    list-style: revert;
+}
+.worker-text p {
+    margin: 0 0 8px;
+}
+.steps-team {
+    flex: none;
+    max-height: 50%;
+    padding: 8px 0;
+    overflow: auto;
+    border-bottom: 1px solid var(--border);
+}
+.steps-team h3 {
+    margin: 0;
+    padding: 0 13px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg2);
+}
+.modal.team-modal {
+    width: min(860px, 94vw);
+}
+.team-groups {
+    flex: 1;
+    min-height: 0;
+    border-top: 1px solid var(--border);
+}
+.team-groups > section {
+    padding: 14px 0 10px;
+}
+.team-groups > section + section {
+    border-top: 1px solid var(--border);
+}
+.team-groups > section > header {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    padding: 0 20px 6px;
+}
+.team-groups h3 {
+    margin: 0;
+    font-size: 14px;
+}
+.team-groups > section > header span {
+    color: var(--fg3);
+    font-size: 12px;
+}
+.team-groups > section > header button {
+    margin-left: auto;
+    padding: 2px 9px;
+    font-size: 11px;
+}
+.team-groups .worker-row {
+    padding-inline: 20px;
+}
+.team-groups .worker-detail {
+    padding-inline: 37px 20px;
+}
+.team-modal > footer {
+    color: var(--fg3);
+    font-size: 12px;
+}

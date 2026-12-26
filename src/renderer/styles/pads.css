@@ -1,0 +1,78 @@
+.pads {
+    position: absolute;
+    inset: var(--gap) var(--gap) var(--gap) auto;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    width: clamp(380px, 22%, 820px);
+    background: var(--surface);
+    overflow: hidden;
+    border: 1px solid var(--strong);
+    border-radius: var(--island);
+    box-shadow: -24px 0 60px var(--shadow);
+    animation: slide-left 0.16s ease-out;
+}
+@keyframes slide-left {
+    from {
+        transform: translateX(24px);
+        opacity: 0;
+    }
+}
+.pads > header,
+.pads > footer {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    flex: none;
+    min-height: 40px;
+    padding: 5px 12px 5px 16px;
+    border-bottom: 1px solid var(--border);
+}
+.pads > footer {
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+}
+.pads > footer small {
+    margin-left: auto;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.pads h2 {
+    margin: 0;
+    font-size: 13px;
+}
+.pads .gap {
+    flex: 1;
+}
+.pads select {
+    min-width: 0;
+    max-width: 260px;
+    padding: 4px 8px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12.5px;
+}
+.pads > footer button {
+    padding: 3px 10px;
+    font-size: 12px;
+}
+.pads textarea,
+.pad-reading {
+    flex: 1;
+    min-height: 0;
+    padding: 18px 22px;
+}
+.pads textarea {
+    background: var(--bg);
+    border: 0;
+    outline: 0;
+    resize: none;
+    font: 13.5px/1.65 var(--mono);
+}
+.pad-reading {
+    font-size: 14px;
+    line-height: 1.6;
+}

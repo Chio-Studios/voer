@@ -1,0 +1,302 @@
+.tone-open {
+    color: var(--project-yellow);
+}
+.tone-done {
+    color: var(--green);
+}
+.tone-alert {
+    color: var(--alert);
+}
+.dot[data-tone='open'] {
+    background: var(--project-yellow);
+}
+.dot[data-tone='done'] {
+    background: var(--green);
+}
+.island {
+    min-width: 0;
+    padding: 12px 16px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--island);
+}
+.island > header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    align-items: center;
+    min-height: 28px;
+    margin-bottom: 8px;
+}
+.island h2 {
+    margin: 0;
+    font-size: 14px;
+}
+.island > header > span:not(.gap) {
+    color: var(--fg3);
+    font-size: 12px;
+}
+.island button:not(.link) {
+    padding: 2px 10px;
+    font-size: 12px;
+}
+.island .panel-icon {
+    padding: 0;
+    font-size: 17px;
+}
+.island ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.island .quiet {
+    padding: 6px 0 0;
+    color: var(--fg3);
+}
+.project-islands {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    height: 100%;
+    container: project / inline-size;
+}
+.project-islands > * {
+    flex: none;
+    width: 100%;
+}
+.project-columns {
+    display: grid;
+    gap: var(--gap);
+    align-items: start;
+}
+.project-columns > div {
+    display: grid;
+    gap: var(--gap);
+    min-width: 0;
+}
+@container project (min-width: 900px) {
+    .project-columns {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    }
+}
+/* On a wide monitor the right side is in two columns, otherwise the lines get too long */
+@container project (min-width: 2000px) {
+    .project-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .project-columns > div:last-child {
+        display: block;
+        columns: 2;
+        column-gap: var(--gap);
+    }
+    .project-columns > div:last-child > .island {
+        margin-bottom: var(--gap);
+        break-inside: avoid;
+    }
+}
+.project-head {
+    padding: 0;
+}
+.project-head > header {
+    margin: 0;
+    padding: 12px 16px;
+}
+.project-head h2 {
+    font-size: 18px;
+}
+.project-head small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 12px var(--mono);
+    color: var(--fg3);
+}
+@container project (max-width: 1000px) {
+    .project-head small {
+        display: none;
+    }
+}
+.project-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    margin: 0;
+    border-top: 1px solid var(--border);
+}
+.project-facts > div {
+    min-width: 0;
+    padding: 10px 16px;
+}
+.project-facts > div + div {
+    border-left: 1px solid var(--border);
+}
+.project-facts dt {
+    color: var(--fg3);
+    font-size: 12px;
+}
+.project-facts dd {
+    margin: 1px 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14.5px;
+    font-weight: 600;
+}
+.project-facts .link {
+    font-weight: 600;
+}
+.worktree-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+    margin-bottom: 10px;
+    padding: 12px;
+    background: var(--focus);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+}
+.worktree-form label {
+    display: grid;
+    flex: 1 1 180px;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.worktree-form input,
+.worktree-form select {
+    width: 100%;
+    height: 30px;
+    padding: 0 9px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font-size: 13px;
+}
+.worktree-form .chips button {
+    height: 30px;
+}
+.worktree-form small {
+    flex-basis: 100%;
+    color: var(--fg3);
+}
+.folder-rows {
+    overflow: hidden;
+    background: var(--sunken);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.folder-rows > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 3px 10px;
+    align-items: center;
+    padding: 9px 12px;
+}
+.folder-rows > li + li {
+    border-top: 1px solid var(--border);
+}
+.folder-rows b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.folder-rows small,
+.island-rows small {
+    font: 11.5px var(--mono);
+    color: var(--fg3);
+    white-space: nowrap;
+}
+.folder-rows p {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2 / -1;
+    gap: 1px 12px;
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--fg2);
+}
+.folder-rows code,
+.island-rows code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 12px var(--mono);
+}
+.row-tools {
+    display: flex;
+    gap: 6px;
+}
+.island-rows > li,
+.island-rows > li > button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+}
+.island-rows > li {
+    min-height: 31px;
+}
+.island-rows > li + li {
+    border-top: 1px solid var(--border);
+}
+.island-rows > li > button:only-child {
+    flex: 1;
+    padding: 5px 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    font-size: 13px;
+    color: var(--fg);
+    text-align: left;
+}
+.island-rows > li > button:only-child:hover {
+    background: var(--focus);
+}
+.island-rows span,
+.island-rows code:not(:has(+ span)) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.island h3 {
+    margin: 10px 0 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--fg3);
+}
+.doc-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 6px;
+}
+.doc-list > li {
+    min-width: 0;
+}
+.island .doc-list button {
+    display: grid;
+    gap: 1px;
+    align-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 7px 11px;
+    background: var(--sunken);
+    border-color: var(--border);
+    font-size: 13px;
+    text-align: left;
+}
+.island .doc-list button:hover {
+    border-color: var(--accent);
+}
+.doc-list b,
+.doc-list small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.doc-list b {
+    font-weight: 500;
+}
+.doc-list small {
+    color: var(--fg3);
+}

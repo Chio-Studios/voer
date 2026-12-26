@@ -1,0 +1,135 @@
+.popover {
+    position: relative;
+}
+.popover-box {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    z-index: 20;
+    width: min(680px, 80vw);
+    max-height: 60vh;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    white-space: normal;
+}
+.popover-box[data-left] {
+    right: auto;
+    left: 0;
+}
+.shells {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.shells li {
+    padding: 9px 13px;
+    border-bottom: 1px solid var(--border);
+}
+.shells li > div {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+}
+.shells .shell-name {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    text-align: left;
+    text-overflow: ellipsis;
+}
+.shells .danger {
+    border-color: var(--alert);
+    color: var(--alert);
+}
+.shells pre {
+    max-height: 260px;
+    margin-top: 8px;
+    padding: 9px;
+    overflow: auto;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.shown-pages {
+    flex: none;
+    max-height: 132px;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+    border-bottom: 1px solid var(--border);
+}
+.shown-pages li {
+    display: flex;
+    border-left: 2px solid var(--accent);
+    background: var(--focus);
+}
+.shown-pages button {
+    border: 0;
+    background: none;
+}
+.shown-pages button:first-child {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    min-width: 0;
+    padding: 6px 11px;
+    font-size: 12px;
+    text-align: left;
+}
+.shown-pages b {
+    color: var(--fg);
+}
+.shown-pages span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--fg3);
+}
+.shown-pages [aria-pressed='true'] b {
+    color: var(--accent);
+}
+.previous {
+    flex: none;
+    padding: 7px 13px;
+    overflow: hidden;
+    border-width: 0 0 1px;
+    border-color: var(--border);
+    border-radius: 0;
+    background: none;
+    font-size: 12px;
+    color: var(--fg3);
+    text-align: left;
+    text-overflow: ellipsis;
+}
+.previous b {
+    font-weight: 500;
+    color: var(--fg2);
+}
+
+main[data-staging] {
+    overflow: clip;
+}
+main[data-staging] > .layer {
+    transform: var(--stage);
+    transform-origin: 0 0;
+    opacity: var(--stage-opacity);
+    outline: 1px solid var(--accent);
+}
+main[data-staging] > .layer[data-flows] {
+    right: auto;
+    bottom: auto;
+    width: var(--flow-width);
+    height: var(--flow-height);
+    transform: var(--flow);
+}
+main[data-staging]:not([data-staging='live']) > .layer {
+    pointer-events: none;
+}
+main[data-staging='moving'] > .layer {
+    will-change: transform, opacity;
+}

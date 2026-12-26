@@ -1,0 +1,55 @@
+.micro {
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    height: 12px;
+    flex: none;
+}
+.micro i {
+    width: 2px;
+    background: var(--fg3);
+    opacity: 0.6;
+}
+.micro .top {
+    background: var(--tone);
+    opacity: 1;
+}
+
+.line-view {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 0 9px;
+    white-space: nowrap;
+}
+.line-view > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.line-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+.line-pill {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid var(--strong);
+    font: 10px/15px var(--mono);
+    color: var(--tone);
+}
+.line-claim,
+.line-meta,
+.line-tag {
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.line-claim,
+.line-pill,
+.line-meta,
+.line-tag {
+    display: none;
+}

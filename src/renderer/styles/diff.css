@@ -1,0 +1,150 @@
+.diff-title {
+    flex: none;
+    padding: 8px 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--fg2);
+}
+.files {
+    flex: none;
+    max-height: 26%;
+    margin: 0;
+    padding: 2px 0 8px;
+    list-style: none;
+    border-bottom: 1px solid var(--border);
+}
+.files li {
+    display: flex;
+    align-items: center;
+    padding-left: 13px;
+}
+.files button {
+    display: flex;
+    gap: 9px;
+    flex: 1;
+    min-width: 0;
+    padding: 3px 13px 3px 9px;
+    border: 0;
+    background: none;
+    font: 11.5px var(--mono);
+    text-align: left;
+}
+.files button span {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+}
+input[type='checkbox'] {
+    accent-color: var(--accent);
+}
+.files li:has(:checked) button {
+    opacity: 0.45;
+}
+.diff-content {
+    flex: 1;
+    min-height: 0;
+}
+.file > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 13px;
+    background: var(--surface);
+    border-block: 1px solid var(--border);
+    font: 11.5px var(--mono);
+}
+.file > header button:first-child {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+}
+.file > header button:not(:first-child) {
+    padding: 1px 8px;
+}
+.file > header label {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    color: var(--fg3);
+    white-space: nowrap;
+}
+.hint {
+    margin: 0;
+    padding: 12px 14px;
+    color: var(--fg3);
+}
+.line {
+    display: flex;
+    font: 12px/1.6 var(--mono);
+    color: var(--fg2);
+    cursor: pointer;
+}
+.line i {
+    width: 38px;
+    flex: none;
+    padding-right: 8px;
+    font-style: normal;
+    text-align: right;
+    color: var(--fg3);
+    opacity: 0.75;
+    user-select: none;
+}
+.line code {
+    flex: 1;
+    min-width: 0;
+    padding: 0 12px 0 6px;
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.line:hover {
+    box-shadow: inset 2px 0 var(--accent);
+}
+.line.add {
+    background: color-mix(in srgb, var(--added) 9%, transparent);
+    color: var(--fg);
+}
+.line.remove {
+    background: color-mix(in srgb, var(--alert) 11%, transparent);
+}
+.line.hunk {
+    min-height: 22px;
+    background: var(--focus);
+    color: var(--blue);
+    cursor: default;
+}
+.line mark {
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    color: inherit;
+}
+.comment {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    margin: 6px 14px 8px 76px;
+    padding: 9px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+}
+.comment textarea,
+.comment span {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: 0;
+    resize: vertical;
+    white-space: pre-wrap;
+}
