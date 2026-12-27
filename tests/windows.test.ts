@@ -117,11 +117,21 @@ test('Texts: on Windows none names a Mac or its keys', () => {
     assert.equal(forWindows('Enter or ⌘ Enter, ⌘ and Enter, ⌥⌘← →', 'en'), 'Enter or Ctrl+Enter, Ctrl and Enter, Ctrl+Alt+← →');
     const table = windowsTable(de, 'de');
     for (const [area, texts] of Object.entries(table)) {
+        // Tells both computers apart, so it has to name the Mac.
+        if (area === 'devices') continue;
         for (const name of Object.keys(texts)) {
             const value: unknown = Reflect.get(texts, name);
             if (typeof value === 'string') assert.doesNotMatch(value, /⌘|⌥|\bMac\b|macOS/, `${area}.${name}`);
         }
     }
+});
+
+test('Texts: what is put into a text stays as it was written, also on Windows', () => {
+    const { sessions, map, devices } = windowsTable(de, 'de');
+    assert.equal(sessions.fromDevice('Mac', 'Öffne auf dem Mac die Datei macOS.md mit ⌘O, $& und $1'), 'Von „Mac“: Öffne auf dem Mac die Datei macOS.md mit ⌘O, $& und $1');
+    assert.equal(sessions.fromTheMaster('Mac Master', 'Prüfe den Mac'), 'Vom Mac Master: Prüfe den Mac');
+    assert.equal(map.last2('Nur auf diesem Mac', 'heute'), de.map.last2('Nur auf diesem Mac', 'heute'));
+    assert.match(devices.pairNewNote, /am Mac .* am PC/);
 });
 
 test('Windows: names and links from paths, a Mac path with a backslash stays one name', () => {

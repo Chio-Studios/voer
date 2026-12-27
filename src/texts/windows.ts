@@ -22,11 +22,25 @@ export function forWindows(text: string, language: Language): string {
         .replaceAll('macOS', 'Windows');
 }
 
+/** Texts in which both computers appear by name. */
+const ABOUT_BOTH = new Set(['devices']);
+/** From a range no text uses. */
+const HELD = 0xe000;
+
+/** Only our own words are spelled for Windows. A name, a path or a prompt that is put in stays as it was written. */
+function spelledAround(say: (...args: unknown[]) => unknown, args: unknown[], language: Language): string {
+    const held: string[] = [];
+    const safe = args.map((entry) => (typeof entry === 'string' && forWindows(entry, language) !== entry ? String.fromCharCode(HELD + held.push(entry) - 1) : entry));
+    const text = forWindows(String(say(...safe)), language);
+    return held.reduce((current, entry, index) => current.replaceAll(String.fromCharCode(HELD + index), () => entry), text);
+}
+
 /** The same table with every text spelled for Windows, read on access like the others. */
 export function windowsTable<T extends object>(texts: T, language: Language): T {
     const areas = texts as unknown as Table;
     const spelled = Object.fromEntries(
         Object.keys(areas).map((area) => {
+            if (ABOUT_BOTH.has(area)) return [area, areas[area] ?? {}];
             const other = OTHER[language][area] ?? {};
             const handler: ProxyHandler<Record<string, unknown>> = {
                 get: (table, name) => {
@@ -34,7 +48,7 @@ export function windowsTable<T extends object>(texts: T, language: Language): T 
                     const instead = typeof name === 'string' ? other[name] : undefined;
                     if (typeof value === 'string') return instead ?? forWindows(value, language);
                     if (typeof value !== 'function') return value;
-                    return (...args: unknown[]) => instead ?? forWindows(String(Reflect.apply(value, undefined, args)), language);
+                    return (...args: unknown[]) => instead ?? spelledAround((...given) => Reflect.apply(value, undefined, given), args, language);
                 },
             };
             return [area, new Proxy(areas[area] ?? {}, handler)];
