@@ -1,0 +1,50 @@
+.device-rows {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.device-rows li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+}
+.device-rows li + li {
+    border-top: 1px solid var(--border);
+}
+.device-rows .dot {
+    align-self: start;
+    margin-top: 6px;
+}
+.device-rows p:empty,
+.pairing + p:empty {
+    display: none;
+}
+.pairing + p {
+    justify-self: start;
+}
+.pairing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+}
+.pairing input {
+    flex: 1;
+    min-width: 200px;
+}
+.pairing output {
+    flex: 1;
+    font: 15px var(--mono);
+    color: var(--fg);
+}
+.pairing output[data-code] {
+    font-size: 30px;
+    letter-spacing: 0.08em;
+}
+.devices-hint[data-connected] {
+    color: var(--accent);
+}

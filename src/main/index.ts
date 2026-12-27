@@ -14,6 +14,9 @@ import { showDockIcon } from './app/dock-icon.ts';
 import { bringForward } from './app/front.ts';
 import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
 import { devUrl, Windows } from './app/windows.ts';
+import { Devices } from './devices/Devices.ts';
+import { DeviceStore } from './devices/DeviceStore.ts';
+import { deviceVault } from './devices/vault.ts';
 import { FocusSession } from './focus/focus-session.ts';
 import { introduceApp } from './app/frame.ts';
 import { Hub } from './hub/Hub.ts';
@@ -111,6 +114,8 @@ function start(): void {
         mayAsk: () => hub.store.settings.updateCheck,
         onRelease: ({ version }) => notices.newVersion(version),
     });
+    const devices = new Devices({ store: new DeviceStore(data, deviceVault), onChange: (state) => windows.emit('devices', state) });
+    powerMonitor.on('resume', () => devices.wake());
     const camera = new Camera();
     const focus = new FocusSession(join(data, 'focus'));
     const away = new AwayWatch({
@@ -131,6 +136,8 @@ function start(): void {
         // Looked up before, because whoever loses its parent afterwards is harder to find.
         await steps.look().catch(() => []);
         desk.stop();
+        // Not waited for, the keychain may still be asking the person something.
+        void devices.stop();
         hub.stop();
         await endLeftovers(steps);
     };
@@ -149,14 +156,17 @@ function start(): void {
                 app.quit();
             });
     });
-    connect({ hub, windows, notices, camera, focus, desk });
+    connect({ hub, windows, notices, camera, focus, desk, devices });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();
     windows.arrange(hub.store.settings);
     if (hub.store.settings.isSetUp) void hub.start();
     // Nothing goes online before the setup is finished.
-    hub.onStarted(() => desk.watch());
+    hub.onStarted(() => {
+        desk.watch();
+        void devices.start();
+    });
 }
 
 /** Swaps the installed app for this one, without a window and next to the running one. */

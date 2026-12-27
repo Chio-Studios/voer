@@ -1,6 +1,6 @@
 import { setState } from '../lib/store.ts';
 
-export type SectionId = 'setup' | 'health' | 'version' | 'privacy' | 'general' | 'handoff' | 'day' | 'master' | 'look' | 'widgets' | 'sound' | 'hands' | 'keys' | 'about';
+export type SectionId = 'setup' | 'health' | 'version' | 'privacy' | 'general' | 'devices' | 'handoff' | 'day' | 'master' | 'look' | 'widgets' | 'sound' | 'hands' | 'keys' | 'about';
 
 export const LAST_SECTION = 'settings-section';
 

@@ -1,0 +1,143 @@
+import { useId, useState } from 'react';
+import type { Device, DevicesState, DeviceTest } from '../../shared/devices.ts';
+import { attempt } from '../lib/actions.ts';
+import { api, errorText } from '../lib/api.ts';
+import { when } from '../lib/format.ts';
+import { useDevices } from '../lib/useLive.ts';
+import { Button } from '../ui/Button.tsx';
+import { ConfirmButton } from '../ui/ConfirmButton.tsx';
+import { Field, Switch, TextField } from '../ui/Field.tsx';
+import { t } from '../../texts/index.ts';
+
+const DOTS = { connected: 'ready', away: '', ended: 'asks', differs: 'asks' } as const;
+
+function stateText({ state, lastSeenAt }: Device): string {
+    if (state === 'away' && lastSeenAt) return `${t.devices.away}, ${t.devices.lastSeen(when(lastSeenAt))}`;
+    return t.devices[state];
+}
+
+function resultText({ thereMs, backMs, events, expected }: DeviceTest): string {
+    const whole = (ms: number) => Math.max(1, Math.round(ms));
+    return events === expected ? t.devices.testResult(whole(thereMs), whole(backMs)) : t.devices.testIncomplete(events, expected);
+}
+
+function DeviceRow({ device }: { device: Device }) {
+    const [result, setResult] = useState('');
+    const [isTesting, setTesting] = useState(false);
+    const isConnected = device.state === 'connected';
+    const test = async () => {
+        setTesting(true);
+        setResult('');
+        setResult(await api.request('testDevice', device.id).then(resultText, errorText));
+        setTesting(false);
+    };
+    return (
+        <li>
+            <i className={`dot ${DOTS[device.state]}`} />
+            <div>
+                <b>{device.name}</b>
+                <p>{stateText(device)}</p>
+                <p role="status">{isConnected && result}</p>
+            </div>
+            <Button icon="swap" disabled={!isConnected || isTesting} onClick={() => void test()}>
+                {t.devices.test}
+            </Button>
+            <ConfirmButton icon="trash" label={t.devices.unpair} question={t.devices.unpairSure} onConfirm={() => void attempt(() => api.request('unpairDevice', device.id))} />
+        </li>
+    );
+}
+
+function DeviceRows({ devices }: { devices: Device[] }) {
+    return (
+        <Field title={t.devices.pairedDevices} note={devices.length === 0 ? t.devices.noDevices : undefined} isWide>
+            {devices.length > 0 && (
+                <ul className="device-rows">
+                    {devices.map((device) => (
+                        <DeviceRow key={device.id} device={device} />
+                    ))}
+                </ul>
+            )}
+        </Field>
+    );
+}
+
+function CancelButton() {
+    return <Button onClick={() => void attempt(() => api.request('cancelPairing'))}>{t.devices.cancel}</Button>;
+}
+
+function PairingProgress({ pairing, addresses }: { pairing: NonNullable<DevicesState['pairing']>; addresses: string[] }) {
+    if (pairing.phase === 'connecting') {
+        return (
+            <Field title={t.devices.connecting}>
+                <CancelButton />
+            </Field>
+        );
+    }
+    if (pairing.phase === 'open') {
+        return (
+            <Field title={t.devices.waitsForTheOther} isWide>
+                <div className="pairing">
+                    <output>{addresses.join('  ') || t.devices.noNetwork}</output>
+                    <CancelButton />
+                </div>
+            </Field>
+        );
+    }
+    const isAsking = pairing.phase === 'compare';
+    return (
+        <Field title={isAsking ? t.devices.compare : t.devices.waitingForTheOther} note={isAsking ? t.devices.compareNote : undefined} isWide>
+            <div className="pairing">
+                <output data-code>{`${pairing.code.slice(0, 3)} ${pairing.code.slice(3)}`}</output>
+                {isAsking && (
+                    <Button variant="primary" icon="check" onClick={() => void attempt(() => api.request('confirmPairing'))}>
+                        {t.devices.isSame}
+                    </Button>
+                )}
+                <CancelButton />
+            </div>
+        </Field>
+    );
+}
+
+function PairingStart({ end }: { end: DevicesState['pairingEnd'] }) {
+    const id = useId();
+    const [address, setAddress] = useState('');
+    const pair = () => address.trim() && void attempt(() => api.request('pairDevice', address));
+    return (
+        <Field title={t.devices.pairNew} note={t.devices.pairNewNote} isWide>
+            <div className="pairing">
+                <Button icon="lock" onClick={() => void attempt(() => api.request('openPairing'))}>
+                    {t.devices.allowPairing}
+                </Button>
+                <input id={id} aria-label={t.devices.address} placeholder={t.devices.address} value={address} spellCheck={false} onChange={(event) => setAddress(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && pair()} />
+                <Button disabled={!address.trim()} onClick={pair}>
+                    {t.devices.pair}
+                </Button>
+            </div>
+            <p role="status">{end && t.devices.ends[end]}</p>
+        </Field>
+    );
+}
+
+export function DevicesSection() {
+    const state = useDevices();
+    if (!state) return null;
+    const { isOn, name, addresses, devices, pairing, pairingEnd, problem } = state;
+    const isReady = isOn && !problem;
+    return (
+        <>
+            <p className="lead">{t.devices.lead}</p>
+            <Switch title={t.devices.connectDevices} note={problem ? (problem === 'port' ? t.devices.problemPort : t.devices.problemKey) : t.devices.connectDevicesNote} isOn={isOn} onChange={(next) => void attempt(() => api.request('switchDevices', next))} />
+            {isReady && (
+                <>
+                    <TextField key={name} title={t.devices.nameOfThisDevice} note={t.devices.nameNote} value={name} onSave={(next) => void attempt(() => api.request('renameDevice', next))} />
+                    <Field title={t.devices.addressOfThisDevice} note={t.devices.addressNote}>
+                        <code>{addresses.join('  ') || t.devices.noNetwork}</code>
+                    </Field>
+                    {pairing ? <PairingProgress pairing={pairing} addresses={addresses} /> : <PairingStart end={pairingEnd} />}
+                </>
+            )}
+            {(isOn || devices.length > 0) && <DeviceRows devices={devices} />}
+        </>
+    );
+}

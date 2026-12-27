@@ -2,6 +2,10 @@
 
 What is new in each version. The section of a version becomes the text of its release, and the app shows it before and after the update.
 
+## Next
+
+- **Your own devices:** two computers in the same local network can be paired in the settings under “Devices”. They stay connected, find each other again after sleep or a restart, and you can test both directions. Off until you turn it on
+
 ## 0.1.0
 
 The first public version, as a beta without a promise of support.
