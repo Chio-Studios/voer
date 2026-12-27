@@ -1,6 +1,7 @@
 /** Where Windows needs more than another word, by area and name as in the other files of this folder. */
 export const windows: Record<string, Record<string, string>> = {
     settings: {
+        thisIsWhatTheMaster: 'This is what the master calls you. Empty means: without a name.',
         andChangeTheInterface: 'Ctrl+Shift+Plus and Ctrl+Shift+Minus change the interface from anywhere.',
         storedEncryptedOnThisMac: 'Stored encrypted on this PC, protected by your Windows account. They are only sent to the server you entered them for.',
         everywhere: 'Everywhere, in the terminal with Shift as well',
