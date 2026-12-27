@@ -2,12 +2,16 @@
 
 What is new in each version. The section of a version becomes the text of its release, and the app shows it before and after the update.
 
-## Unreleased
+## 0.2.0
 
+- **Your own devices:** two computers in the same local network can be paired in the settings under “Devices”. They stay connected, find each other again after sleep or a restart, and you can test both directions. Off until you turn it on
+- **Sessions of the other device:** they are on the map with its name, and you can read along live. You can also send them a prompt, start new ones there and let the master hand out tasks by what each device can do, once you allow it on that device. Without a connection they turn gray and keep their last state
 - **Early version for Windows:** map, sessions, terminal with PowerShell, diff and widgets, with a setup and updates from within the app. Windows warns at the first start, because there is no certificate for it. The README says why, what to click and what is missing
 - **Pick folders:** a path in the settings has a button that opens the folder dialog, where you are already
 - **New versions from the source folder:** new commits, the build and the finished version also show up in the top bar
 - **Shorter setup:** the memory folders of Claude are one line that opens
+- **Master on the right:** the drawer of the master can open on either side
+- **Lofi as real songs:** composed pieces with an intro, a middle and an end, still computed and without recordings
 
 ## 0.1.0
 

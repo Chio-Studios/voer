@@ -1,4 +1,5 @@
 import type { OpenTerminal, SessionSummary } from '../../shared/types.ts';
+import { remoteKey } from '../../shared/devices.ts';
 import { api, errorText } from './api.ts';
 import { getState, notice, setState, type AppState, type View } from './store.ts';
 import { dropTerminal } from './terminal-registry.ts';
@@ -140,6 +141,15 @@ export async function resumeSession(sessionId: string): Promise<void> {
 export async function start(kind: OpenTerminal['kind'], project?: string, draft?: string): Promise<void> {
     const terminal = await attempt(() => api.request('newTerminal', { kind, ...(project ? { project } : {}), ...(draft ? { draft } : {}) }));
     if (terminal) showView({ kind: 'terminal', id: terminal.id });
+}
+
+/** If one is already open there, it opens instead of a second one. */
+export async function startRemote(deviceId: string, project: string): Promise<void> {
+    setState({ overlay: null });
+    notice(t.devices.starting);
+    const answer = await attempt(() => api.request('startRemote', deviceId, project, ''));
+    if (answer?.refusal) notice(t.devices.refusals[answer.refusal]);
+    if (answer?.session && (!answer.refusal || answer.refusal === 'open')) showView({ kind: 'remote', id: remoteKey(deviceId, answer.session) });
 }
 
 export async function startBeside(project: string): Promise<void> {

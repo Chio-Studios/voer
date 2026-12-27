@@ -1,3 +1,4 @@
+import type { RemoteSession } from '../../shared/devices.ts';
 import { lastPart } from '../../shared/paths.ts';
 import type { GitHubIssue, GitHubPull, GitHubTask } from '../../shared/github.ts';
 import type { SessionState, SessionSummary, Snapshot } from '../../shared/types.ts';
@@ -26,7 +27,7 @@ export interface Bar {
 }
 
 export interface CardContent {
-    glyph: SessionState | Exclude<NodeKind, 'task'> | 'issue' | 'pull';
+    glyph: SessionState | Exclude<NodeKind, 'task'> | 'issue' | 'pull' | 'device';
     eyebrow: string;
     /** Small detail at the top right, for example when. */
     tag: string;
@@ -67,6 +68,8 @@ export interface MapNode {
     task?: GitHubTask & { url: string };
     /** Project of a session or task, for the grid. */
     project?: string;
+    /** On another device; `away` if that is not connected. */
+    remote?: 'here' | 'away';
     isOpen: boolean;
     /** Worked on today or open right now; stands large on the map. */
     isActive?: boolean;
@@ -126,6 +129,12 @@ function workerChips(worker: SessionSummary, now: number): CardContent['chips'] 
     return worker.state === 'ended' ? [{ name: t.map.finished, color: 'var(--green)' }] : [];
 }
 
+/** Shows for a day that another device has worked in this session. */
+function outsideChips(orders: Snapshot['orders'], sessionId: string): CardContent['chips'] {
+    const last = orders.find((order) => order.session === sessionId && !order.refusal);
+    return last && Date.now() - last.at < DAY ? [{ name: t.devices.from(last.deviceName), color: 'var(--blue)' }] : [];
+}
+
 function sessionNode(session: SessionSummary, data: Snapshot, project: string | undefined, now: number): MapNode {
     const most = Math.max(...session.mix, 1);
     const top = session.topTools[0]?.[1] ?? 1;
@@ -151,7 +160,7 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
             title: session.title,
             claim: session.state === 'busy' || session.state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.task ?? projects.join(', '),
-            chips: session.lead ? workerChips(session, now) : teamChips(workers, now),
+            chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...teamChips(workers, now)],
             ...(status && session.state !== 'ended' ? { context: status.contextUsed / 100 } : {}),
             chart: 'mix',
             barsTitle: t.map.toolMix,
@@ -162,6 +171,43 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
         metrics: { recent: session.updatedAt, state: STATE_RANK[session.state] * 1e14 + session.updatedAt, tools: session.toolCount, messages: session.messageCount, duration: span, name: 0 },
         scores: { recent: when(session.updatedAt), state: STATE_TEXT[session.state], tools: String(session.toolCount), messages: String(session.messageCount), duration: duration(span) || '0 s', name: '' },
         search: `${session.title} ${session.lastText} ${projects.join(' ')}`.toLowerCase(),
+    };
+}
+
+/** A session on another device, in the words of that device. The project here only gives it its place in the grid. */
+function remoteNode(session: RemoteSession, projects: Snapshot['projects']): MapNode {
+    const { key, state, deviceName, isAway, updatedAt, toolCount, messageCount } = session;
+    const most = Math.max(...session.mix, 1);
+    const top = session.topTools[0]?.[1] ?? 1;
+    const project = session.github ? projects.find((entry) => entry.github === session.github && !entry.worktreeOf)?.path : undefined;
+    const span = Math.max(0, updatedAt - session.startedAt);
+    const stateText = isAway ? t.devices.awayShort : STATE_TEXT[state];
+    return {
+        id: key,
+        kind: 'session',
+        state: isAway ? 'paused' : state,
+        remote: isAway ? 'away' : 'here',
+        view: { kind: 'remote', id: key },
+        isOpen: true,
+        ...(project ? { project } : {}),
+        content: {
+            glyph: 'device',
+            eyebrow: `${deviceName}, ${stateText}`,
+            tag: when(updatedAt),
+            title: session.title,
+            claim: state === 'busy' || state === 'asks' ? session.lastStep : plain(session.lastText),
+            meta: session.project,
+            chips: session.workers > 0 ? [{ name: t.devices.workers(session.workers), color: 'var(--accent)' }] : [],
+            ...(session.context === undefined ? {} : { context: session.context / 100 }),
+            chart: 'mix',
+            barsTitle: t.map.toolMix,
+            bars: mixNames().map(([short, name], index) => ({ short, name, share: share(session.mix[index] ?? 0, most), text: String(session.mix[index] ?? 0) })),
+            factors: session.topTools.map(([name, amount]) => ({ name, share: share(amount, top), text: String(amount) })),
+            foot: session.folder,
+        },
+        metrics: { recent: updatedAt, state: isAway ? updatedAt : STATE_RANK[state] * 1e14 + updatedAt, tools: toolCount, messages: messageCount, duration: span, name: 0 },
+        scores: { recent: when(updatedAt), state: stateText, tools: String(toolCount), messages: String(messageCount), duration: duration(span) || '0 s', name: '' },
+        search: `${session.title} ${session.lastText} ${session.project} ${session.folder} ${deviceName}`.toLowerCase(),
     };
 }
 
@@ -397,7 +443,9 @@ export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false
     }
     const tasks = hideTasks ? [] : taskNodes(data, now, taskChoice);
     edges.push(...tasks.flatMap((node) => taskEdges(node, data)));
-    const nodes = [...sessions, ...shellNodes(data), ...projectNodes(data, now, resumable), ...tasks, ...noteNodes({ ...data, notes }), ...tools.map(toolNode)];
+    const remotes = data.remotes.map((session) => remoteNode(session, data.projects));
+    for (const node of remotes) if (node.project) edges.push({ from: node.id, to: node.project, verb: t.map.workingOn });
+    const nodes = [...sessions, ...remotes, ...shellNodes(data), ...projectNodes(data, now, resumable), ...tasks, ...noteNodes({ ...data, notes }), ...tools.map(toolNode)];
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const neighbors = new Map(nodes.map((node) => [node.id, new Set<string>()]));
     const valid = edges.filter((edge) => byId.has(edge.from) && byId.has(edge.to) && edge.from !== edge.to);

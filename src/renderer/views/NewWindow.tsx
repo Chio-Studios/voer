@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { OpenTerminal, Project } from '../../shared/types.ts';
-import { showView, start, startBeside } from '../lib/actions.ts';
+import { showView, start, startBeside, startRemote } from '../lib/actions.ts';
+import { useDevices } from '../lib/useLive.ts';
 import { api } from '../lib/api.ts';
 import { shortPath } from '../lib/format.ts';
 import { useStore } from '../lib/store.ts';
@@ -11,6 +12,7 @@ import { t } from '../../texts/index.ts';
 
 export function NewWindow() {
     const { projects, sessions, terminals, home, settings } = useStore((state) => state.data);
+    const devices = useDevices()?.devices;
     const [kind, setKind] = useState<OpenTerminal['kind']>('claude');
     const items = useMemo((): PickerItem[] => {
         const recent = new Map<string, number>();
@@ -33,8 +35,9 @@ export function NewWindow() {
                 { ...fresh, title: t.panels.secondSession(name), note: t.panels.worksInTheSameFolder },
             ];
         };
-        return [first, ...others.sort((a, b) => (recent.get(b.path) ?? 0) - (recent.get(a.path) ?? 0)).flatMap(itemsFor)];
-    }, [projects, sessions, terminals, home, settings, kind]);
+        const elsewhere = (devices ?? []).filter((device) => device.state === 'connected' && device.facts?.mayWork).flatMap((device) => (device.facts?.projects ?? []).map((project): PickerItem => ({ key: `${device.id}/${project.path}`, group: t.devices.newOn(device.name), title: project.name, note: project.path, search: `${project.name} ${project.path} ${device.name}`, choose: () => void startRemote(device.id, project.path) })));
+        return [first, ...others.sort((a, b) => (recent.get(b.path) ?? 0) - (recent.get(a.path) ?? 0)).flatMap(itemsFor), ...(kind === 'claude' ? elsewhere : [])];
+    }, [projects, sessions, terminals, home, settings, kind, devices]);
     const other = async () => {
         const folder = await api.request('chooseFolder');
         if (folder) await start('shell', folder);

@@ -1,6 +1,6 @@
 {
     "name": "voer",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "license": "SEE LICENSE IN LICENSE",
     "description": "Claude Code, diff, preview and knowledge in one window",

@@ -12,6 +12,7 @@ import type { Approval } from './approvals.ts';
 import type { PushRule } from './push.ts';
 import type { Relay } from './relay.ts';
 import type { Watch } from './watches.ts';
+import type { Order, RemoteSession } from './devices.ts';
 import type { BranchCount } from './project.ts';
 
 /** `asks`: Claude is waiting for an answer. `done`: finished and not looked at yet. `ready`: open and quiet. */
@@ -252,8 +253,8 @@ export interface Note {
     links: string[];
 }
 
-/** What is shown large. `terminal` is a window of this app, `session` a transcript without its own window, `task` an issue or PR with its address, `doc` a Markdown file from a project with its path. */
-export type View = { kind: 'terminal' | 'session' | 'project' | 'note' | 'task' | 'doc'; id: string };
+/** What is shown large. `terminal` is a window of this app, `session` a transcript without its own window, `task` an issue or PR with its address, `doc` a Markdown file from a project with its path, `remote` a session on another device with its key. */
+export type View = { kind: 'terminal' | 'session' | 'project' | 'note' | 'task' | 'doc' | 'remote'; id: string };
 
 export interface Skill {
     name: string;
@@ -377,6 +378,10 @@ export interface Settings {
 
 export interface Snapshot {
     sessions: SessionSummary[];
+    /** Open sessions of the person's other devices. */
+    remotes: RemoteSession[];
+    /** What other devices wanted done here, the latest first. */
+    orders: Order[];
     terminals: OpenTerminal[];
     projects: Project[];
     services: Service[];

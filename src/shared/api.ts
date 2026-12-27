@@ -3,6 +3,7 @@ import type { AboutInfo } from './about.ts';
 import type { AwaySpan, SpanWork } from './away.ts';
 import type { DayPlan, DayReview } from './day.ts';
 import type { MailState, UpdateState } from './desk.ts';
+import type { DevicesState, DeviceTest, OrderAnswer } from './devices.ts';
 import type { BoardColumn, BoardPlace, BoardWish, GitHubDetail, GitHubIssue, GitHubLabel, GitHubTask, IssueDraft, IssueState, TaskComment } from './github.ts';
 import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
@@ -209,6 +210,26 @@ export interface Requests {
     /** The person has seen how the last swap ended. */
     forgetUpdate: () => void;
     mails: (isForced: boolean) => MailState;
+    devicesState: () => DevicesState;
+    /** Off closes the port and every connection, paired devices stay. */
+    switchDevices: (isOn: boolean) => void;
+    renameDevice: (name: string) => void;
+    /** Lets one other device pair with this one for two minutes. */
+    openPairing: () => void;
+    /** How it goes on comes with the event `devices`. */
+    pairDevice: (address: string) => void;
+    /** The person has seen this code on both devices. */
+    confirmPairing: (code: string) => void;
+    cancelPairing: () => void;
+    testDevice: (id: string) => DeviceTest;
+    unpairDevice: (id: string) => void;
+    /** The sessions of other devices that are visible, by their keys. What is new in them comes with the event `detail`. */
+    watchRemote: (keys: string[]) => void;
+    /** Whether this device may give tasks to Claude here. */
+    allowDevice: (id: string, isAllowed: boolean) => void;
+    /** Sends a prompt to a session of another device. That device decides. */
+    sendRemote: (key: string, text: string) => OrderAnswer;
+    startRemote: (deviceId: string, project: string, text: string) => OrderAnswer;
 }
 
 export type RequestName = keyof Requests;
@@ -223,6 +244,7 @@ export interface Events {
     shortcut: string;
     follow: View;
     update: UpdateState;
+    devices: DevicesState;
     warning: string;
     /** Someone is back at the app after a break. */
     returned: AwaySpan;

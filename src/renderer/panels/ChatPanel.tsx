@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SessionDetail, SessionSummary } from '../../shared/types.ts';
 import { resumeSession, showSession } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
@@ -14,12 +14,52 @@ import { t } from '../../texts/index.ts';
 const plain = (text: string) => text.replace(/\s+/g, ' ').toLowerCase();
 const openLink = (target: string) => void api.request('openExternal', target);
 
-/** A session without a window of its own: its conversation to read, and the way back in. */
+/** How a session can go on that has no window of its own. */
+function WayIn({ session }: { session: SessionSummary }) {
+    if (session.lead) {
+        return (
+            <>
+                <span>{t.panels.aWorkerItGets}</span>
+                <Button icon="team" onClick={() => showSession(session.lead ?? '')}>
+                    {t.panels.toTheLead}
+                </Button>
+            </>
+        );
+    }
+    if (session.external) return <span>{t.panels.currentlyRunningInAnotherTerminal}</span>;
+    return (
+        <Button icon="play" variant="primary" onClick={() => void resumeSession(session.id)}>
+            {t.panels.resumeHere}
+        </Button>
+    );
+}
+
 export function ChatPanel({ session, detail }: { session: SessionSummary; detail: SessionDetail | null }) {
+    return (
+        <Conversation id={session.id} detail={detail} empty={t.panels.readingTheTranscript}>
+            <WayIn session={session} />
+        </Conversation>
+    );
+}
+
+interface ConversationProps {
+    id: string;
+    detail: SessionDetail | null;
+    /** Stands there as long as nothing has been read. */
+    empty: string;
+    heading?: ReactNode;
+    fact?: ReactNode;
+    tools?: ReactNode;
+    /** The line below the conversation. */
+    children: ReactNode;
+}
+
+/** A conversation to read, it follows its end. */
+export function Conversation({ id, detail, empty, heading, fact, tools, children }: ConversationProps) {
     const list = useRef<HTMLDivElement>(null);
     const isPinned = useRef(true);
     const [isAway, setAway] = useState(false);
-    const find = useStore((state) => (state.find?.sessionId === session.id ? state.find : null));
+    const find = useStore((state) => (state.find?.sessionId === id ? state.find : null));
     const toEnd = () => {
         if (list.current) list.current.scrollTop = list.current.scrollHeight;
     };
@@ -46,9 +86,9 @@ export function ChatPanel({ session, detail }: { session: SessionSummary; detail
         setAway(!isPinned.current);
     };
     return (
-        <Panel title={t.panels.conversation} className="terminal">
+        <Panel title={t.panels.conversation} heading={heading} fact={fact} tools={tools} className="terminal">
             <div ref={list} className="chat scroll" onScroll={onScroll}>
-                {!detail && <Empty>{t.panels.readingTheTranscript}</Empty>}
+                {!detail && <Empty>{empty}</Empty>}
                 {detail &&
                     detail.messages.map((message, index) => {
                         const until = detail.messages[index + 1]?.at ?? Number.POSITIVE_INFINITY;
@@ -57,7 +97,7 @@ export function ChatPanel({ session, detail }: { session: SessionSummary; detail
                             <Fragment key={index}>
                                 <article className={message.from}>
                                     <time>{clock(message.at)}</time>
-                                    <Markdown source={message.text} onLink={openLink} onCode={message.from === 'claude' ? (text) => setState({ handover: { text, from: session.id } }) : undefined} />
+                                    <Markdown source={message.text} onLink={openLink} onCode={message.from === 'claude' ? (text) => setState({ handover: { text, from: id } }) : undefined} />
                                 </article>
                                 {shots.length > 0 && <Shots sessionId={detail.id} shots={shots} />}
                             </Fragment>
@@ -65,22 +105,7 @@ export function ChatPanel({ session, detail }: { session: SessionSummary; detail
                     })}
             </div>
             {isAway && <ToEnd onClick={toEnd} />}
-            <div className="strip">
-                {session.lead ? (
-                    <>
-                        <span>{t.panels.aWorkerItGets}</span>
-                        <Button icon="team" onClick={() => showSession(session.lead ?? '')}>
-                            {t.panels.toTheLead}
-                        </Button>
-                    </>
-                ) : session.external ? (
-                    <span>{t.panels.currentlyRunningInAnotherTerminal}</span>
-                ) : (
-                    <Button icon="play" variant="primary" onClick={() => void resumeSession(session.id)}>
-                        {t.panels.resumeHere}
-                    </Button>
-                )}
-            </div>
+            <div className="strip">{children}</div>
         </Panel>
     );
 }

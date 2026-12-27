@@ -15,6 +15,16 @@ import { showDockIcon } from './app/dock-icon.ts';
 import { bringForward } from './app/front.ts';
 import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
 import { devUrl, Windows } from './app/windows.ts';
+import { Devices } from './devices/Devices.ts';
+import { DeviceStore } from './devices/DeviceStore.ts';
+import { isUnrealProject, unrealVersions } from './devices/abilities.ts';
+import { MasterDevices } from './devices/MasterDevices.ts';
+import { Outbox } from './devices/Outbox.ts';
+import { OrderLog } from './devices/order-log.ts';
+import { Orders } from './devices/Orders.ts';
+import { SharedSessions } from './devices/SharedSessions.ts';
+import { deviceVault } from './devices/vault.ts';
+import { claudeAsking } from './claude/asking.ts';
 import { FocusSession } from './focus/focus-session.ts';
 import { introduceApp } from './app/frame.ts';
 import { Hub } from './hub/Hub.ts';
@@ -78,6 +88,8 @@ function start(): void {
     // Synchronous, because the storage of the interface has to be right before its first line runs.
     ipcMain.on('moves', (event) => (event.returnValue = windows.isOwnPage(event) ? knownMoves() : []));
     const notices = new Notices(windows);
+    let shared: SharedSessions | undefined;
+    let orders: Orders | undefined;
     const hub: Hub = new Hub(
         data,
         {
@@ -86,6 +98,8 @@ function start(): void {
                 if (part.statuses) notices.limit(hub.snapshot());
                 if (part.speech) Menu.setApplicationMenu(menu());
                 if (part.sessions) notices.countWaiting(part.sessions);
+                if (part.sessions || part.statuses || part.projects) shared?.changed();
+                if (part.projects || part.simulators) orders?.changed();
             },
             onDetail: (detail) => windows.emit('detail', detail),
             onData: (id, output) => windows.emit('terminalData', { id, data: output }),
@@ -112,6 +126,46 @@ function start(): void {
         mayAsk: () => hub.store.settings.updateCheck,
         onRelease: ({ version }) => notices.newVersion(version),
     });
+    const devices = new Devices({ store: new DeviceStore(data, deviceVault), asking: () => claudeAsking(hub.store.settings.claudeArgs), onChange: (state) => {
+        windows.emit('devices', state);
+        shared?.publish();
+        orders?.changed();
+    } });
+    shared = new SharedSessions(devices, {
+        state: () => hub.snapshot(),
+        detail: (sessionId) => hub.transcripts.watch(sessionId),
+        onRemotes: (remotes) => hub.setShared({ remotes }),
+        onDetail: (detail) => windows.emit('detail', detail),
+    });
+    const log = new OrderLog(join(data, 'devices/orders.json'), (entries) => hub.setShared({ orders: entries }));
+    hub.setShared({ orders: log.shown });
+    const outbox = new Outbox({
+        statusNow: (terminalId) => hub.statusNow(terminalId),
+        hasQuestion: (terminalId) => hub.hasQuestion(terminalId),
+        hasInput: (terminalId) => hub.terminals.hasInput(terminalId),
+        exists: (terminalId) => hub.terminals.list().some((terminal) => terminal.id === terminalId),
+        mayWork: (deviceId) => devices.mayWork(deviceId),
+        paste: (terminalId, text) => void hub.terminals.insert(terminalId, text),
+        enter: (terminalId) => hub.terminals.enter(terminalId),
+        onDone: (orderId, isSent) => log.settle(orderId, isSent),
+    });
+    orders = new Orders(devices, log, outbox, {
+        sessions: () => hub.snapshot().sessions,
+        terminals: () => hub.terminals.list(),
+        projects: () => hub.snapshot().projects,
+        hasInput: (terminalId) => hub.terminals.hasInput(terminalId),
+        wake: (terminal) => hub.wake(terminal),
+        start: (project) => {
+            const terminal = hub.terminals.create('claude', project, { project });
+            hub.wake(terminal);
+            return terminal;
+        },
+        abilities: () => ({ unreal: unrealVersions(), hasSimulator: hub.snapshot().simulators.length > 0, asking: claudeAsking(hub.store.settings.claudeArgs).how }),
+        isUnreal: isUnrealProject,
+        onOrder: (order) => notices.order(order),
+    });
+    hub.elsewhere = new MasterDevices(devices, shared, orders);
+    powerMonitor.on('resume', () => devices.wake());
     const camera = new Camera();
     const focus = new FocusSession(join(data, 'focus'));
     const away = new AwayWatch({
@@ -138,6 +192,8 @@ function start(): void {
         // Looked up before, because whoever loses its parent afterwards is harder to find.
         await steps.look().catch(() => []);
         desk.stop();
+        // Not waited for, the keychain may still be asking the person something.
+        void devices.stop();
         hub.stop();
         await endLeftovers(steps);
     };
@@ -156,7 +212,7 @@ function start(): void {
                 app.quit();
             });
     });
-    connect({ hub, windows, notices, camera, focus, desk });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();
@@ -164,7 +220,10 @@ function start(): void {
     windows.arrange(hub.store.settings);
     if (hub.store.settings.isSetUp) void hub.start();
     // Nothing goes online before the setup is finished.
-    hub.onStarted(() => desk.watch());
+    hub.onStarted(() => {
+        desk.watch();
+        void devices.start();
+    });
 }
 
 /** Swaps the installed app for this one, without a window and next to the running one. */

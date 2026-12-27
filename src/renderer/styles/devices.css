@@ -1,0 +1,132 @@
+.device-rows {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.device-rows li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+}
+.device-rows li + li {
+    border-top: 1px solid var(--border);
+}
+.device-rows .dot {
+    align-self: start;
+    margin-top: 6px;
+}
+.device-rows .field {
+    grid-column: 2 / -1;
+    padding: 4px 0;
+    border-bottom: 0;
+}
+.device-rows strong {
+    font-weight: 500;
+    color: var(--fg2);
+}
+.device-rows strong[data-free] {
+    color: var(--alert);
+}
+.order-rows {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.order-rows small {
+    margin-left: 8px;
+    color: var(--fg3);
+}
+.order-rows time {
+    margin-left: 8px;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.order-rows p {
+    max-height: 5.6em;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.device-rows p:empty,
+.pairing + p:empty {
+    display: none;
+}
+.pairing + p {
+    justify-self: start;
+}
+.pairing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+}
+.pairing input {
+    flex: 1;
+    min-width: 200px;
+}
+.pairing output {
+    flex: 1;
+    font: 15px var(--mono);
+    color: var(--fg);
+}
+.pairing output[data-code] {
+    font-size: 30px;
+    letter-spacing: 0.08em;
+}
+/* On another device: its outline is dashed, without a connection it turns gray. */
+.card.remote {
+    border-style: dashed;
+}
+.card.away {
+    border-color: var(--border);
+    filter: grayscale(1);
+    opacity: 0.6;
+}
+.remote-view {
+    display: grid;
+    grid-template-columns: minmax(240px, 22%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--gap);
+    padding: var(--gap);
+}
+.remote-view[data-away] .panel {
+    filter: grayscale(1);
+}
+/* Below the line with the state, so that both always stay visible. */
+.remote-write {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: end;
+}
+.remote-write textarea {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    resize: vertical;
+}
+.remote-view .strip {
+    flex-wrap: wrap;
+}
+.remote-view .strip > span {
+    flex-basis: calc(100% - 30px);
+}
+.remote-view .steps button:disabled {
+    opacity: 1;
+    cursor: default;
+}
+.devices-hint[data-connected] {
+    color: var(--accent);
+}

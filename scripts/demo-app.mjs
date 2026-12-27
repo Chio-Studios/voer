@@ -9,7 +9,7 @@ const electron = createRequire(import.meta.url)('electron');
 export const root = resolve(import.meta.dirname, '..');
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function connect(port) {
+export async function connect(port) {
     for (let round = 0; round < 60; round++, await sleep(500)) {
         const pages = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json(), () => []);
         const page = pages.find((entry) => entry.type === 'page' && entry.url.includes('index.html'));

@@ -39,6 +39,7 @@ export const sessions: typeof Form = {
     thisClaudeWindowIsNo: 'This Claude window is no longer open.',
     claudeCodeIsNotAccepting: 'Claude Code is not accepting input here right now.',
     fromTheMaster: (title: string, text: string) => `From the ${title}: ${text}`,
+    fromDevice: (device: string, text: string) => `From “${device}”: ${text}`,
     noOutputFileFromClaude: 'No output file from Claude Code',
     thisShellIsNoLonger: 'This shell is no longer running.',
     newSession: 'New session',

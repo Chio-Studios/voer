@@ -16,6 +16,7 @@ import { TextSize } from '../panels/TextSize.tsx';
 import { Field, Switch, TextField } from '../ui/Field.tsx';
 import { About } from './About.tsx';
 import { AutostartSwitch, Privacy, RemoteSwitch } from './Privacy.tsx';
+import { DevicesSection } from './DevicesSection.tsx';
 import { ProblemList } from './ProblemList.tsx';
 import { LanguageField } from './LanguageField.tsx';
 import { PathField } from './PathField.tsx';
@@ -339,6 +340,7 @@ export const SECTIONS: { id: SectionId; name: string; content: FunctionComponent
     { id: 'version', get name() { return t.settings.version; }, content: Version },
     { id: 'privacy', get name() { return t.settings.privacy; }, content: Privacy },
     { id: 'general', get name() { return t.settings.general; }, content: General },
+    { id: 'devices', get name() { return t.devices.devices; }, content: DevicesSection },
     { id: 'handoff', get name() { return t.settings.handoff; }, content: RelaySection },
     { id: 'day', get name() { return t.settings.dayReview; }, content: DaySection },
     { id: 'master', get name() { return t.settings.master; }, content: MasterSection },

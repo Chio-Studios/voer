@@ -21,6 +21,7 @@ import { Notice } from './views/Notice.tsx';
 import { NoteView } from './views/NoteView.tsx';
 import { ProjectView } from './project/ProjectView.tsx';
 import { DocView } from './views/DocView.tsx';
+import { RemoteView } from './views/RemoteView.tsx';
 import { SessionView } from './views/SessionView.tsx';
 import { TaskView } from './views/TaskView.tsx';
 import { Intro, onReplayIntro, wantsIntro } from './intro/Intro.tsx';
@@ -65,6 +66,7 @@ function PlaceLayer({ view, half }: { view: View; half: 'left' | 'right' | undef
             {view.kind === 'project' && <ProjectView key={view.id} path={view.id} isBeside={isBeside} />}
             {view.kind === 'note' && <NoteView id={view.id} isBeside={isBeside} />}
             {view.kind === 'doc' && <DocView key={view.id} path={view.id} isBeside={isBeside} />}
+            {view.kind === 'remote' && <RemoteView key={view.id} id={view.id} isBeside={isBeside} />}
             {view.kind === 'task' && <TaskView key={view.id} id={view.id} isBeside={isBeside} />}
         </div>
     );
@@ -99,6 +101,11 @@ export function App() {
     useEffect(() => {
         if (view && (view.kind === 'project' || isSession(view))) void api.request('follow', view);
     }, [view]);
+
+    const remotes = [view, beside].flatMap((entry) => (entry?.kind === 'remote' ? [entry.id] : [])).join(' ');
+    useEffect(() => {
+        void api.request('watchRemote', remotes ? remotes.split(' ') : []);
+    }, [remotes]);
 
     useEffect(() => {
         void api.request('viewSessions', seen ? seen.split(' ') : []);

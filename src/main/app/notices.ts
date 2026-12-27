@@ -1,4 +1,5 @@
 import { app, Notification } from 'electron';
+import type { Order } from '../../shared/devices.ts';
 import type { NewIssue } from '../../shared/github.ts';
 import type { SessionSummary, Snapshot } from '../../shared/types.ts';
 import { issueNotes } from '../github/issues.ts';
@@ -64,6 +65,14 @@ export class Notices {
         const [title, text] = [watchTitle(watch), watchResult(watch)];
         this.windows.emit('warning', `${title}: ${text}`);
         send(title, text, () => this.windows.show());
+    }
+
+    /** Always both: what comes from another device should never go unnoticed here. */
+    order({ deviceName, title, text, kind, refusal }: Order): void {
+        const heading = refusal ? t.devices.orderRefused(deviceName, t.devices.orderReasons[refusal]) : kind === 'start' ? t.devices.orderStarted(deviceName, title) : t.devices.orderCame(deviceName, title);
+        const words = text.replace(/\s+/g, ' ').slice(0, 160) + (text.length > 160 ? '…' : '');
+        this.windows.emit('warning', words ? `${heading}: ${words}` : heading);
+        send(heading, words, () => this.windows.show());
     }
 
     newVersion(version: string): void {
