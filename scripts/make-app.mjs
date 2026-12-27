@@ -80,13 +80,15 @@ setPlist(plist, {
     NSHumanReadableCopyright: 'Copyright Chio Studios Inh. Florian Chiorean',
     NSMicrophoneUsageDescription: 'For programs in the terminal, for example dictation in Claude Code. Vör itself does not listen.',
     NSAppleEventsUsageDescription: 'For programs in the terminal, for example when Claude controls another program with osascript.',
+    // What Claude and the shells start counts for macOS as this app, so it needs the reason when it asks for the local network.
+    NSLocalNetworkUsageDescription: 'For programs in the terminal, for example SSH to another computer. Vör itself does not look for devices.',
     NSCameraUsageDescription: 'For hand control. The picture is only analyzed on this Mac and never saved.',
     // Without this entry macOS does not offer an iPhone as a camera.
     NSCameraUseContinuityCameraDeviceType: true,
     ...Object.fromEntries(['NSAudioCapture', 'NSBluetoothAlways', 'NSBluetoothPeripheral'].map((what) => [`${what}UsageDescription`, FOR_PAGES])),
 });
 run('plutil', '-remove', 'ElectronAsarIntegrity', plist);
-const translated = { en: [], de: ['NSCameraUsageDescription = "Für die Handsteuerung. Das Bild wird nur auf diesem Mac ausgewertet und nie gespeichert.";', 'NSMicrophoneUsageDescription = "Für Programme im Terminal, zum Beispiel das Diktieren in Claude Code. Vör selbst hört nicht zu.";', 'NSAppleEventsUsageDescription = "Für Programme im Terminal, zum Beispiel wenn Claude mit osascript ein anderes Programm steuert.";'] };
+const translated = { en: [], de: ['NSCameraUsageDescription = "Für die Handsteuerung. Das Bild wird nur auf diesem Mac ausgewertet und nie gespeichert.";', 'NSMicrophoneUsageDescription = "Für Programme im Terminal, zum Beispiel das Diktieren in Claude Code. Vör selbst hört nicht zu.";', 'NSAppleEventsUsageDescription = "Für Programme im Terminal, zum Beispiel wenn Claude mit osascript ein anderes Programm steuert.";', 'NSLocalNetworkUsageDescription = "Für Programme im Terminal, zum Beispiel SSH zu einem anderen Rechner. Vör selbst sucht keine Geräte.";'] };
 for (const [language, lines] of Object.entries(translated)) {
     mkdirSync(join(resources, `${language}.lproj`), { recursive: true });
     writeFileSync(join(resources, `${language}.lproj/InfoPlist.strings`), `${[`CFBundleDisplayName = "${SHOWN}";`, ...lines].join('\n')}\n`);
