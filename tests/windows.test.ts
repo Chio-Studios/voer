@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { win32 } from 'node:path';
 import { after, test } from 'node:test';
 import { isFromSession } from '../src/main/claude/terminals.ts';
+import { explainGitHub } from '../src/main/app/problems.ts';
 import { answerToCommand } from '../src/main/claude/worktree-hooks.ts';
 import { claude } from '../src/main/platform/windows/claude.ts';
 import { readDisks } from '../src/main/platform/windows/disks.ts';
@@ -163,4 +164,10 @@ test('Windows: one project has one path, however it is written', () => {
     assert.equal(nativePath('e:/new/folder', onDisk), 'E:\\new\\folder');
     assert.equal(nativePath('D:\\link', () => 'E:\\somewhere'), 'D:\\link');
     assert.equal(nativePath('E:/', () => 'E:\\'), 'E:\\');
+});
+
+test('Problems: the command to install GitHub CLI fits the system', () => {
+    assert.match(windows.setup.install.github, /^winget .*gh auth login$/);
+    const { fix } = explainGitHub('spawn gh ENOENT');
+    assert.equal(fix?.kind === 'command' && fix.command, 'brew install gh && gh auth login --scopes project');
 });

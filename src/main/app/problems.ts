@@ -1,5 +1,6 @@
 import type { Problem, ProblemFix } from '../../shared/problems.ts';
 import type { OwnPrograms } from '../lib/git-guard.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 type Explained = Omit<Problem, 'since' | 'detail'>;
@@ -8,7 +9,7 @@ const command = (label: string, line: string): ProblemFix => ({ kind: 'command',
 const retry: ProblemFix = { kind: 'retry', get label() { return t.app.tryAgain; } };
 
 const GITHUB: { pattern: RegExp; problem: Explained }[] = [
-    { pattern: /ENOENT|command not found/i, problem: { id: 'github-missing', get title() { return t.app.githubCliIsMissing; }, get text() { return t.app.withoutGhThereAreNo; }, get fix() { return command(t.app.install, 'brew install gh && gh auth login --scopes project'); } } },
+    { pattern: /ENOENT|command not found/i, problem: { id: 'github-missing', get title() { return t.app.githubCliIsMissing; }, get text() { return t.app.withoutGhThereAreNo; }, get fix() { return command(t.app.install, `${platform.setup.install.github} --scopes project`); } } },
     { pattern: /SAML/i, problem: { id: 'github-sso', get title() { return t.app.companyRequiresApproval; }, get text() { return t.app.anOrganizationUsesSingleSign; }, get fix() { return command(t.app.authorize, 'gh auth refresh --scopes project'); } } },
     { pattern: /required scopes|INSUFFICIENT_SCOPES/i, problem: { id: 'github-scopes', get title() { return t.app.roadmapsAreMissing; }, get text() { return t.app.theGithubAccessLacks; }, get fix() { return command(t.app.addPermission, 'gh auth refresh --scopes project'); } } },
     { pattern: /gh auth login|Bad credentials|HTTP 401/i, problem: { id: 'github-login', get title() { return t.app.notSignedInToGithub; }, get text() { return t.app.theSignInIsMissing; }, get fix() { return command(t.app.signIn, 'gh auth login --scopes project'); } } },

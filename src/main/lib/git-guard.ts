@@ -54,8 +54,8 @@ const PROGRAMS = [
     /^hook\..+\.command$/s,
     /^gc\.recentobjectshook$/,
 ];
-/** Git LFS sets these up in many repos. The helpers belong to Git or macOS. */
-const HARMLESS = [/^git-lfs (?:clean|smudge|filter-process)(?: --skip)?(?: --)?(?: %f)?$/, /^(?:osxkeychain|cache|store)$/];
+/** Git LFS sets these up in many repos. The helpers belong to Git, macOS or Git for Windows. */
+const HARMLESS = [/^git-lfs (?:clean|smudge|filter-process)(?: --skip)?(?: --)?(?: %f)?$/, /^(?:osxkeychain|cache|store|manager|manager-core|wincred)$/];
 /** If none of these words is in the file, there is no need to ask Git. */
 const HINTS = /filter|include|gpg|command|proxy|askpass|helper|external|textconv|pack|vcs|allow|hook/i;
 const CONFIG_LIMIT = 1_000_000;
