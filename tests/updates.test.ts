@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { UpdateState } from '../src/shared/desk.ts';
-import { checkApp, Downloads, readRelease } from '../src/main/app/downloads.ts';
+import { Downloads, readRelease } from '../src/main/app/downloads.ts';
+import { checkApp } from '../src/main/platform/mac/release.ts';
 import { updateLabel } from '../src/renderer/settings/update-label.ts';
 import { Updates } from '../src/main/app/updates.ts';
 

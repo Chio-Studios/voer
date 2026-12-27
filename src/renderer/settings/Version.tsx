@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Release, UpdateState } from '../../shared/desk.ts';
-import { features } from '../../shared/platform.ts';
 import type { Settings } from '../../shared/types.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
@@ -139,6 +138,5 @@ export function Version() {
     if (!update) return <Loading rows={3} />;
     if (update.role === 'test') return <p className="lead">{t.settings.thisIsTheTestVersion}</p>;
     if (update.role === 'source') return <p className="lead">{t.settings.thisAppRunsStraight}</p>;
-    if (!features().updates) return <Field title={t.settings.youHaveVersion(update.version)} note={t.settings.noUpdatesHereYet} />;
     return update.source ? <FromSource update={update} /> : <FromGitHub update={update} />;
 }

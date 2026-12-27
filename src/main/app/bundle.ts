@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { readJson } from '../lib/json-file.ts';
 import { isFields } from '../lib/fields.ts';
 import { platform } from '../platform/index.ts';
-import { APP_NAME } from '../../shared/product.ts';
 
 export interface AppInfo {
     /** The folder of the finished app, on the Mac `Voer.app`. Empty if it runs straight from the source folder. */
@@ -14,8 +13,6 @@ export interface AppInfo {
     /** Only builds for checks may be controlled from outside. */
     isDebuggable: boolean;
 }
-
-export const executableOf = (bundle: string) => join(bundle, 'Contents/MacOS', APP_NAME);
 
 /** `now` says where a folder is today, the source folder may have moved since the build. */
 export function readAppInfo(executable: string, appPath: string, now: (path: string) => string = (path) => path): AppInfo {

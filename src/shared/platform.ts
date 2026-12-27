@@ -8,8 +8,6 @@ export interface Features {
     systemFocus: boolean;
     /** Another icon while the app is running. */
     appIcon: boolean;
-    /** Swapping the app for a new version. */
-    updates: boolean;
     /** The person's own status line in addition to the bar. */
     ownStatusLine: boolean;
     /** Projects are often on another drive than the home folder. */
@@ -17,8 +15,8 @@ export interface Features {
 }
 
 const FEATURES: Record<System, Features> = {
-    mac: { simulator: true, systemFocus: true, appIcon: true, updates: true, ownStatusLine: true, drives: false },
-    windows: { simulator: false, systemFocus: false, appIcon: false, updates: false, ownStatusLine: false, drives: true },
+    mac: { simulator: true, systemFocus: true, appIcon: true, ownStatusLine: true, drives: false },
+    windows: { simulator: false, systemFocus: false, appIcon: false, ownStatusLine: false, drives: true },
 };
 
 export const systemOf = (name: string): System => (name === 'win32' ? 'windows' : 'mac');

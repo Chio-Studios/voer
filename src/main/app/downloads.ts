@@ -6,49 +6,44 @@ import { compareVersions } from '../../shared/claude-version.ts';
 import type { Release } from '../../shared/desk.ts';
 import { APP_NAME } from '../../shared/product.ts';
 import { isFields } from '../lib/fields.ts';
-import { run } from '../lib/run.ts';
+import { platform } from '../platform/index.ts';
+import type { ReleaseFiles } from '../platform/platform.ts';
+import { UPDATE_KEYS } from '../../shared/update-keys.ts';
+import { isSealed } from './seal.ts';
 import { SpokenError, t } from '../../texts/index.ts';
 
 const REPO = 'Chio-Studios/voer';
 export const GITHUB = { api: 'https://api.github.com', files: 'https://github.com' };
-/** The team that signs the app. Whoever takes over the account on GitHub still cannot sign with it. */
-const TEAM = '6CDFVV2ZX7';
-const ID = 'de.chio-studios.voer';
 const MOST_BYTES = 600 * 1024 * 1024;
 const MOST_NOTES = 20_000;
 const ANSWERS_WITHIN = 20_000;
 const SUMS = 'SHA256SUMS.txt';
+const SEAL = '.sig';
+const MOST_SEAL = 1000;
 
 export interface FoundRelease extends Release {
     zip: string;
     sums: string;
     /** Name of the file, it is also in the list of checksums. */
     file: string;
+    /** Address of the seal, where the system has no signature of its own. */
+    seal?: string;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** The latest release, if this app can use it: a plain version number, both files there, everything from our own repo. */
-export function readRelease(answer: unknown, arch: string, files = GITHUB.files): FoundRelease | undefined {
+export function readRelease(answer: unknown, arch: string, files = GITHUB.files, { fileOf, isSealed: hasSeal }: Pick<ReleaseFiles, 'fileOf' | 'isSealed'> = platform.app.release): FoundRelease | undefined {
     if (!isFields(answer) || answer.draft === true || answer.prerelease === true) return undefined;
     const version = /^v(\d+\.\d+\.\d+)$/.exec(text(answer.tag_name))?.[1];
     if (!version) return undefined;
-    const file = `${APP_NAME}-${version}-${arch}.zip`;
+    const file = fileOf(version, arch);
     const addressOf = (name: string) => (Array.isArray(answer.assets) ? answer.assets : []).filter(isFields).flatMap((asset) => (asset.name === name ? text(asset.browser_download_url) : []))[0] ?? '';
-    const [zip, sums] = [addressOf(file), addressOf(SUMS)];
+    const [zip, sums, seal] = [addressOf(file), addressOf(SUMS), hasSeal ? addressOf(`${file}${SEAL}`) : undefined];
     const place = `${files}/${REPO}/releases/`;
-    if (![zip, sums].every((address) => address.startsWith(`${place}download/`))) return undefined;
+    if (![zip, sums, ...(seal === undefined ? [] : [seal])].every((address) => address.startsWith(`${place}download/`))) return undefined;
     const url = text(answer.html_url);
-    return { version, notes: text(answer.body).slice(0, MOST_NOTES), url: url.startsWith(place) ? url : `${place}latest`, zip, sums, file };
-}
-
-/** Genuine means: complete, signed by us, checked by Apple, and the version it claims to be. */
-export async function checkApp(app: string, version: string): Promise<void> {
-    const refuse = () => new SpokenError(() => t.app.downloadIsNotGenuine);
-    const requirement = `=identifier "${ID}" and anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "${TEAM}" and notarized`;
-    await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--check-notarization', '-R', requirement, app], { timeout: 120_000 }).catch(() => Promise.reject(refuse()));
-    const own = await run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', join(app, 'Contents/Info.plist')]).catch(() => '');
-    if (own.trim() !== version) throw refuse();
+    return { version, notes: text(answer.body).slice(0, MOST_NOTES), url: url.startsWith(place) ? url : `${place}latest`, zip, sums, file, ...(seal === undefined ? {} : { seal }) };
 }
 
 interface DownloadOptions {
@@ -57,7 +52,11 @@ interface DownloadOptions {
     folder: string;
     github?: typeof GITHUB;
     arch?: string;
-    check?: typeof checkApp;
+    /** How the files of this system look and are checked. */
+    files?: ReleaseFiles;
+    check?: ReleaseFiles['check'];
+    /** Whose seal counts. */
+    keys?: readonly string[];
 }
 
 /** New versions from GitHub Releases. Asks without any sign-in and tells GitHub nothing about this Mac. */
@@ -67,7 +66,7 @@ export class Downloads {
     answer: unknown;
 
     constructor(options: DownloadOptions) {
-        this.options = { github: GITHUB, arch: process.arch, check: checkApp, ...options };
+        this.options = { github: GITHUB, arch: process.arch, files: platform.app.release, check: (options.files ?? platform.app.release).check, keys: UPDATE_KEYS, ...options };
     }
 
     private async ask(address: string, signal?: AbortSignal): Promise<Response> {
@@ -79,8 +78,8 @@ export class Downloads {
 
     /** Checks an answer from GitHub, just now or remembered. Only a newer version, never an older one. */
     recall(answer: unknown): FoundRelease | undefined {
-        const { github, arch, version } = this.options;
-        const release = readRelease(answer, arch, github.files);
+        const { github, arch, version, files } = this.options;
+        const release = readRelease(answer, arch, github.files, files);
         const isNewer = release !== undefined && compareVersions(release.version, version) > 0;
         this.answer = isNewer ? answer : undefined;
         return isNewer ? release : undefined;
@@ -97,7 +96,7 @@ export class Downloads {
 
     /** Loads and checks it. The answer is the app, ready for the swap. */
     async load(release: FoundRelease, onProgress: (share: number) => void, signal: AbortSignal): Promise<string> {
-        const { folder, version, check } = this.options;
+        const { folder, version, check, files } = this.options;
         if (compareVersions(release.version, version) <= 0) throw new SpokenError(() => t.app.downloadIsNotGenuine);
         rmSync(folder, { recursive: true, force: true });
         const place = join(folder, release.version);
@@ -107,9 +106,11 @@ export class Downloads {
             const expected = sums.split('\n').map((line) => /^([0-9a-f]{64}) {2}(.+)$/.exec(line.trim())).find((match) => match?.[2] === release.file)?.[1];
             const archive = join(folder, release.file);
             if (!expected || (await this.save(release.zip, archive, onProgress, signal)) !== expected) throw new SpokenError(() => t.app.downloadIsIncomplete);
-            await run('/usr/bin/ditto', ['-x', '-k', archive, place], { timeout: 120_000 });
+            // Before anything in it is unpacked or run.
+            if (files.isSealed) await this.checkSeal(release, expected, signal);
+            await files.unpack(archive, place);
             rmSync(archive, { force: true });
-            const app = join(place, `${APP_NAME}.app`);
+            const app = join(place, files.folder);
             if (!existsSync(app) || readdirSync(place).filter((name) => !name.startsWith('.') && name !== '__MACOSX').length !== 1) throw new SpokenError(() => t.app.downloadIsNotGenuine);
             await check(app, release.version);
             return app;
@@ -117,6 +118,11 @@ export class Downloads {
             rmSync(folder, { recursive: true, force: true });
             throw error;
         }
+    }
+
+    private async checkSeal({ version, file, seal }: FoundRelease, sha256: string, signal: AbortSignal): Promise<void> {
+        const words = seal ? (await (await this.ask(seal, signal)).text()).slice(0, MOST_SEAL) : '';
+        if (!isSealed({ version, file, sha256 }, words, this.options.keys)) throw new SpokenError(() => t.app.downloadIsNotGenuine);
     }
 
     private async save(address: string, path: string, onProgress: (share: number) => void, signal: AbortSignal): Promise<string> {

@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { app, type BrowserWindow, type BrowserWindowConstructorOptions, nativeTheme } from 'electron';
 import { system } from '../../shared/platform.ts';
 import { themeSet, WINDOW_COLORS, type Theme } from '../../shared/themes.ts';
@@ -14,7 +15,7 @@ const buttonColors = (theme: Theme) => ({ color: colorOf(theme), symbolColor: is
 /** Our own bar instead of one from the system, with its buttons: left on the Mac, right on Windows. */
 export function frameOptions(theme: Theme): BrowserWindowConstructorOptions {
     const backgroundColor = colorOf(theme);
-    if (system() === 'windows') return { backgroundColor, titleBarStyle: 'hidden', titleBarOverlay: { ...buttonColors(theme), height: START_HEIGHT } };
+    if (system() === 'windows') return { backgroundColor, titleBarStyle: 'hidden', titleBarOverlay: { ...buttonColors(theme), height: START_HEIGHT }, icon: join(import.meta.dirname, '../icons/mask.png') };
     return { backgroundColor, titleBarStyle: 'hiddenInset', trafficLightPosition: BUTTONS };
 }
 

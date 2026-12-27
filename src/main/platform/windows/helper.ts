@@ -21,9 +21,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     try {
         $found = switch ($what) {
             'processes' {
-                Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, Name, CommandLine, WorkingSetSize, KernelModeTime, UserModeTime | ForEach-Object {
+                Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, Name, CommandLine, ExecutablePath, WorkingSetSize, KernelModeTime, UserModeTime | ForEach-Object {
                     $started = if ($_.CreationDate) { [long]($_.CreationDate.ToUniversalTime() - $epoch).TotalMilliseconds } else { 0 }
-                    [pscustomobject]@{ pid = $_.ProcessId; ppid = $_.ParentProcessId; started = $started; name = $_.Name; line = $_.CommandLine; memory = $_.WorkingSetSize; time = ($_.KernelModeTime + $_.UserModeTime) / 10000 }
+                    [pscustomobject]@{ pid = $_.ProcessId; ppid = $_.ParentProcessId; started = $started; name = $_.Name; line = $_.CommandLine; path = $_.ExecutablePath; memory = $_.WorkingSetSize; time = ($_.KernelModeTime + $_.UserModeTime) / 10000 }
                 }
             }
             'listeners' { Get-NetTCPConnection -State Listen | ForEach-Object { [pscustomobject]@{ pid = $_.OwningProcess; port = $_.LocalPort } } }

@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { APP_NAME } from '../../shared/product.ts';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { platform } from '../platform/index.ts';
+import type { SwapMachine } from '../platform/platform.ts';
 import { RESUME_FILE } from '../claude/resume.ts';
 import { isFields } from '../lib/fields.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
@@ -60,29 +60,17 @@ const QUIT_ROUNDS = 180;
 export const SWAP_ARGUMENT = '--swap=';
 
 export const systemSteps: SwapSteps = {
-    start: (bundle, env) => {
-        // `open` passes on the environment, a test folder of this process must not end up in the real app.
-        const { VOER_DATA: _data, ...own } = process.env;
-        execFileSync('/usr/bin/open', ['-n', bundle], { env: { ...own, ...(env ? { VOER_DATA: env } : {}) } });
-    },
+    start: (bundle, env) => platform.app.machine.start(bundle, env),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     verify: () => undefined,
 };
 
-function processes(): { pid: number; parent: number; command: string }[] {
-    const lines = execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,command='], { maxBuffer: 64 * 1024 * 1024 }).toString().split('\n');
-    return lines.flatMap((line) => {
-        const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
-        return match ? [{ pid: Number(match[1]), parent: Number(match[2]), command: match[3] ?? '' }] : [];
-    });
-}
-
-/** The app itself and its helpers. */
-export const runningIn = (bundle: string) => processes().filter(({ command }) => command.startsWith(`${bundle}/Contents/MacOS/`)).map((entry) => entry.pid);
+/** The app itself, on Windows also its helpers. */
+const runningIn = async (bundle: string, { list, isFrom }: SwapMachine) => (await list()).filter(({ program }) => isFrom(program, bundle)).map((entry) => entry.pid);
 
 /** Is a Claude session working that this app has started? */
-export function isWorking(pid: number, sessions: string): boolean {
-    const parents = new Map(processes().map((entry) => [entry.pid, entry.parent]));
+export async function isWorking(pid: number, sessions: string, { list }: SwapMachine): Promise<boolean> {
+    const parents = new Map((await list()).map((entry) => [entry.pid, entry.parent]));
     const isOwn = (child: number) => {
         for (let current = child; current > 1; current = parents.get(current) ?? 0) if (current === pid) return true;
         return false;
@@ -100,60 +88,50 @@ export function runningTerminals(data: string): string[] {
     return Array.isArray(saved) ? saved.filter(isFields).flatMap((entry) => (entry.running === true && typeof entry.id === 'string' ? [entry.id] : [])) : [];
 }
 
-export async function waitForQuiet(pid: number, sessions: string, { sleep }: SwapSteps): Promise<boolean> {
+export async function waitForQuiet(pid: number, sessions: string, { sleep }: SwapSteps, machine: SwapMachine): Promise<boolean> {
     const end = Date.now() + PATIENCE;
     for (let quiet = 0; quiet < QUIET_ROUNDS; ) {
         if (Date.now() > end) return false;
-        quiet = isWorking(pid, sessions) ? 0 : quiet + 1;
+        quiet = (await isWorking(pid, sessions, machine)) ? 0 : quiet + 1;
         await sleep(LOOK_EVERY);
     }
     return true;
 }
 
-export async function stopApp(pid: number, bundle: string, { sleep }: SwapSteps): Promise<boolean> {
-    process.kill(pid, 'SIGTERM');
+export async function stopApp(pid: number, bundle: string, { sleep }: SwapSteps, env = '', machine = platform.app.machine): Promise<boolean> {
+    machine.quit(pid, bundle, env);
     for (let round = 0; round < QUIT_ROUNDS; round++) {
-        if (!runningIn(bundle).includes(pid)) return true;
+        if (!(await runningIn(bundle, machine)).includes(pid)) return true;
         await sleep(500);
     }
     return false;
 }
 
-/** First completely beside it, then in one step: there is never half an app in the place of the old one. */
-export function placeApp(from: string, target: string): void {
-    const beside = `${target}.new`;
-    rmSync(beside, { recursive: true, force: true });
-    execFileSync('/bin/cp', ['-R', from, beside]);
-    rmSync(target, { recursive: true, force: true });
-    renameSync(beside, target);
-}
-
 /** Starts it and lets the windows that were running before carry on. Does it stay up? */
-export async function startApp(plan: Pick<SwapPlan, 'target' | 'data' | 'env'>, terminals: string[], { start, sleep }: SwapSteps): Promise<boolean> {
+export async function startApp(plan: Pick<SwapPlan, 'target' | 'data' | 'env'>, terminals: string[], { start, sleep }: SwapSteps, machine: SwapMachine): Promise<boolean> {
     // Written only now, because the app accepts the list for just a few minutes.
     writeFileSync(join(plan.data, RESUME_FILE), JSON.stringify({ at: Date.now(), terminals }));
     start(plan.target, plan.env);
     await sleep(STAYS_UP);
-    return runningIn(plan.target).length > 0;
+    return (await runningIn(plan.target, machine)).length > 0;
 }
 
 /**
  * Swaps the installed app for a new version: waits until none of its sessions is working, sets the old one aside,
  * starts the new one and brings the old one back if that fails. Runs in the new version, because it quits the old one.
  */
-export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps): Promise<boolean> {
+export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps, machine: SwapMachine = platform.app.machine): Promise<boolean> {
     const { pid, target, next, data, sessions } = plan;
     const folder = join(data, 'switch');
-    // The search of macOS skips folders with this ending, otherwise the app would show up twice.
-    const old = join(folder, 'before.noindex', `${APP_NAME}.app`);
+    const old = join(folder, machine.backup);
     mkdirSync(dirname(old), { recursive: true });
     const say = (text: string) => appendFileSync(join(folder, 'switch.log'), `${new Date().toISOString()} ${text}\n`);
     const giveUp = (reason: string) => (say(`${reason}, nothing changed`), false);
 
-    if (basename(target) !== `${APP_NAME}.app` || basename(next) !== `${APP_NAME}.app`) return giveUp('not this app');
+    if (!machine.isApp(target) || !machine.isApp(next)) return giveUp('not this app');
     say('waiting until no session is working');
-    if (!plan.isNow && !(await waitForQuiet(pid, sessions, steps))) return giveUp('not quiet after an hour');
-    if (!runningIn(target).includes(pid)) return giveUp('a different app than expected');
+    if (!plan.isNow && !(await waitForQuiet(pid, sessions, steps, machine))) return giveUp('not quiet after an hour');
+    if (!(await runningIn(target, machine)).includes(pid)) return giveUp('a different app than expected');
     try {
         await steps.verify(next);
     } catch (error) {
@@ -163,14 +141,15 @@ export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps): Prom
     const conclude = (isDone: boolean) => writeJson(join(data, OUTCOME), { isDone, ...(plan.release ? { release: plan.release } : {}) });
     const terminals = runningTerminals(data);
     say(`quitting the old app, ${terminals.length} windows continue afterwards`);
-    if (!(await stopApp(pid, target, steps))) return giveUp('the app could not be quit');
+    if (!(await stopApp(pid, target, steps, plan.env, machine))) return giveUp('the app could not be quit');
 
     rmSync(old, { recursive: true, force: true });
-    execFileSync('/bin/cp', ['-R', target, old]);
+    machine.keep(target, old);
     try {
-        placeApp(next, target);
+        await machine.place(next, target);
         conclude(true);
-        if (await startApp(plan, terminals, steps)) {
+        if (await startApp(plan, terminals, steps, machine)) {
+            if (plan.release) machine.finish(target, plan.release.version);
             say('done, the new app is running');
             return true;
         }
@@ -178,11 +157,22 @@ export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps): Prom
     } catch (error) {
         say(`error: ${error instanceof Error ? error.message : String(error)}`);
     }
-    for (const entry of runningIn(target)) process.kill(entry, 'SIGTERM');
-    placeApp(old, target);
+    for (const entry of await runningIn(target, machine)) {
+        try {
+            process.kill(entry, 'SIGTERM');
+        } catch {
+            continue;
+        }
+    }
+    try {
+        await machine.place(old, target);
+    } catch (error) {
+        // Then the old app is still in its place, or in the folder of the swap.
+        say(`error while restoring: ${error instanceof Error ? error.message : String(error)}`);
+    }
     conclude(false);
     for (const name of KEPT) if (existsSync(join(folder, `${name}.before`))) copyFileSync(join(folder, `${name}.before`), join(data, name));
-    say((await startApp(plan, terminals, steps)) ? 'old app restored' : `the old app does not start either, it is in ${folder}`);
+    say((await startApp(plan, terminals, steps, machine)) ? 'old app restored' : `the old app does not start either, it is in ${folder}`);
     return false;
 }
 

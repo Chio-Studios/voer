@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { statfs } from 'node:fs/promises';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { APP_NAME } from '../../../shared/product.ts';
 import { run } from '../../lib/run.ts';
 import type { Platform } from '../platform.ts';
 import { claude } from './claude.ts';
 import { installedEditors, openEditor } from './editors.ts';
 import { leftoverSteps } from './leftovers.ts';
+import { machine, releaseFiles } from './release.ts';
 import { folders, list, listeners, load } from './processes.ts';
 import { programs, shell } from './shell.ts';
 
@@ -46,7 +47,7 @@ export const mac: Platform = {
     files: { sizeOf, disks, otherRoots: async () => [], native: (path) => path },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,
-    app: { folderOf, leftovers: (executable) => leftoverSteps(`${dirname(dirname(executable))}/`) },
+    app: { folderOf, executableOf: (bundle) => join(bundle, 'Contents/MacOS', APP_NAME), release: releaseFiles, machine, leftovers: (executable) => leftoverSteps(`${dirname(dirname(executable))}/`) },
     setup: {
         firstName,
         // Without the tools of Xcode, `git` opens a dialog for installing them.

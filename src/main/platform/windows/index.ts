@@ -8,6 +8,7 @@ import { claude } from './claude.ts';
 import { disks, otherRoots } from './disks.ts';
 import { installedEditors, openEditor } from './editors.ts';
 import { stopHelper } from './helper.ts';
+import { machine, releaseFiles } from './release.ts';
 import { folders, isServer, list, listeners, load } from './processes.ts';
 import { programs, shell } from './shell.ts';
 
@@ -76,7 +77,7 @@ export const windows: Platform = {
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,
     // With a terminal Windows also ends what runs in it. Programs with a window of their own belong to the person.
-    app: { folderOf, leftovers: () => ({ look: async () => [], kill: () => undefined, sleep: async () => undefined, now: () => Date.now() }) },
+    app: { folderOf, executableOf: (bundle) => win32.join(bundle, `${APP_NAME}.exe`), release: releaseFiles, machine, leftovers: () => ({ look: async () => [], kill: () => undefined, sleep: async () => undefined, now: () => Date.now() }) },
     setup: {
         // The account often only has a short name, so rather none.
         firstName: () => '',

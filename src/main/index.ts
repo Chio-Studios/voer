@@ -3,12 +3,13 @@ import { app, dialog, ipcMain, Menu, powerMonitor, type BrowserWindow } from 'el
 import { readAppInfo } from './app/bundle.ts';
 import { AwayWatch } from './away/AwayWatch.ts';
 import { Camera } from './app/camera.ts';
-import { checkApp } from './app/downloads.ts';
 import { createDesk } from './app/desk.ts';
 import { connect } from './app/handlers.ts';
 import { applyMoves, currentPath, knownMoves, loadMoves } from './app/moves.ts';
 import { endLeftovers } from './app/leftovers.ts';
 import { Notices } from './app/notices.ts';
+import { noteRunning, quitWish, waitForEnd } from './app/quit-request.ts';
+import { QUIT_NOW } from './platform/windows/release.ts';
 import { Secrets } from './app/secrets.ts';
 import { showDockIcon } from './app/dock-icon.ts';
 import { bringForward } from './app/front.ts';
@@ -123,7 +124,14 @@ function start(): void {
     const comeForward = () => {
         if (!process.env.VOER_HIDDEN) bringForward(windows.main, () => app.focus({ steal: true }));
     };
-    app.on('second-instance', comeForward);
+    if (system() === 'windows') noteRunning(data);
+    app.on('second-instance', (_event, argv) => {
+        const wish = system() === 'windows' ? quitWish(argv) : undefined;
+        if (wish === QUIT_NOW) isEnding = true;
+        // With a working session the app asks, so its window has to be visible.
+        if (wish === undefined || (!isEnding && hub.sessions.busyCount() > 0)) comeForward();
+        if (wish) app.quit();
+    });
     app.on('activate', comeForward);
     const finish = async () => {
         if (focus.needsRelease) await focus.release();
@@ -166,7 +174,7 @@ async function swapInstead(plan: SwapPlan): Promise<void> {
     await app.whenReady();
     const { release } = plan;
     // Checked once more by the new version itself, time has passed since the download.
-    app.exit((await swap(plan, { ...systemSteps, verify: (bundle) => (release ? checkApp(bundle, release.version) : undefined) })) ? 0 : 1);
+    app.exit((await swap(plan, { ...systemSteps, verify: (bundle) => (release ? platform.app.release.check(bundle, release.version) : undefined) })) ? 0 : 1);
 }
 
 /** Whoever starts the finished app with this could use everything it may do. The fuses do not cover it. */
@@ -174,8 +182,15 @@ const REMOTE = ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugg
 const isControlled = REMOTE.some((name) => app.commandLine.hasSwitch(name)) && !info.isDebuggable;
 
 app.on('window-all-closed', () => app.quit());
+
+/** Started by the setup or the swap to end the running app. If none is running, there is nothing to do. */
+async function quitOther(data: string): Promise<void> {
+    app.exit(app.requestSingleInstanceLock() || (await waitForEnd(data)) ? 0 : 1);
+}
+
 const plan = readPlan(process.argv);
 if (isControlled) app.exit(1);
 else if (plan) void swapInstead(plan);
+else if (system() === 'windows' && quitWish(process.argv)) void quitOther(app.getPath('userData'));
 else if (app.requestSingleInstanceLock()) void app.whenReady().then(start);
 else app.quit();

@@ -3,14 +3,14 @@ import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppRole, Release, UpdateState } from '../../shared/desk.ts';
 import { APP_NAME } from '../../shared/product.ts';
-import { executableOf, type AppInfo } from './bundle.ts';
+import type { AppInfo } from './bundle.ts';
 import { Downloads, type FoundRelease } from './downloads.ts';
 import { readOutcome, SWAP_ARGUMENT, type SwapPlan } from './swap.ts';
 import { Commands } from '../widgets/commands.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 import { run } from '../lib/run.ts';
 import { isFields } from '../lib/fields.ts';
-import { features } from '../../shared/platform.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 const BUILD = 'pnpm typecheck && pnpm test && pnpm app';
@@ -97,7 +97,7 @@ export class Updates {
 
     /** Only the installed app without a source folder gets its versions from GitHub. */
     private get isFromGitHub(): boolean {
-        return features().updates && this.options.role === 'app' && !this.options.app.source;
+        return this.options.role === 'app' && !this.options.app.source;
     }
 
     private set(part: Partial<UpdateState>): void {
@@ -200,7 +200,7 @@ export class Updates {
         const settings = readJson(join(data, 'settings.json'));
         writeJson(join(folder, 'settings.json'), { ...(isFields(settings) ? settings : {}), ...QUIET });
         if (existsSync(join(data, 'status'))) cpSync(join(data, 'status'), join(folder, 'status'), { recursive: true });
-        const child = spawn(executableOf(this.ready), ['--mute-audio'], { env: { ...process.env, VOER_DATA: folder, VOER_TEST: '1' }, stdio: 'ignore' });
+        const child = spawn(platform.app.executableOf(this.ready), ['--mute-audio'], { env: { ...process.env, VOER_DATA: folder, VOER_TEST: '1' }, stdio: 'ignore' });
         this.test = child;
         const end = () => {
             if (this.test !== child) return;
@@ -243,7 +243,7 @@ export class Updates {
         const plan: SwapPlan = { pid: process.pid, target: app.bundle, next: this.ready, data, sessions, env: process.env.VOER_DATA ?? '', isNow, ...(this.isFromGitHub && this.found ? { release: publicPart(this.found) } : {}) };
         const order = join(data, 'switch/plan.json');
         writeJson(order, plan);
-        const child = spawn(executableOf(this.ready), [`${SWAP_ARGUMENT}${order}`], { detached: true, stdio: 'ignore' });
+        const child = spawn(platform.app.executableOf(this.ready), [`${SWAP_ARGUMENT}${order}`], { detached: true, stdio: 'ignore', cwd: join(data, 'switch') });
         this.change = child;
         const end = (code: unknown) => {
             if (this.change !== child) return;

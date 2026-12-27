@@ -46,6 +46,36 @@ export interface ClaudeCalls {
     isOutput: (path: string) => boolean;
 }
 
+/** The files of a release for this system. */
+export interface ReleaseFiles {
+    fileOf: (version: string, arch: string) => string;
+    /** What is in the archive, and nothing else. */
+    folder: string;
+    /** Is there a seal beside the file that has to be checked, see `app/seal.ts`? */
+    isSealed: boolean;
+    unpack: (archive: string, place: string) => Promise<void>;
+    /** Throws if this is not our app in this version. */
+    check: (app: string, version: string) => Promise<void>;
+}
+
+/** What swapping the app for a new version needs from the system, see `app/swap.ts`. */
+export interface SwapMachine {
+    /** Where the old app stays, in the folder of the swap. */
+    backup: string;
+    isApp: (path: string) => boolean;
+    list: () => { pid: number; parent: number; program: string }[] | Promise<{ pid: number; parent: number; program: string }[]>;
+    /** Does this running program belong to the app in this folder? */
+    isFrom: (program: string, bundle: string) => boolean;
+    /** Asks the app to quit without a question, it cleans up first. */
+    quit: (pid: number, bundle: string, env: string) => void;
+    keep: (from: string, to: string) => void;
+    /** Puts the app in the place of another one, completely or not at all. */
+    place: (from: string, target: string) => void | Promise<void>;
+    start: (bundle: string, env: string) => void;
+    /** After it has worked. */
+    finish: (target: string, version: string) => void;
+}
+
 /** Everything that differs between operating systems. One implementation each, chosen in `index.ts`. */
 export interface Platform {
     programs: {
@@ -101,6 +131,9 @@ export interface Platform {
     app: {
         /** The folder of the finished app, empty if it runs from the source folder. */
         folderOf: (executable: string) => string;
+        executableOf: (bundle: string) => string;
+        release: ReleaseFiles;
+        machine: SwapMachine;
         leftovers: (executable: string) => LeftoverSteps;
     };
     setup: {
