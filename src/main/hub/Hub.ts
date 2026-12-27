@@ -56,7 +56,7 @@ import { Approvals } from '../approvals/Approvals.ts';
 import type { Watch } from '../../shared/watches.ts';
 import { WatchList } from '../watches/WatchList.ts';
 import { Watches } from '../watches/Watches.ts';
-import { features } from '../../shared/platform.ts';
+import { features, system } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 
 /** Encrypted, remembered keys. As an interface, because they only work in Electron. */
@@ -465,7 +465,10 @@ export class Hub {
         const owner = this.terminals.ownerOf((root) => descendants(processes, root).includes(pid));
         const isShell = this.terminals.list().some((terminal) => terminal.id === owner && terminal.kind === 'shell');
         // In our own terminal Ctrl+C also ends the wrapper around it, for example turbo.
-        if (owner && isShell) this.terminals.write(owner, '\x03');
+        if (owner && isShell) {
+            this.terminals.write(owner, '\x03');
+            if (system() === 'windows') setTimeout(() => this.terminals.confirmStop(owner), 700);
+        }
         else process.kill(pid, 'SIGTERM');
         setTimeout(() => void this.refreshServices(), 1500);
     }

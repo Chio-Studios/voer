@@ -78,6 +78,9 @@ export const saysCancelled = (output: string) => plainOutput(output).replace(/[^
 /** What xterm reports by itself is not typing: focus, mouse and answers to queries from Claude Code. */
 export const isTyping = (data: string) => data.replace(/\x1b[\]P_][\s\S]*?(?:\x07|\x1b\\)|\x1b\[(?:[IO]|<[\d;]*[Mm]|[?>][\d;]*[a-z$]+|[\d;]*[Rnct])/g, '') !== '';
 
+/** The letter for “yes”, in the language of Windows: `Terminate batch job (Y/N)?`, `Batchvorgang abbrechen (J/N)?`. */
+export const stopAnswer = (output: string): string | undefined => /\(([a-z])\/[a-z]\)\?\s*$/i.exec(plainOutput(output))?.[1];
+
 export class Terminals {
     private readonly entries = new Map<string, Entry>();
     private readonly listeners: Listeners;
@@ -184,6 +187,12 @@ export class Terminals {
         entry.command = undefined;
         this.listeners.onChange();
         return '';
+    }
+
+    /** After Ctrl+C `cmd` asks whether it should really stop, and the terminal would hang there. */
+    confirmStop(id: string): void {
+        const answer = stopAnswer(this.tail(id, 400));
+        if (answer) this.entries.get(id)?.pty?.write(`${answer}\r`);
     }
 
     tail(id: string, length: number): string {

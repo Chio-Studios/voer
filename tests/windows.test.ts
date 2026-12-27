@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { win32 } from 'node:path';
 import { after, test } from 'node:test';
-import { isFromSession } from '../src/main/claude/terminals.ts';
+import { isFromSession, stopAnswer } from '../src/main/claude/terminals.ts';
 import { explainGitHub } from '../src/main/app/problems.ts';
 import { answerToCommand } from '../src/main/claude/worktree-hooks.ts';
 import { claude } from '../src/main/platform/windows/claude.ts';
@@ -174,4 +174,8 @@ test('Problems: the command to install GitHub CLI fits the system', () => {
 
 test('Folders: the memory of Claude is recognized on both systems', () => {
     assert.deepEqual(['C:\\kim\\.claude\\projects\\C--code\\memory', '/U/kim/.claude/projects/-code/memory', '/U/kim/projects/x/memory', '/U/kim/notes'].map(isClaudeMemory), [true, true, false, false]);
+});
+
+test('Windows: the question of cmd after Ctrl+C gets a yes in its language, nothing else does', () => {
+    assert.deepEqual(['^C\x1b[?25hBatchvorgang abbrechen (J/N)? ', 'Terminate batch job (Y/N)? ', 'PS C:\\x> ', 'Delete (Y/N)? n\r\nPS C:\\> '].map(stopAnswer), ['J', 'Y', undefined, undefined]);
 });
