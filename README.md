@@ -5,7 +5,7 @@
 
 **See what Claude Code is doing, in all your projects at once.** Vör is a Mac app for people who work with several Claude Code sessions: a zoomable map shows who is working and who is waiting for you, and every session has its diff and preview right next to it.
 
-For macOS on Apple chips. Runs only on your Mac, with the Claude Code you already have. There is an [early version for Windows](#windows-early-version), to build yourself.
+For macOS on Apple chips. Runs only on your Mac, with the Claude Code you already have. There is also an [early version for Windows](#windows-early-version).
 
 ![The intro: two eyes open, a beam finds sessions, projects and issues, and everything lands on the map](docs/images/intro.webp)
 
@@ -127,30 +127,28 @@ It is signed and checked by Apple. On the first start a setup takes you through 
 
 **Beta, without a promise of support.** Vör reads internal files of Claude Code, any update of Claude Code can break something.
 
-## Windows, early version
+### Windows, early version
 
-Vör also runs on Windows, for now only started from the source folder. There is no download yet, and it has only been tried on one PC.
+For 64-bit Windows 10 or 11. You also need [Claude Code](https://claude.com/claude-code) installed directly on Windows (not in WSL) and Git. `gh` and Docker are optional.
 
-You need 64-bit Windows, Git, [Claude Code](https://claude.com/claude-code) installed directly on Windows (not in WSL), [Node](https://nodejs.org) 26 or later and pnpm. In PowerShell:
+1. Download `Voer-…-windows-x64-setup.exe` from the [latest release](https://github.com/Chio-Studios/voer/releases/latest)
+2. Open it. It installs only for you and needs no administrator
 
-```powershell
-git clone https://github.com/Chio-Studios/voer.git
-cd voer
-pnpm install
-pnpm start
-```
+**Windows will warn you.** The setup has no certificate that Windows knows, because one costs money every year. So Windows shows “Windows protected your PC”, the publisher is unknown. To go on, click “More info”, then “Run anyway”. If “Smart App Control” is on in Windows 11, it may block Vör completely, then it does not run there for now. If you want to be sure that your file is the one from the release, compare its checksum with `SHA256SUMS.txt`: `Get-FileHash .\Voer-…-setup.exe`.
 
-- **Has run on a real PC:** window and setup, the map with projects and earlier sessions, widgets, load and processes, a terminal with PowerShell, Claude Code in it with its skills
+Updates that Vör loads itself are different: each one carries a seal made with a key of ours, and without a valid seal nothing is installed.
+
 - **Shortcuts** use Ctrl instead of ⌘. In a terminal, Ctrl and a letter belong to the shell, there it is Ctrl+Shift and the letter
-- **Not there:** the iOS simulator, switching the focus of the system, another app icon, your own status line, and new versions by themselves. To update, close the app, run `git pull`, then `pnpm start` again
+- **Not there:** the iOS simulator, switching the focus of the system, another app icon and your own status line
+- **Uninstall** in the settings of Windows under “Apps”. Your settings in `%APPDATA%\Voer` and the transcripts of Claude Code stay
 
-Everything else in this text describes the Mac. If something is missing or broken on Windows, please open an [issue](https://github.com/Chio-Studios/voer/issues).
+Everything else in this text describes the Mac, most of it is the same. If something is missing or broken, please open an [issue](https://github.com/Chio-Studios/voer/issues).
 
 ## Update
 
 “New version” appears in the top bar. One click loads and checks it, the restart waits until no session is working. You can switch off looking for new versions in the settings under “Version”.
 
-Quitting and restarting also end what was started in a terminal of Vör, even in the background: dev servers, databases, virtual machines. They get 20 seconds to clean up. Installed apps you opened from there stay open.
+Quitting and restarting also end what was started in a terminal of Vör, even in the background: dev servers, databases, virtual machines. They get 20 seconds to clean up. Installed apps you opened from there stay open. On Windows only what runs in the terminals themselves ends.
 
 ## Build it yourself
 
@@ -165,6 +163,8 @@ pnpm app --install
 
 `Voer.app` is then in `~/Applications`. To update, run `git pull`, then “Build and test” in the settings under “Version”.
 
+On Windows `pnpm start` builds and starts it straight from the source folder.
+
 ## Privacy
 
 No telemetry, no server of its own. Transcripts, notes and the camera picture stay on your Mac. Whatever goes out goes through Claude Code, the signed-in `gh` and the addresses you enter yourself; once a day Vör asks GitHub for a new version. The full list is in the settings under “Privacy”.
@@ -177,7 +177,9 @@ No telemetry, no server of its own. Transcripts, notes and the camera picture st
 | `pnpm start` | build and start directly, with settings of its own beside the installed app |
 | `pnpm gates` | types, tests, build |
 | `pnpm app` | builds `release.noindex/Voer.app` |
-| `pnpm app:windows` | builds a folder with `Voer.exe` in `release.noindex/Voer-windows`, not tried on a PC yet |
+| `pnpm app:windows` | builds a folder with `Voer.exe` in `release.noindex/Voer-windows`, also on the Mac |
+| `node scripts/make-setup.mjs` | makes the setup from it, only on Windows with [Inno Setup](https://jrsoftware.org/isinfo.php) 6 |
+| `pnpm check:windows` | installs, updates and uninstalls a test build on a real Windows, see the top of the script |
 | `pnpm app --public` | the same for passing on, without the path of the source folder |
 | `node scripts/screenshots.mjs` | takes the pictures of this page again, run `pnpm build` first |
 | `node scripts/clips.mjs` | the same for the clips, needs `ffmpeg` and `img2webp` |
