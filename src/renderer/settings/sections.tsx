@@ -18,6 +18,7 @@ import { About } from './About.tsx';
 import { AutostartSwitch, Privacy, RemoteSwitch } from './Privacy.tsx';
 import { ProblemList } from './ProblemList.tsx';
 import { LanguageField } from './LanguageField.tsx';
+import { PathField } from './PathField.tsx';
 import type { SectionId } from './open.ts';
 import { RelaySection } from './RelaySection.tsx';
 import { Setup } from './Setup.tsx';
@@ -80,7 +81,7 @@ function DaySection() {
     return (
         <>
             <p className="lead">{t.settings.theReviewShowsWhatGot}</p>
-            <TextField title={t.settings.folderWithTheReviews} note={t.settings.theAppLooks} value={dayFolder} placeholder="~/Desktop" onSave={(folder) => save({ dayFolder: folder })} />
+            <PathField title={t.settings.folderWithTheReviews} note={t.settings.theAppLooks} value={dayFolder} placeholder="~/Desktop" onSave={(folder) => save({ dayFolder: folder })} />
             <Switch title={t.settings.showByItself} note={t.settings.onceADay} isOn={dayReviewAt !== ''} onChange={(isOn) => save({ dayReviewAt: isOn ? EVENING : '' })} />
             {dayReviewAt && (
                 <Field title={t.settings.time}>

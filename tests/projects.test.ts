@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, mkdirSync, readdirSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { startPlace } from '../src/main/app/start-place.ts';
 import { createKnown } from '../src/main/app/known.ts';
 import { heldBack, trustRepos } from '../src/main/lib/git-guard.ts';
 import { run } from '../src/main/lib/run.ts';
@@ -312,4 +313,16 @@ test('Start folder: usual names on other drives are found, a missing drive is no
     for (const name of ['projects', 'Windows', 'Developer']) mkdirSync(join(drive, name));
     assert.deepEqual(foldersOn([join(drive, 'weg'), drive]), [join(drive, 'Developer'), join(drive, 'projects')]);
     rmSync(drive, { recursive: true, force: true });
+});
+
+test('Choosing a folder begins in what is entered, or as close to it as there is something', () => {
+    const home = mkdtempSync(join(tmpdir(), 'home-'));
+    mkdirSync(join(home, 'Desktop'));
+    writeFileSync(join(home, 'Desktop/a.md'), '');
+    assert.equal(startPlace('~/Desktop', home, '/x'), join(home, 'Desktop'));
+    assert.equal(startPlace(join(home, 'Desktop/new/deep'), home, '/x'), join(home, 'Desktop'));
+    assert.equal(startPlace(join(home, 'Desktop/a.md'), home, '/x'), join(home, 'Desktop'));
+    assert.equal(startPlace('', home, '/x'), '/x');
+    assert.equal(startPlace('Desktop', home, undefined), undefined);
+    rmSync(home, { recursive: true, force: true });
 });

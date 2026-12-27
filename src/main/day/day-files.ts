@@ -11,7 +11,7 @@ const MOST_BYTES = 200_000;
 const PLAN_DAYS = 7;
 const TOMORROW = /^(#{1,6})\s+(?:was\s+|plan\s+für\s+)?morgen(?![\p{L}\p{N}])|^(#{1,6})\s+(?:plan\s+for\s+)?tomorrow(?![\p{L}\p{N}])/iu;
 
-const inHome = (folder: string) => (folder === '~' || folder.startsWith('~/') ? join(homedir(), folder.slice(1)) : folder);
+const inHome = (folder: string) => (/^~(?=$|[\\/])/.test(folder) ? join(homedir(), folder.slice(1)) : folder);
 /** `tag` is the German name, some skills write it. */
 export function dayPath(folder: string, date: string): string {
     const [own = '', german = ''] = ['day', 'tag'].map((word) => join(inHome(folder), `${word}-${date}.md`));

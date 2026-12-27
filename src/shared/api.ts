@@ -190,7 +190,8 @@ export interface Requests {
     findCleanup: () => CleanupItem[];
     /** Deletes exactly one item from the last search; the answer is its size. */
     removeCleanup: (id: string) => number;
-    chooseFolder: () => string | null;
+    /** `from` is where it begins, otherwise in the first project folder. */
+    chooseFolder: (from?: string) => string | null;
     updateState: () => UpdateState;
     /** Checks and builds the new version and then opens it as a test version. */
     buildUpdate: () => void;

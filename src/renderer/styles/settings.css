@@ -95,6 +95,12 @@
 .field-wide {
     grid-template-columns: 1fr;
 }
+.path-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+}
 .field code {
     font: 12px var(--mono);
     color: var(--fg2);

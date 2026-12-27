@@ -97,7 +97,7 @@ export function FolderFields() {
     const settings = useStore((state) => state.data.settings);
     const home = useStore((state) => state.data.home);
     const chooseWorkspace = async () => {
-        const folder = await attempt(() => api.request('chooseFolder'));
+        const folder = await attempt(() => api.request('chooseFolder', settings.workspace));
         if (folder) save({ workspace: folder });
     };
     return (

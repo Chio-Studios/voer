@@ -1,4 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
+import { t } from '../../texts/index.ts';
+import { IconButton } from './IconButton.tsx';
 
 /** A row: what it is about on the left, the control on the right. */
 /** `isWide` puts the control below the title, for everything that needs the whole width. */
@@ -31,18 +33,32 @@ export function Switch({ title, note, isOn, onChange, children }: { title: strin
     );
 }
 
-/** Saves on leaving and with Enter, not with every letter. */
-export function TextField({ title, note, value, placeholder, onSave }: { title: string; note?: ReactNode; value: string; placeholder?: string; onSave: (value: string) => void }) {
+/** Saves on leaving and with Enter, not with every letter. `onChoose` adds a button that picks a folder instead of typing it. */
+export function TextField({ title, note, value, placeholder, onSave, onChoose }: { title: string; note?: ReactNode; value: string; placeholder?: string; onSave: (value: string) => void; onChoose?: (current: string) => Promise<string | undefined> }) {
     const id = useId();
     const [text, setText] = useState(value);
     const save = () => text !== value && onSave(text);
+    const input = <input id={id} value={text} placeholder={placeholder} spellCheck={false} onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === 'Enter' && save()} />;
+    const choose = async () => {
+        const chosen = await onChoose?.(text);
+        if (!chosen) return;
+        setText(chosen);
+        onSave(chosen);
+    };
     return (
         <div className="field field-wide">
             <label htmlFor={id}>
                 <b>{title}</b>
                 {note && <p>{note}</p>}
             </label>
-            <input id={id} value={text} placeholder={placeholder} spellCheck={false} onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === 'Enter' && save()} />
+            {onChoose ? (
+                <div className="path-input">
+                    {input}
+                    <IconButton icon="folder" label={t.settings.chooseFolder} onClick={() => void choose()} />
+                </div>
+            ) : (
+                input
+            )}
         </div>
     );
 }

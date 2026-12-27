@@ -30,6 +30,7 @@ import type { Notices } from './notices.ts';
 import { checkSetup, makeFolders } from './setup.ts';
 import { foldersOn, HOME } from './store.ts';
 import { capturePreview, saveImage, simulatorPicture, thumbnail } from './shots.ts';
+import { startPlace } from './start-place.ts';
 import type { Windows } from './windows.ts';
 import { features } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
@@ -223,9 +224,10 @@ function createHandlers({ hub, windows, notices, camera, focus, desk }: HandlerP
             const [wasm, model] = await Promise.all([readFile(join(HANDS, 'vision.wasm')), readFile(join(HANDS, 'hand_landmarker.task'))]);
             return { wasm, model };
         },
-        chooseFolder: async () => {
+        chooseFolder: async (from) => {
+            const { settings } = hub.snapshot();
             if (!windows.main) return null;
-            const { filePaths } = await dialog.showOpenDialog(windows.main, { properties: ['openDirectory', 'createDirectory'], defaultPath: hub.snapshot().settings.projectRoots[0] });
+            const { filePaths } = await dialog.showOpenDialog(windows.main, { properties: ['openDirectory', 'createDirectory'], defaultPath: startPlace(String(from ?? ''), HOME, settings.projectRoots[0]) });
             return filePaths[0] ?? null;
         },
     };
