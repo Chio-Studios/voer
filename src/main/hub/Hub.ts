@@ -22,7 +22,7 @@ import { descendants, readProcesses } from '../system/processes.ts';
 import { findRepositories, readProjects } from '../projects/projects.ts';
 import { readServices } from '../projects/services.ts';
 import { claudeProblems, runningVersion } from '../claude/claude-check.ts';
-import { unreadableSessions } from '../claude/live-sessions.ts';
+import { liveSessions, unreadableSessions } from '../claude/live-sessions.ts';
 import { Hints } from '../claude/hints.ts';
 import { platform } from '../platform/index.ts';
 import { Master } from '../claude/master.ts';
@@ -325,16 +325,21 @@ export class Hub {
         return this.elsewhere;
     }
 
-    /** Text from another device. A paused session starts for it, without anyone having to look at it. */
-    deliverFromOutside({ id, running }: OpenTerminal, text: string, isSent: boolean): void {
-        this.terminals.deliver(id, text, isSent);
-        if (!running) this.terminals.start(id, UNSEEN_COLUMNS, UNSEEN_ROWS);
+    /** Starts a session without anyone having to look at it. */
+    wake({ id }: OpenTerminal): void {
+        this.terminals.start(id, UNSEEN_COLUMNS, UNSEEN_ROWS);
     }
 
-    startFromOutside(project: string, draft: string, isDraftSent: boolean): OpenTerminal {
-        const terminal = this.terminals.create('claude', project, { project, draft, isDraftSent });
-        this.terminals.start(terminal.id, UNSEEN_COLUMNS, UNSEEN_ROWS);
-        return terminal;
+    /** What Claude Code says about itself right now. The state on the map is up to a second old. */
+    statusNow(terminalId: string): string {
+        const pid = this.terminals.pidOf(terminalId);
+        return pid === undefined ? '' : (liveSessions(join(CLAUDE, 'sessions')).find((session) => session.pid === pid)?.status ?? '');
+    }
+
+    /** From the transcript, also if Claude Code itself does not say that it is waiting. */
+    hasQuestion(terminalId: string): boolean {
+        const session = this.stand.current.sessions.find((entry) => entry.terminalId === terminalId);
+        return session === undefined || session.state === 'asks' || session.hasOpenQuestion === true;
     }
 
     /** What the connection to the other devices contributes. */

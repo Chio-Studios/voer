@@ -18,6 +18,8 @@ const KEPT_DETAILS = 6;
 
 const STATES: SessionState[] = ['busy', 'asks', 'done', 'ready', 'paused', 'ended'];
 const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+/** Line breaks in a title would let it look like something of its own, for a person as well as for Claude. */
+const line = (value: unknown, most: number) => textOf(value).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, most);
 const short = (value: unknown, most: number) => textOf(value).slice(0, most);
 
 type Shared = Pick<Snapshot, 'sessions' | 'terminals' | 'projects' | 'statuses' | 'settings'>;
@@ -69,8 +71,8 @@ export function readShared(value: unknown): SharedSession[] {
         const state = STATES.find((known) => known === entry.state);
         if (!/^[\w-]{1,80}$/.test(id) || !state || seen.has(id)) return [];
         seen.add(id);
-        const topTools = Array.isArray(entry.topTools) ? entry.topTools.slice(0, 3).flatMap((tool): [string, number][] => (Array.isArray(tool) ? [[short(tool[0], 60), amount(tool[1])]] : [])) : [];
-        return [{ id, state, title: short(entry.title, 200), startedAt: amount(entry.startedAt), updatedAt: amount(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: short(entry.lastStep, 200), project: short(entry.project, 200), folder: short(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }) }];
+        const topTools = Array.isArray(entry.topTools) ? entry.topTools.slice(0, 3).flatMap((tool): [string, number][] => (Array.isArray(tool) ? [[line(tool[0], 60), amount(tool[1])]] : [])) : [];
+        return [{ id, state, title: line(entry.title, 200), startedAt: amount(entry.startedAt), updatedAt: amount(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }) }];
     });
 }
 

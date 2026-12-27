@@ -91,12 +91,14 @@ export interface DeviceFacts {
 }
 
 /** Why a device has not taken a task. `unsure`: the connection broke before the answer came. */
-export type OrderRefusal = 'forbidden' | 'empty' | 'gone' | 'asks' | 'outside' | 'typing' | 'open' | 'project' | 'failed' | 'unsure' | 'away';
+export type OrderRefusal = 'forbidden' | 'empty' | 'gone' | 'asks' | 'outside' | 'typing' | 'open' | 'project' | 'many' | 'failed' | 'unsure' | 'away';
 export interface OrderAnswer {
     refusal?: OrderRefusal;
     /** The session it went to, or the one that is already open there. */
     session?: string;
     title?: string;
+    /** Accepted, but it only goes in once Claude is done there and the input is empty. */
+    isWaiting?: boolean;
 }
 
 /** A task that came from another device, whether it was carried out or not. */
@@ -110,4 +112,8 @@ export interface Order {
     title: string;
     text: string;
     refusal?: OrderRefusal;
+    /** How often in a row the same was refused. */
+    count?: number;
+    /** `waiting`: not yet in the input. `dropped`: never sent, because the permission, the session or the app was gone before. */
+    state?: 'waiting' | 'dropped';
 }

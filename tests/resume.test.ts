@@ -87,6 +87,21 @@ test('Waking a paused session: the text only arrives once Claude Code is ready a
         terminals.followSessions(live('idle'));
         for (let round = 0; round < 60 && !readFileSync(got, 'utf8').endsWith('\r'); round++) await sleep(50);
         assert.equal(readFileSync(got, 'utf8'), '\x1b[200~Mach weiter\x1b[201~\r');
+        // Only once Claude works on it the input counts as empty again.
+        assert.equal(terminals.hasInput('a'), true);
+        terminals.followSessions(live('busy'));
+        assert.equal(terminals.hasInput('a'), false);
+        terminals.followSessions(live('waiting'));
+        terminals.write('a', '1');
+        assert.equal(terminals.hasInput('a'), false);
+        terminals.followSessions(live('idle'));
+        terminals.write('a', '!');
+        terminals.followSessions(live('busy'));
+        assert.equal(terminals.hasInput('a'), true);
+        terminals.write('a', '\r');
+        terminals.followSessions(live('busy'));
+        assert.equal(terminals.hasInput('a'), false);
+        await sleep(50);
     } finally {
         terminals.stopAll();
         for (const [name, value] of Object.entries(before)) value === undefined ? delete process.env[name] : (process.env[name] = value);

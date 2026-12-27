@@ -18,6 +18,7 @@ import { Devices } from './devices/Devices.ts';
 import { DeviceStore } from './devices/DeviceStore.ts';
 import { isUnrealProject, unrealVersions } from './devices/abilities.ts';
 import { MasterDevices } from './devices/MasterDevices.ts';
+import { Outbox } from './devices/Outbox.ts';
 import { OrderLog } from './devices/order-log.ts';
 import { Orders } from './devices/Orders.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
@@ -135,23 +136,30 @@ function start(): void {
         onDetail: (detail) => windows.emit('detail', detail),
     });
     const log = new OrderLog(join(data, 'devices/orders.json'), (entries) => hub.setShared({ orders: entries }));
-    hub.setShared({ orders: log.entries });
-    const unreal = unrealVersions();
-    const unrealProjects = new Map<string, boolean>();
-    const isUnreal = (path: string) => {
-        const known = unrealProjects.get(path) ?? isUnrealProject(path);
-        unrealProjects.set(path, known);
-        return known;
-    };
-    orders = new Orders(devices, log, {
+    hub.setShared({ orders: log.shown });
+    const outbox = new Outbox({
+        statusNow: (terminalId) => hub.statusNow(terminalId),
+        hasQuestion: (terminalId) => hub.hasQuestion(terminalId),
+        hasInput: (terminalId) => hub.terminals.hasInput(terminalId),
+        exists: (terminalId) => hub.terminals.list().some((terminal) => terminal.id === terminalId),
+        mayWork: (deviceId) => devices.mayWork(deviceId),
+        paste: (terminalId, text) => void hub.terminals.insert(terminalId, text),
+        enter: (terminalId) => hub.terminals.enter(terminalId),
+        onDone: (orderId, isSent) => log.settle(orderId, isSent),
+    });
+    orders = new Orders(devices, log, outbox, {
         sessions: () => hub.snapshot().sessions,
         terminals: () => hub.terminals.list(),
         projects: () => hub.snapshot().projects,
-        touchedAt: (terminalId) => hub.terminals.touchedAt(terminalId),
-        deliver: (terminal, text, isSent) => hub.deliverFromOutside(terminal, text, isSent),
-        start: (project, text, isSent) => hub.startFromOutside(project, text, isSent),
-        abilities: () => ({ unreal, hasSimulator: hub.snapshot().simulators.length > 0 }),
-        isUnreal,
+        hasInput: (terminalId) => hub.terminals.hasInput(terminalId),
+        wake: (terminal) => hub.wake(terminal),
+        start: (project) => {
+            const terminal = hub.terminals.create('claude', project, { project });
+            hub.wake(terminal);
+            return terminal;
+        },
+        abilities: () => ({ unreal: unrealVersions(), hasSimulator: hub.snapshot().simulators.length > 0 }),
+        isUnreal: isUnrealProject,
         onOrder: (order) => notices.order(order),
     });
     hub.elsewhere = new MasterDevices(devices, shared, orders);

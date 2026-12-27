@@ -29,6 +29,12 @@ interface Entry {
     startedAt?: number;
     /** When someone last typed or text went into the input without being sent. */
     touchedAt?: number;
+    /** There may be something in the input that was never sent. Rather too often than too rarely. */
+    hasInput?: boolean;
+    /** Enter was pressed after the last input. Only once Claude starts working on it the input counts as empty. */
+    isEntered?: boolean;
+    /** From the last report of Claude Code. */
+    status?: string;
     /** Claude Code has reported at least once since the start. */
     hasReported?: boolean;
     /** Command that runs once at the first start. */
@@ -171,6 +177,9 @@ export class Terminals {
         entry.isReady = false;
         entry.startedAt = Date.now();
         entry.hasReported = false;
+        entry.hasInput = false;
+        entry.isEntered = false;
+        entry.status = '';
         entry.info = { ...entry.info, running: true };
         pty.onData((data) => {
             entry.output = (entry.output + data).slice(-MAX_OUTPUT);
@@ -201,8 +210,32 @@ export class Terminals {
 
     write(id: string, data: string): void {
         const entry = this.entries.get(id);
-        if (entry && isTyping(data)) entry.touchedAt = Date.now();
+        if (entry && isTyping(data)) {
+            entry.touchedAt = Date.now();
+            this.noteInput(entry, data);
+        }
         entry?.pty?.write(data);
+    }
+
+    /** An answer to a question of Claude Code does not land in the input. */
+    private noteInput(entry: Entry, data: string): void {
+        if (entry.status === 'waiting') return;
+        entry.isEntered = data.endsWith('\r');
+        if (data !== '\r') entry.hasInput = true;
+    }
+
+    /** Whether anything could already be in the input, also text of the app that is on its way there. */
+    hasInput(id: string): boolean {
+        const entry = this.entries.get(id);
+        return entry === undefined || entry.hasInput === true || entry.draft !== undefined;
+    }
+
+    /** Sends what is in the input. Whoever calls this has made sure that no question is open. */
+    enter(id: string): void {
+        const entry = this.entries.get(id);
+        if (!entry) return;
+        entry.isEntered = true;
+        entry.pty?.write('\r');
     }
 
     /** Esc takes back a scheduled wakeup, but only with an empty input. Claude Code only says so on the screen. */
@@ -257,6 +290,8 @@ export class Terminals {
 
     private paste(entry: Entry, text: string): void {
         entry.touchedAt = Date.now();
+        entry.hasInput = true;
+        entry.isEntered = false;
         entry.pty?.write(asPaste(text));
     }
 
@@ -278,11 +313,17 @@ export class Terminals {
     }
 
     send(id: string, text: string): boolean {
-        const pty = this.entries.get(id)?.pty;
+        const entry = this.entries.get(id);
+        const pty = entry?.pty;
         if (!pty) return false;
+        entry.hasInput = true;
+        entry.isEntered = false;
         pty.write(asPaste(text));
         // Claude Code needs a moment until the pasted text is in the input.
-        setTimeout(() => pty.write('\r'), 250);
+        setTimeout(() => {
+            entry.isEntered = true;
+            pty.write('\r');
+        }, 250);
         return true;
     }
 
@@ -296,6 +337,8 @@ export class Terminals {
             // If Claude Code asks something when resuming, the text would otherwise become the answer.
             entry.isReady = session !== undefined && session.status !== 'waiting';
             if (session) entry.hasReported = true;
+            entry.status = session?.status ?? '';
+            if (entry.isEntered && session?.status === 'busy') [entry.hasInput, entry.isEntered] = [false, false];
             if (entry.isReady && entry.draft) this.insertDraft(entry);
             if (entry.info.kind !== 'claude' || !current || current === entry.info.sessionId) continue;
             entry.info = { ...entry.info, sessionId: current };
@@ -308,6 +351,8 @@ export class Terminals {
         const { draft = '', isDraftSent } = entry;
         entry.draft = undefined;
         entry.isDraftSent = false;
+        // It is only pasted in a moment, but the place is taken.
+        entry.hasInput = true;
         this.listeners.onChange();
         setTimeout(() => (isDraftSent ? this.send(entry.info.id, draft) : this.paste(entry, draft)), DRAFT_DELAY);
     }

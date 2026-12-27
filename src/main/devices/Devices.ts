@@ -105,6 +105,12 @@ export class Devices {
         return this.store.find(id)?.name ?? '';
     }
 
+    /** Two devices never look the same here, otherwise one could pass for the other. */
+    private ownName(id: string, name: string): string {
+        const isTaken = this.store.devices.some((device) => device.id !== id && device.name.toLowerCase() === name.toLowerCase());
+        return isTaken ? `${name} (${id.slice(0, 6)})` : name;
+    }
+
     mayWork(id: string): boolean {
         return this.store.find(id)?.mayWork === true;
     }
@@ -259,7 +265,7 @@ export class Devices {
         current?.close();
         this.different.delete(link.id);
         this.forgetRetry(link.id);
-        this.store.put({ ...device, ...introduction, address: link.address, lastSeenAt: Date.now() });
+        this.store.put({ ...device, ...introduction, name: this.ownName(link.id, introduction.name), address: link.address, lastSeenAt: Date.now() });
         for (const topic of this.topics) topic.onUp?.(link);
         this.publish();
     }
@@ -288,7 +294,7 @@ export class Devices {
             const count = this.ticks.get(test);
             if (count !== undefined) this.ticks.set(test, count + 1);
         } else if (name === 'name' && device) {
-            this.store.put({ ...device, name: cleanName(body.name, device.system) });
+            this.store.put({ ...device, name: this.ownName(link.id, cleanName(body.name, device.system)) });
             this.publish();
         }
     }
@@ -460,7 +466,7 @@ export class Devices {
                 },
             });
             if (!isCurrent()) return;
-            this.store.put({ ...introduction, id, address, lastSeenAt: Date.now(), ...(typed ? { typed } : {}) });
+            this.store.put({ ...introduction, name: this.ownName(id, introduction.name), id, address, lastSeenAt: Date.now(), ...(typed ? { typed } : {}) });
             this.endPairing('paired');
         } catch (error) {
             if (!isCurrent()) return;

@@ -37,7 +37,9 @@ function OrderRow({ order }: { order: Order }) {
     const heading = order.kind === 'start' ? t.devices.orderStarted(order.deviceName, order.title) : t.devices.orderCame(order.deviceName, order.title);
     return (
         <li>
-            <b>{order.refusal && order.refusal !== 'open' ? t.devices.orderRefused(order.deviceName) : heading}</b> <time>{when(order.at)}</time>
+            <b>{order.refusal ? t.devices.orderRefused(order.deviceName, t.devices.orderReasons[order.refusal]) : heading}</b>
+            {order.count && ` ${t.devices.times(order.count)}`} <time>{when(order.at)}</time>
+            {order.state && <small>{order.state === 'waiting' ? t.devices.orderWaits : t.devices.orderDropped}</small>}
             <p>{order.text}</p>
         </li>
     );
@@ -63,7 +65,7 @@ function resultText({ thereMs, backMs, events, expected }: DeviceTest): string {
     return events === expected ? t.devices.testResult(whole(thereMs), whole(backMs)) : t.devices.testIncomplete(events, expected);
 }
 
-function DeviceRow({ device, isTwin }: { device: Device; isTwin: boolean }) {
+function DeviceRow({ device }: { device: Device }) {
     const [result, setResult] = useState('');
     const [isTesting, setTesting] = useState(false);
     const isConnected = device.state === 'connected';
@@ -77,10 +79,7 @@ function DeviceRow({ device, isTwin }: { device: Device; isTwin: boolean }) {
         <li>
             <i className={`dot ${DOTS[device.state]}`} />
             <div>
-                <b title={device.address}>
-                    {device.name}
-                    {isTwin && ` (${device.id.slice(0, 6)})`}
-                </b>
+                <b title={device.address}>{device.name}</b>
                 <p>{stateText(device)}</p>
                 <p>{factsText(device)}</p>
                 <p role="status">{isConnected && result}</p>
@@ -100,7 +99,7 @@ function DeviceRows({ devices }: { devices: Device[] }) {
             {devices.length > 0 && (
                 <ul className="device-rows">
                     {devices.map((device) => (
-                        <DeviceRow key={device.id} device={device} isTwin={devices.some((other) => other !== device && other.name === device.name)} />
+                        <DeviceRow key={device.id} device={device} />
                     ))}
                 </ul>
             )}
