@@ -12,6 +12,7 @@ const GLYPHS: Record<Glyph, string> = {
     ready: 'M6 1.6 10.5 9.8H1.5Z',
     paused: 'M4 2.5V9.5M8 2.5V9.5',
     ended: 'M4.2 1.8H1.8V10.2H4.2M7.8 1.8H10.2V10.2H7.8M4.2 6H7.8',
+    device: 'M1.2 2h9.6v6.2H1.2ZM4 10.5h4M6 8.2v2.3',
     session: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
     project: 'M2.6 4.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2M9.4 4.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2M4.2 6H7.8',
     folder: 'M1.5 3H5L6 4.2H10.5V9.6H1.5Z',
@@ -204,7 +205,7 @@ export class Card {
 
     update(node: MapNode): void {
         this.need = node.need;
-        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''}`;
+        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''} ${node.remote ? `remote ${node.remote === 'away' ? 'away' : ''}` : ''}`;
         this.element.toggleAttribute('data-mark', node.color !== undefined);
         this.element.style.setProperty('--mark', node.color ?? '');
         const key = JSON.stringify(node.content);

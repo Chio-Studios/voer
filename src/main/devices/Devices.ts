@@ -26,6 +26,19 @@ export const DEVICE_TIMES: DeviceTimes = { beat: 10_000, silence: 25_000, hello:
 const DIFFERENT_WAITS = 60_000;
 const TEST_EVENTS = 3;
 
+/** A topic the devices talk about, on top of the connection itself. */
+export interface DeviceTopic {
+    actions?: DeviceActions;
+    /** Messages nobody has asked for, by name. */
+    events?: Record<string, (link: Link, body: Fields) => void>;
+    onUp?: (link: Link) => void;
+    onDown?: (link: Link) => void;
+    /** Unpaired on one of the sides, nothing of it may stay. */
+    onForget?: (id: string) => void;
+    /** Switched off here. */
+    onOff?: () => void;
+}
+
 interface DevicesOptions {
     store: DeviceStore;
     onChange: (state: DevicesState) => void;
@@ -57,6 +70,7 @@ export class Devices {
     private problem: DevicesState['problem'] = null;
     private switching: Promise<void> = Promise.resolve();
     private readonly ticks = new Map<string, number>();
+    private readonly topics: DeviceTopic[] = [];
     private readonly actions: DeviceActions = {
         echo: () => ({}),
         test: async (link, body) => {
@@ -70,6 +84,23 @@ export class Devices {
         this.onChange = onChange;
         this.times = times;
         this.host = host;
+    }
+
+    add(topic: DeviceTopic): void {
+        this.topics.push(topic);
+        Object.assign(this.actions, topic.actions);
+    }
+
+    link(id: string): Link | undefined {
+        return this.links.get(id);
+    }
+
+    connected(): Link[] {
+        return [...this.links.values()];
+    }
+
+    nameOf(id: string): string {
+        return this.store.find(id)?.name ?? '';
     }
 
     state(): DevicesState {
@@ -156,6 +187,7 @@ export class Devices {
         this.problem = null;
         for (const id of [...this.retries.keys()]) this.forgetRetry(id);
         for (const link of [...this.all]) link.close();
+        for (const topic of this.topics) topic.onOff?.();
     }
 
     private readonly introduction = (): Introduction => ({ name: this.store.name, system: system(), port: this.listener?.port ?? this.store.port });
@@ -210,6 +242,7 @@ export class Devices {
         this.different.delete(link.id);
         this.forgetRetry(link.id);
         this.store.put({ ...device, ...introduction, address: link.address, lastSeenAt: Date.now() });
+        for (const topic of this.topics) topic.onUp?.(link);
         this.publish();
     }
 
@@ -218,7 +251,9 @@ export class Devices {
         const device = this.store.find(link.id);
         const wasCurrent = this.links.get(link.id) === link;
         if (wasCurrent) this.links.delete(link.id);
+        if (wasCurrent) for (const topic of this.topics) topic.onDown?.(link);
         if (!device) return;
+        if (end === 'unpaired') for (const topic of this.topics) topic.onForget?.(link.id);
         if (end === 'differs') this.different.add(link.id);
         if (end === 'unpaired') this.forgetRetry(link.id);
         if (wasCurrent || end === 'unpaired') this.store.put({ ...device, ...(wasCurrent ? { lastSeenAt: link.heardAt } : {}), ...(end === 'unpaired' ? { isEnded: true } : {}) });
@@ -227,7 +262,9 @@ export class Devices {
     }
 
     private hear(link: Link, name: string, body: Fields): void {
+        if (this.links.get(link.id) !== link) return;
         const device = this.store.find(link.id);
+        for (const topic of this.topics) if (topic.events && Object.hasOwn(topic.events, name)) topic.events[name]?.(link, body);
         if (name === 'tick') {
             const test = textOf(body.test);
             const count = this.ticks.get(test);
@@ -425,6 +462,7 @@ export class Devices {
         link?.close('unpaired');
         for (const other of [...this.all]) if (other.id === id) other.close();
         this.links.delete(id);
+        for (const topic of this.topics) topic.onForget?.(id);
         this.publish();
     }
 

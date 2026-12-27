@@ -93,7 +93,7 @@ const NO_GITHUB: GitHubState = { login: '', own: [], pulls: [], issues: [], boar
 const SIMULATORS_EVERY = 6000;
 
 function startSnapshot(settings: Settings, speech: Speech): Snapshot {
-    return { sessions: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
+    return { sessions: [], remotes: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
 }
 
 export function hasTranscript(folder: string, sessionId: string): boolean {
@@ -312,6 +312,10 @@ export class Hub {
     /** The notepads are in the knowledge folder, where Claude finds them too; without one, with the app's data. */
     get pads(): Pads {
         return new Pads(padFolder(this.store.settings.knowledgeRoots, CLAUDE, this.folder));
+    }
+
+    setRemotes(remotes: Snapshot['remotes']): void {
+        this.publish({ remotes });
     }
 
     snapshot(): Snapshot {

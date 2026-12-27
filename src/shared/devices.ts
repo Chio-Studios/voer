@@ -1,4 +1,5 @@
 import type { System } from './platform.ts';
+import type { SessionState, SessionSummary } from './types.ts';
 
 /** Where a device listens unless something else is already there. */
 export const DEVICE_PORT = 47_610;
@@ -43,3 +44,27 @@ export interface DeviceTest {
     events: number;
     expected: number;
 }
+
+/** What a device tells the others about one of its open sessions. Names and paths stay as they are written there. */
+export interface SharedSession extends Pick<SessionSummary, 'id' | 'title' | 'startedAt' | 'updatedAt' | 'toolCount' | 'messageCount' | 'mix' | 'topTools' | 'lastText' | 'lastStep'> {
+    state: SessionState;
+    project: string;
+    folder: string;
+    /** `owner/name` on GitHub, otherwise empty. */
+    github: string;
+    /** How many workers are running in it. */
+    workers: number;
+    /** How full the context is in percent, missing until it is known. */
+    context?: number;
+}
+
+export interface RemoteSession extends SharedSession {
+    /** Unique across all devices, see `remoteKey`. */
+    key: string;
+    deviceId: string;
+    deviceName: string;
+    /** The device is not connected, this is the last known state. */
+    isAway: boolean;
+}
+
+export const remoteKey = (deviceId: string, sessionId: string) => `${deviceId}/${sessionId}`;

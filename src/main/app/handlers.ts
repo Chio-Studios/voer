@@ -14,6 +14,7 @@ import { readTaskBoards, setBoardStatus } from '../github/github-write.ts';
 import { readRepoLabels } from '../github/issues.ts';
 import { deviceHandlers } from '../devices/handlers.ts';
 import type { Devices } from '../devices/Devices.ts';
+import type { SharedSessions } from '../devices/SharedSessions.ts';
 import type { Hub } from '../hub/Hub.ts';
 import { loadLoginPath } from '../lib/tools.ts';
 import { platform } from '../platform/index.ts';
@@ -48,15 +49,16 @@ export interface HandlerParts {
     focus: FocusSession;
     desk: ReturnType<typeof createDesk>;
     devices: Devices;
+    shared: SharedSessions;
 }
 
-function createHandlers({ hub, windows, notices, camera, focus, desk, devices }: HandlerParts): Handlers {
+function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared }: HandlerParts): Handlers {
     const known = createKnown(() => hub.snapshot());
     const workOf = async (scope: DiffScope, sessionId?: string) => (scope === 'session' && sessionId ? ((await hub.transcripts.work(sessionId)) ?? undefined) : undefined);
     let followed: View | null = null;
     return {
         ...desk.handlers,
-        ...deviceHandlers(devices),
+        ...deviceHandlers(devices, shared),
         handOver: (id, text) => hub.handOver(id, String(text).slice(0, 100_000)),
         snapshot: () => hub.snapshot(),
         openMaster: () => hub.openMaster(),

@@ -46,6 +46,6 @@ export function openNodeMenu(node: MapNode, x: number, y: number): void {
     const { view, content, task } = node;
     if (task) return setState({ menu: { x, y, title: `#${task.number} ${task.title}`, items: [...(view ? openItems(view) : []), ...taskMenu(task)], ...(node.project ? { colorFor: node.project } : {}) } });
     if (!view) return;
-    if (node.kind === 'session') return openWindowMenu(view, content.title, node.project, x, y);
+    if (node.kind === 'session' && !node.remote) return openWindowMenu(view, content.title, node.project, x, y);
     setState({ menu: { x, y, title: content.title, items: node.kind === 'project' ? [...openItems(view), ...projectItems(node.id)] : openItems(view), ...(node.kind === 'project' ? { colorFor: node.id } : {}) } });
 }

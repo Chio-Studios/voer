@@ -16,6 +16,7 @@ import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
 import { devUrl, Windows } from './app/windows.ts';
 import { Devices } from './devices/Devices.ts';
 import { DeviceStore } from './devices/DeviceStore.ts';
+import { SharedSessions } from './devices/SharedSessions.ts';
 import { deviceVault } from './devices/vault.ts';
 import { FocusSession } from './focus/focus-session.ts';
 import { introduceApp } from './app/frame.ts';
@@ -80,6 +81,7 @@ function start(): void {
     // Synchronous, because the storage of the interface has to be right before its first line runs.
     ipcMain.on('moves', (event) => (event.returnValue = windows.isOwnPage(event) ? knownMoves() : []));
     const notices = new Notices(windows);
+    let shared: SharedSessions | undefined;
     const hub: Hub = new Hub(
         data,
         {
@@ -88,6 +90,7 @@ function start(): void {
                 if (part.statuses) notices.limit(hub.snapshot());
                 if (part.speech) Menu.setApplicationMenu(menu());
                 if (part.sessions) notices.countWaiting(part.sessions);
+                if (part.sessions || part.statuses || part.projects) shared?.changed();
             },
             onDetail: (detail) => windows.emit('detail', detail),
             onData: (id, output) => windows.emit('terminalData', { id, data: output }),
@@ -114,7 +117,16 @@ function start(): void {
         mayAsk: () => hub.store.settings.updateCheck,
         onRelease: ({ version }) => notices.newVersion(version),
     });
-    const devices = new Devices({ store: new DeviceStore(data, deviceVault), onChange: (state) => windows.emit('devices', state) });
+    const devices = new Devices({ store: new DeviceStore(data, deviceVault), onChange: (state) => {
+        windows.emit('devices', state);
+        shared?.publish();
+    } });
+    shared = new SharedSessions(devices, {
+        state: () => hub.snapshot(),
+        detail: (sessionId) => hub.transcripts.watch(sessionId),
+        onRemotes: (remotes) => hub.setRemotes(remotes),
+        onDetail: (detail) => windows.emit('detail', detail),
+    });
     powerMonitor.on('resume', () => devices.wake());
     const camera = new Camera();
     const focus = new FocusSession(join(data, 'focus'));
@@ -156,7 +168,7 @@ function start(): void {
                 app.quit();
             });
     });
-    connect({ hub, windows, notices, camera, focus, desk, devices });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();

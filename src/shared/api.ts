@@ -222,6 +222,8 @@ export interface Requests {
     cancelPairing: () => void;
     testDevice: (id: string) => DeviceTest;
     unpairDevice: (id: string) => void;
+    /** The sessions of other devices that are visible, by their keys. What is new in them comes with the event `detail`. */
+    watchRemote: (keys: string[]) => void;
 }
 
 export type RequestName = keyof Requests;

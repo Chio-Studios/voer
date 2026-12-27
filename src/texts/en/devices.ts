@@ -2,7 +2,7 @@ import type { devices as Form } from '../de/devices.ts';
 
 export const devices: typeof Form = {
     devices: 'Devices',
-    lead: 'Connects Vör on your Mac with Vör on your PC, directly in the local network and encrypted. Only device name, Mac or Windows, port and signs of life go across, no sessions, projects or tasks yet.',
+    lead: 'Connects Vör on your Mac with Vör on your PC, directly in the local network and encrypted. Paired devices see the open sessions of each other and can read along. Tasks are not possible yet.',
     connectDevices: 'Connect with your own devices',
     connectDevicesNote: 'While this is off, no other device can connect.',
     nameOfThisDevice: 'Name of this device',
@@ -53,8 +53,17 @@ export const devices: typeof Form = {
         key: 'The key of this device cannot be read. Allow Vör to use the keychain and turn the connection off and on again. If that does not help, unpair all devices, turn it off and on once more and pair them again.',
         save: 'The last change could not be saved, after a restart the state before applies. Is the disk full? Vör keeps trying.',
     },
+    workers: (amount: string | number) => `${amount} workers active`,
+    awayShort: 'not connected',
+    remoteSession: 'Session on another device',
+    runsOn: (device: string | number) => `Runs on ${device}. You can read along here.`,
+    asksThere: (device: string | number) => `Is waiting for an answer. You can only give it on ${device}.`,
+    lastState: (device: string | number, when: string | number) => `${device} is not connected. This is the state from ${when}.`,
+    gone: 'This session is no longer open over there.',
+    loading: 'Fetching the conversation …',
+    notLoaded: 'The conversation has not been fetched yet, that needs the connection.',
     hintOn: 'Devices: on, none connected',
     hintConnected: (names: string | number) => `Devices: connected with ${names}`,
     otherDevices: 'Your own devices',
-    otherDevicesFact: 'Only if you turn it on, and only in the local network: device name, Mac or Windows, port and signs of life, encrypted and directly to paired devices.',
+    otherDevicesFact: 'Only if you turn it on, and only in the local network: device name, Mac or Windows, port and signs of life, plus title, state, project and folder of your open sessions and the conversation someone opens there. Encrypted and directly to paired devices.',
 };

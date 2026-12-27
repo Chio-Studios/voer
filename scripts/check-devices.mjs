@@ -3,7 +3,7 @@
  * Runs invisibly with made-up data in throwaway folders, the installed app is not touched.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
@@ -35,7 +35,7 @@ async function start(name, debugPort, language) {
         };
         await send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
         await side.until(`typeof workspace === 'object' && !!document.querySelector('.topbar')`);
-        await side.run(`localStorage.setItem('settings-section', 'devices'); document.querySelector('.veil [aria-label="Close"]')?.click()`);
+        await side.run(`localStorage.setItem('settings-section', 'devices'); localStorage.setItem('overview-day', new Date().toLocaleDateString('sv')); document.querySelector('.veil [aria-label="Close"]')?.click()`);
         await side.run(`document.querySelector('[data-icon="settings"]').click()`);
         await side.until(`!!document.querySelector('.settings-page .lead')`);
     };
@@ -108,11 +108,33 @@ try {
     }
     await Promise.all(sides.map((side) => side.picture('5-connected')));
 
+    const cards = (side) => side.run(`[...document.querySelectorAll('.card.remote')].map((card) => ({ name: card.querySelector('.eyebrow').textContent, title: card.querySelector('.title').textContent, isAway: card.classList.contains('away') }))`);
+    const remotes = `document.querySelectorAll('.card.remote').length > 0`;
+    await Promise.all(sides.map((side) => side.until(remotes)));
+    check('sessions of the other one are on the map with its name', (await cards(one)).every(({ name }) => name.startsWith('Desk, ')) && (await cards(two)).every(({ name }) => name.startsWith('Studio, ')) && (await cards(one)).length > 0, await cards(one));
+    await one.run(`document.querySelector('.settings [aria-label]:is(.panel-icon)').click()`);
+    await sleep(600);
+    await one.picture('5b-map');
+    const session = await one.run(`(() => { const card = document.querySelector('.card.remote'); const { x, y, width, height } = card.getBoundingClientRect(); return { id: card.dataset.id.split('/')[1], x: x + width / 2, y: y + height / 2 }; })()`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await one.send('Input.dispatchMouseEvent', { type, x: session.x, y: session.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
+    await one.until(`!!document.querySelector('.remote-view')`);
+    if (!(await one.until(`document.querySelectorAll('.remote-view article').length > 0`, 4000))) check('the conversation comes over', false, await one.run(`document.querySelector('.remote-view')?.textContent ?? 'no view'`));
+    await sleep(900);
+    await one.picture('5c-reading');
+    const line = JSON.stringify({ type: 'assistant', timestamp: new Date().toISOString(), cwd: two.home, uuid: 'live-1', message: { role: 'assistant', id: 'live-1', model: 'claude-opus-5-6', content: [{ type: 'text', text: 'Written just now on the other device.' }], usage: { output_tokens: 1 } } });
+    const since = Date.now();
+    appendFileSync(join(two.home, `.claude/projects/-demo/${session.id}.jsonl`), `${line}\n`);
+    const isLive = await one.until(`document.querySelector('.remote-view .chat')?.textContent.includes('Written just now')`, 9000);
+    check(`reading along live, ${((Date.now() - since) / 1000).toFixed(1)} s behind`, isLive);
+
     // The one that was called crashes, then the one that has called.
     for (const [gone, other] of [[one, two], [two, one]]) {
         await gone.kill('SIGKILL');
         check(`${gone.name} crashed: ${other.name} notices`, await other.until(isAway, 30_000), await other.state());
+        await other.until(`document.querySelectorAll('.card.remote').length === document.querySelectorAll('.card.away').length`, 3000);
+        check('its sessions turn gray and stay', (await cards(other)).length > 0 && (await cards(other)).every(({ isAway }) => isAway), await cards(other));
         if (gone === one) await other.picture('6-away');
+        else await other.picture('6b-reading-away');
         const since = Date.now();
         await gone.open();
         const isBack = (await gone.until(isConnected, 35_000)) && (await other.until(isConnected));

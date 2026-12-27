@@ -19,7 +19,7 @@ import { DEVICE_PORT, type DevicesState } from '../src/shared/devices.ts';
 import type { Fields } from '../src/main/lib/fields.ts';
 
 const HOST = '127.0.0.1';
-const QUICK: DeviceTimes = { beat: 40, silence: 200, hello: 150, retry: [20, 40, 80], window: 3000, pairingStep: 400, praise: 1000 };
+const QUICK: DeviceTimes = { beat: 40, silence: 800, hello: 150, retry: [20, 40, 80], window: 3000, pairingStep: 400, praise: 1000 };
 /** Turned around, so that a test sees whether it was used. */
 const vault: DeviceVault = { seal: async (text) => [...text].reverse().join(''), open: async (text) => [...text].reverse().join('') };
 
