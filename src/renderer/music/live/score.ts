@@ -1,4 +1,4 @@
-export type Voice = 'keys' | 'guitar' | 'chug' | 'arp' | 'bass' | 'kick' | 'snare' | 'hat' | 'crash' | 'lead';
+export type Voice = 'keys' | 'guitar' | 'chug' | 'arp' | 'bass' | 'kick' | 'snare' | 'hat' | 'crash' | 'lead' | 'pad' | 'felt' | 'rim' | 'brush' | 'rain';
 
 export interface Note {
     voice: Voice;
@@ -10,6 +10,8 @@ export interface Note {
     length: number;
     /** 0 to 1. */
     gain: number;
+    /** Seconds behind the beat, negative is ahead. */
+    late?: number;
 }
 
 /** How much is going on: 0 calm, 3 full band. */
@@ -27,13 +29,23 @@ export interface BarPlan {
     energy: Energy;
     /** Counts from 0 and starts anew with every variation. */
     bar: number;
+    /** How many bars the variation has. */
+    bars: number;
     random: () => number;
     /** The next note of the wandering melody. */
     wander: () => number;
 }
 
+export type Write = (plan: BarPlan) => Note[];
+
 /** One way of playing the style: its own tempo, its own rhythm. After about a minute another one comes. */
-export interface Variant {
+export type Variant = VariantFrame & (
+    | { write: Write }
+    /** Settles everything at the beginning and only then writes bars, so that things can return. Has its own breaks. */
+    | { begin: (random: () => number) => Write }
+);
+
+interface VariantFrame {
     name: string;
     /** Beats per minute, from to; a different value in between each time. */
     tempo: [number, number];
@@ -43,7 +55,6 @@ export interface Variant {
     tone: number;
     /** Its own chord progressions, otherwise those of the style. */
     progressions?: Chord[][];
-    write: (plan: BarPlan) => Note[];
 }
 
 export interface Score {
@@ -55,6 +66,8 @@ export interface Score {
     fill: Note[];
     /** Finished resolves, a question stays suspended. */
     motifs: Record<Motif, Note[]>;
+    /** How long a variation stays, in seconds. */
+    stay?: [number, number];
 }
 
 /** A finished bar with everything needed to play it. */
@@ -86,7 +99,7 @@ export function randomFrom(seed: number): () => number {
     };
 }
 
-const DRUMS = new Set<Voice>(['kick', 'snare', 'hat', 'crash']);
+const DRUMS = new Set<Voice>(['kick', 'snare', 'hat', 'crash', 'rim', 'brush', 'rain']);
 const isPitched = (note: Note) => !DRUMS.has(note.voice);
 /** How long a variation stays, in seconds. */
 const STAY: [number, number] = [45, 80];
@@ -101,6 +114,7 @@ const PUSH = 0.015;
 
 interface Section {
     variant: Variant;
+    write: Write;
     tempo: number;
     shift: number;
     bars: number;
@@ -147,8 +161,10 @@ export class Composer {
     private begin(variant: Variant, mayBreak: boolean): Section {
         const between = ([low, high]: [number, number]) => low + this.plan() * (high - low);
         const tempo = between(variant.tempo);
-        const parts = Math.max(1, Math.round(between(STAY) / (stepSeconds(tempo) * STEPS * BARS_PER_PART)));
-        return { variant, tempo, shift: this.pick(SHIFTS), bars: parts * BARS_PER_PART, hasBreak: mayBreak && this.plan() < BREAK_CHANCE };
+        const parts = Math.max(1, Math.round(between(this.score.stay ?? STAY) / (stepSeconds(tempo) * STEPS * BARS_PER_PART)));
+        const section = { variant, tempo, shift: this.pick(SHIFTS), bars: parts * BARS_PER_PART };
+        if ('begin' in variant) return { ...section, write: variant.begin(this.plan), hasBreak: false };
+        return { ...section, write: variant.write, hasBreak: mayBreak && this.plan() < BREAK_CHANCE };
     }
 
     /** Another variation from the next bar on. */
@@ -165,9 +181,9 @@ export class Composer {
             this.chords = this.pick(this.progressions.filter((entry) => entry !== this.chords));
             this.played = 0;
         }
-        const { variant, tempo, shift, bars, hasBreak } = this.section;
+        const { variant, write, tempo, shift, bars, hasBreak } = this.section;
         const bar = this.bar++;
-        let notes = variant.write({ chord: this.chords[this.played++ % this.chords.length]!, energy, bar, random: this.random, wander: () => this.wander() });
+        let notes = write({ chord: this.chords[this.played++ % this.chords.length]!, energy, bar, bars, random: this.random, wander: () => this.wander() });
         if (energy >= 2 && hasBreak && bar < BREAK_BARS) notes = notes.filter(({ voice }) => voice !== 'kick' && voice !== 'snare');
         if (energy >= 2 && bar === bars - 1) notes = this.withFill(notes);
         this.tempo += (tempo * (1 + energy * PUSH) - this.tempo) * GLIDE;

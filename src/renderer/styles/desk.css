@@ -49,6 +49,9 @@
     width: 9px;
     cursor: col-resize;
 }
+.master[data-side='right'] > .master-handle {
+    inset: 0 auto 0 -5px;
+}
 .master-handle:hover,
 .master-handle:focus-visible {
     background: linear-gradient(90deg, transparent 3px, var(--master) 3px, var(--master) 6px, transparent 6px);

@@ -3,6 +3,7 @@ import { attempt, closeMaster, isMasterPinned, pinMaster } from '../lib/actions.
 import { api } from '../lib/api.ts';
 import { useStore } from '../lib/store.ts';
 import { openUrl } from '../lib/tasks.ts';
+import { setOptions, useOptions } from '../map/options.ts';
 import { BackgroundShells } from '../panels/BackgroundShells.tsx';
 import { ClaudeValues } from '../panels/ClaudeValues.tsx';
 import { TerminalPanel } from '../panels/TerminalPanel.tsx';
@@ -21,7 +22,9 @@ export function MasterDrawer() {
     const [isPinned, setPinned] = useState(isMasterPinned);
     const terminal = terminals.find((entry) => entry.role === 'master');
     const status = useStore((state) => state.data.statuses.find((entry) => entry.sessionId === terminal?.sessionId));
-    const { width, handle } = useDrawerWidth();
+    const { masterSide } = useOptions();
+    const isRight = masterSide === 'right';
+    const { width, handle } = useDrawerWidth(masterSide);
     const session = sessions.find((entry) => entry.id === terminal?.sessionId);
     const preview = useMasterPreview(terminal?.id);
     const isMissing = terminal === undefined;
@@ -32,8 +35,9 @@ export function MasterDrawer() {
         pinMaster(!isPinned);
         setPinned(!isPinned);
     };
+    const toggles = { preview: preview.toggle, side: () => setOptions({ masterSide: isRight ? 'left' : 'right' }), pin };
     return (
-        <aside className="master" data-pinned={isPinned || undefined} aria-label={t.panels.master} style={{ width }}>
+        <aside className="master" data-pinned={isPinned || undefined} data-side={masterSide} aria-label={t.panels.master} style={{ width }}>
             <div className="master-handle" role="separator" aria-orientation="vertical" aria-label={t.overview.widthOfTheMaster} title={t.overview.dragToChangeTheWidth} tabIndex={0} {...handle} />
             <header>
                 <i className="dot master-dot" />
@@ -42,9 +46,10 @@ export function MasterDrawer() {
                 <Toggles
                     options={[
                         { key: 'preview', label: t.overview.preview, icon: 'preview', isIconOnly: true, isOn: preview.isOpen, title: t.overview.pagesImagesAndSimulators },
+                        { key: 'side', label: t.overview.onTheRight, icon: 'sideRight', isIconOnly: true, isOn: isRight, title: isRight ? t.overview.thenOnTheLeft : t.overview.thenOnTheRight },
                         { key: 'pin', label: isPinned ? t.overview.unpin : t.overview.pin, icon: 'pin', isIconOnly: true, isOn: isPinned, title: isPinned ? t.overview.thenLiesOnTop : t.overview.fixedBesideInstead },
                     ]}
-                    onToggle={(key) => (key === 'pin' ? pin() : preview.toggle())}
+                    onToggle={(key) => toggles[key]()}
                 />
                 <CloseButton className="panel-icon" aria-label={t.overview.closeMaster} title={t.overview.lItKeepsRunning} onClick={closeMaster} />
             </header>

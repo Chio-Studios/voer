@@ -11,7 +11,7 @@ import { setState, useStore } from '../lib/store.ts';
 import { pickPack, toggle } from '../map/controls.ts';
 import { count } from '../lib/format.ts';
 import { Meter } from '../map/Meter.tsx';
-import { setOptions, useOptions, type Layout } from '../map/options.ts';
+import { setOptions, useOptions, type Layout, type MasterSide } from '../map/options.ts';
 import { TextSize } from '../panels/TextSize.tsx';
 import { Field, Switch, TextField } from '../ui/Field.tsx';
 import { About } from './About.tsx';
@@ -92,13 +92,22 @@ function DaySection() {
     );
 }
 
+const sides = (): [MasterSide, string][] => [
+    ['left', t.settings.left],
+    ['right', t.settings.right],
+];
+
 function MasterSection() {
     const settings = useSettings();
+    const { masterSide } = useOptions();
     return (
         <>
             <p className="lead">{t.settings.theMasterIsTheSession}</p>
             <RemoteSwitch />
             <TextField title={t.settings.name} note={t.settings.that} value={settings.masterTitle} onSave={(masterTitle) => save({ masterTitle })} />
+            <Field title={t.settings.masterSide} note={t.settings.masterSideNote}>
+                <Choice value={masterSide} options={sides()} onChange={(side) => setOptions({ masterSide: side })} />
+            </Field>
             <AutostartSwitch />
         </>
     );

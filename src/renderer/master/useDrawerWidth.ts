@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import type { MasterSide } from '../map/options.ts';
 
 const SAVED = 'master-width';
 const LEAST = 340;
@@ -8,8 +9,9 @@ const STEP = 40;
 
 const readWidth = () => Number(localStorage.getItem(SAVED)) || undefined;
 
-/** Width of the master, dragged at its right edge. A double click restores the normal one. */
-export function useDrawerWidth() {
+/** Width of the master, dragged at its inner edge. A double click restores the normal one. */
+export function useDrawerWidth(side: MasterSide) {
+    const outward = side === 'right' ? -1 : 1;
     const [width, setWidth] = useState(readWidth);
     const save = (next: number | undefined) => {
         if (next === undefined) localStorage.removeItem(SAVED);
@@ -25,7 +27,7 @@ export function useDrawerWidth() {
         handle.setPointerCapture(event.pointerId);
         document.body.classList.add('resizing');
         const move = (current: globalThis.PointerEvent) => {
-            next = within(handle, from + current.clientX - start);
+            next = within(handle, from + (current.clientX - start) * outward);
             setWidth(next);
         };
         const end = () => {
@@ -40,7 +42,7 @@ export function useDrawerWidth() {
         const by = event.key === 'ArrowLeft' ? -STEP : event.key === 'ArrowRight' ? STEP : 0;
         if (!by) return;
         event.preventDefault();
-        save(within(event.currentTarget, (event.currentTarget.parentElement?.offsetWidth ?? LEAST) + by));
+        save(within(event.currentTarget, (event.currentTarget.parentElement?.offsetWidth ?? LEAST) + by * outward));
     };
     return { width, handle: { onPointerDown, onKeyDown, onDoubleClick: () => save(undefined) } };
 }

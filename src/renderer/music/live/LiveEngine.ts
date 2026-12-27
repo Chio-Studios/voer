@@ -56,6 +56,7 @@ export class LiveEngine {
     /** After that this instance is used up. */
     dispose(): void {
         clearInterval(this.timer);
+        this.studio.dispose();
         this.output.disconnect();
     }
 
@@ -114,6 +115,6 @@ export class LiveEngine {
     }
 
     private sound(at: number, note: Note): void {
-        this.instruments[note.voice]?.(at, note);
+        this.instruments[note.voice]?.(Math.max(this.context.currentTime, at + (note.late ?? 0)), note);
     }
 }
