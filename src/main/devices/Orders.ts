@@ -6,6 +6,7 @@ import { isFields, textOf, type Fields } from '../lib/fields.ts';
 import type { Devices } from './Devices.ts';
 import type { Link } from './Link.ts';
 import type { OrderLog } from './order-log.ts';
+import { line } from './SharedSessions.ts';
 import type { Outbox, Parcel } from './Outbox.ts';
 
 const LONGEST = 20_000;
@@ -36,7 +37,7 @@ export interface OrderAccess {
 
 function readProjects(value: unknown): SharedProject[] {
     if (!Array.isArray(value)) return [];
-    return value.slice(0, MOST_PROJECTS).filter(isFields).flatMap((entry) => (textOf(entry.path) ? [{ path: textOf(entry.path).slice(0, 1000), name: textOf(entry.name).slice(0, 200), github: textOf(entry.github).slice(0, 200), branch: textOf(entry.branch).slice(0, 200), isUnreal: entry.isUnreal === true }] : []));
+    return value.slice(0, MOST_PROJECTS).filter(isFields).flatMap((entry) => (textOf(entry.path) ? [{ path: line(entry.path, 1000), name: line(entry.name, 200), github: line(entry.github, 200), branch: line(entry.branch, 200), isUnreal: entry.isUnreal === true }] : []));
 }
 
 const readFacts = (body: Fields): DeviceFacts => ({

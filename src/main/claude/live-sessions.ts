@@ -11,6 +11,8 @@ export interface LiveSession {
     name: string;
     cwd: string;
     version: string;
+    /** When a prompt was last sent off, not for messages from the background. 0 if this version does not say so. */
+    promptedAt?: number;
 }
 
 function isRunning(pid: number): boolean {
@@ -30,11 +32,16 @@ export function liveSessions(folder: string): LiveSession[] {
     } catch {
         return [];
     }
-    return names.flatMap((name) => {
-        const entry = readJson(join(folder, name));
-        if (!isFields(entry) || typeof entry.pid !== 'number' || typeof entry.sessionId !== 'string' || !isRunning(entry.pid)) return [];
-        return [{ pid: entry.pid, sessionId: entry.sessionId, status: String(entry.status ?? ''), name: String(entry.name ?? ''), cwd: platform.files.native(String(entry.cwd ?? '')), version: String(entry.version ?? '') }];
-    });
+    return names.flatMap((name) => readLive(join(folder, name)) ?? []);
+}
+
+/** One window at this very moment. */
+export const liveSession = (folder: string, pid: number): LiveSession | undefined => readLive(join(folder, `${pid}.json`));
+
+function readLive(path: string): LiveSession | undefined {
+    const entry = readJson(path);
+    if (!isFields(entry) || typeof entry.pid !== 'number' || typeof entry.sessionId !== 'string' || !isRunning(entry.pid)) return undefined;
+    return { pid: entry.pid, sessionId: entry.sessionId, status: String(entry.status ?? ''), name: String(entry.name ?? ''), cwd: platform.files.native(String(entry.cwd ?? '')), version: String(entry.version ?? ''), promptedAt: Number(entry.promptedAt) || 0 };
 }
 
 /** Running windows whose file lacks what the app relies on, probably because an update changed the format. */

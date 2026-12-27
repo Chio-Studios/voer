@@ -122,7 +122,7 @@ export class MasterDevices {
         if (!only || (only.path !== wanted && found.length > 1)) throw new Error(`“${name}” does not know exactly one project “${wanted}”. list_sessions names all projects there with their full path.`);
         const answer = await this.orders.startOn(id, only.path, prompt, { submit, extra });
         if (answer.refusal) throw new Error(this.refused(answer, name));
-        return `New session for ${only.name} started on “${name}”${answer.session ? ` [${answer.session}]` : ''}.`;
+        return `New session for ${oneLine(only.name, 100)} started on “${name}”${answer.session ? ` [${answer.session}]` : ''}.`;
     }
 
     private find(device: string) {

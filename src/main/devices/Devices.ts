@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TLSSocket } from 'node:tls';
 import type { ClaudeAsking, Device, DeviceFacts, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
+import { MAX_DEVICE_NAME } from '../../shared/devices.ts';
 import { system } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
@@ -111,7 +112,9 @@ export class Devices {
     /** Two devices never look the same here, otherwise one could pass for the other. */
     private ownName(id: string, name: string): string {
         const isTaken = [{ id: this.own, name: this.store.name }, ...this.store.devices].some((device) => device.id !== id && device.name.toLowerCase() === name.toLowerCase());
-        return isTaken ? `${name} (${id.slice(0, 6)})` : name;
+        const mark = ` (${id.slice(0, 6)})`;
+        // The master says “this device” when it means its own computer.
+        return isTaken || name.toLowerCase() === 'this device' ? name.slice(0, MAX_DEVICE_NAME - mark.length) + mark : name;
     }
 
     mayWork(id: string): boolean {

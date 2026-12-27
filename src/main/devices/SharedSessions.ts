@@ -1,5 +1,5 @@
 import { remoteKey, type RemoteSession, type SharedSession } from '../../shared/devices.ts';
-import type { ChatMessage, SessionDetail, SessionState, Snapshot, Step, ToolMix } from '../../shared/types.ts';
+import type { ChatMessage, SessionDetail, SessionState, SessionSummary, Snapshot, Step, ToolMix } from '../../shared/types.ts';
 import { isFields, textOf, type Fields } from '../lib/fields.ts';
 import { projectName } from '../projects/git.ts';
 import type { Devices, DeviceTopic } from './Devices.ts';
@@ -20,17 +20,30 @@ const KEPT_DETAILS = 6;
 const ENDED_TAKES = 3000;
 
 const STATES: SessionState[] = ['busy', 'asks', 'done', 'ready', 'paused', 'ended'];
+const LATEST = 8.64e15;
+/** What a date can hold, everything above breaks when it is written out. */
+const moment = (value: unknown) => Math.min(LATEST, amount(value));
 const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 /** Line breaks in a title would let it look like something of its own, for a person as well as for Claude. */
-const line = (value: unknown, most: number) => textOf(value).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, most);
+export const line = (value: unknown, most: number) => textOf(value).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, most);
 const short = (value: unknown, most: number) => textOf(value).slice(0, most);
+
+/** What the master said before `/clear` is a session of its own, but still the master. */
+function formerOf(sessions: SessionSummary[], master: string | undefined): Set<string> {
+    const former = new Set<string>();
+    for (let id = master; id !== undefined && !former.has(id); id = sessions.find((session) => session.id === id)?.previous) former.add(id);
+    return former;
+}
 
 type Shared = Pick<Snapshot, 'sessions' | 'terminals' | 'projects' | 'statuses' | 'settings'>;
 
 /** The open sessions as the other devices get to see them. The master and workers stay out, like on the own map. */
 export function sessionsToShare({ sessions, terminals, projects, statuses, settings }: Shared, isEnded = false): SharedSession[] {
     const master = terminals.find((terminal) => terminal.role === 'master')?.sessionId;
+    const former = formerOf(sessions, master);
     return sessions
+        // An ended one from the start folder may be an old conversation of the master, nothing tells them apart.
+        .filter((session) => !former.has(session.id) && !(isEnded && session.cwd === settings.workspace))
         .filter((session) => (session.state === 'ended') === isEnded && !session.lead && session.id !== master)
         .slice(0, isEnded ? MOST_ENDED : MOST_SESSIONS)
         .map((session) => {
@@ -75,7 +88,7 @@ export function readShared(value: unknown): SharedSession[] {
         if (!/^[\w-]{1,80}$/.test(id) || !state || seen.has(id)) return [];
         seen.add(id);
         const topTools = Array.isArray(entry.topTools) ? entry.topTools.slice(0, 3).flatMap((tool): [string, number][] => (Array.isArray(tool) ? [[line(tool[0], 60), amount(tool[1])]] : [])) : [];
-        return [{ id, state, title: line(entry.title, 200), startedAt: amount(entry.startedAt), updatedAt: amount(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }) }];
+        return [{ id, state, title: line(entry.title, 200), startedAt: moment(entry.startedAt), updatedAt: moment(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }) }];
     });
 }
 
@@ -91,8 +104,8 @@ export function readDetail(key: string, { messages, steps }: Fields): SessionDet
     const list = (value: unknown, most: number) => (Array.isArray(value) ? value.slice(-most).filter(isFields) : []);
     return {
         id: key,
-        messages: list(messages, MOST_MESSAGES).map((entry): ChatMessage => ({ at: amount(entry.at), from: entry.from === 'user' ? 'user' : 'claude', text: short(entry.text, LONGEST_MESSAGE) })),
-        steps: list(steps, MOST_STEPS).map((entry, index): Step => ({ id: short(entry.id, 100) || String(index), at: amount(entry.at), tool: short(entry.tool, 60), label: short(entry.label, 200), state: entry.state === 'running' || entry.state === 'error' ? entry.state : 'ok', images: 0, ...(entry.durationMs === undefined ? {} : { durationMs: amount(entry.durationMs) }) })),
+        messages: list(messages, MOST_MESSAGES).map((entry): ChatMessage => ({ at: moment(entry.at), from: entry.from === 'user' ? 'user' : 'claude', text: short(entry.text, LONGEST_MESSAGE) })),
+        steps: list(steps, MOST_STEPS).map((entry, index): Step => ({ id: short(entry.id, 100) || String(index), at: moment(entry.at), tool: short(entry.tool, 60), label: short(entry.label, 200), state: entry.state === 'running' || entry.state === 'error' ? entry.state : 'ok', images: 0, ...(entry.durationMs === undefined ? {} : { durationMs: amount(entry.durationMs) }) })),
         shots: [],
         ports: [],
     };

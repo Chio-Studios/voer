@@ -22,7 +22,7 @@ import { descendants, readProcesses } from '../system/processes.ts';
 import { findRepositories, readProjects } from '../projects/projects.ts';
 import { readServices } from '../projects/services.ts';
 import { claudeProblems, runningVersion } from '../claude/claude-check.ts';
-import { liveSessions, unreadableSessions } from '../claude/live-sessions.ts';
+import { liveSession, unreadableSessions } from '../claude/live-sessions.ts';
 import { Hints } from '../claude/hints.ts';
 import { platform } from '../platform/index.ts';
 import { Master } from '../claude/master.ts';
@@ -262,6 +262,7 @@ export class Hub {
             // Shortly after the start the transcripts have not been read yet, but they are already on disk.
             (sessionId) => hasTranscript(join(CLAUDE, 'projects'), sessionId),
             (terminalId) => this.claudeArgs(terminalId),
+            (pid) => liveSession(join(CLAUDE, 'sessions'), pid)?.status,
         );
     }
 
@@ -337,7 +338,7 @@ export class Hub {
     /** What Claude Code says about itself right now. The state on the map is up to a second old. */
     statusNow(terminalId: string): string {
         const pid = this.terminals.pidOf(terminalId);
-        return pid === undefined ? '' : (liveSessions(join(CLAUDE, 'sessions')).find((session) => session.pid === pid)?.status ?? '');
+        return pid === undefined ? '' : (liveSession(join(CLAUDE, 'sessions'), pid)?.status ?? '');
     }
 
     /** From the transcript, also if Claude Code itself does not say that it is waiting. */

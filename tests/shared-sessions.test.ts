@@ -62,6 +62,8 @@ test('What is shared: open sessions with their own path, without master, workers
     assert.equal(list[0]?.folder, 'C:\\Games\\Ghosts');
     assert.equal(list[0]?.workers, 1);
     assert.deepEqual(readShared(JSON.parse(JSON.stringify(list))), list);
+    state.sessions = [session('m', { terminalId: 't', previous: 'm1' }), session('m1', { state: 'ended', previous: 'm0' }), session('m0', { state: 'ended' }), session('start', { state: 'ended', cwd: 'C:\\Games' }), session('e', { state: 'ended', cwd: 'C:\\Games\\Ghosts' })].map((entry) => (entry.id.startsWith('m') ? { ...entry, cwd: 'C:\\Elsewhere' } : entry));
+    assert.deepEqual(sessionsToShare(state, true).map(({ id }) => id), ['e']);
 });
 
 test('From another device: wrong shapes are left out or cut, never taken over', () => {

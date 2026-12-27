@@ -31,8 +31,10 @@ interface Entry {
     touchedAt?: number;
     /** There may be something in the input that was never sent. Rather too often than too rarely. */
     hasInput?: boolean;
-    /** Enter was pressed after the last input. Only once Claude starts working on it the input counts as empty. */
-    isEntered?: boolean;
+    /** When Enter was pressed, 0 if something went into the input after it. */
+    enteredAt?: number;
+    /** Enter on a question of Claude Code. */
+    answeredAt?: number;
     /** From the last report of Claude Code. */
     status?: string;
     /** Claude Code has reported at least once since the start. */
@@ -51,6 +53,8 @@ const MAX_OUTPUT = 400_000;
 const DRAFT_DELAY = 900;
 /** How long Claude Code gets to answer an Esc. */
 const ESCAPE_TAKES = 1200;
+/** Until Claude Code surely says that its question is answered. Whatever is typed by then may already be in the input. */
+const ANSWER_SETTLES = 1000;
 /** How long Claude Code may take to start, three to five seconds were measured. */
 const START_TAKES = 12_000;
 const PASTE_START = '\x1b[200~';
@@ -92,11 +96,13 @@ export class Terminals {
     private readonly listeners: Listeners;
     private readonly hasTranscript: (sessionId: string) => boolean;
     private readonly claudeArgs: (terminalId: string) => string[];
+    private readonly statusNow: (pid: number) => string | undefined;
 
-    constructor(saved: SavedTerminal[], listeners: Listeners, hasTranscript: (sessionId: string) => boolean, claudeArgs: (terminalId: string) => string[]) {
+    constructor(saved: SavedTerminal[], listeners: Listeners, hasTranscript: (sessionId: string) => boolean, claudeArgs: (terminalId: string) => string[], statusNow: (pid: number) => string | undefined = () => undefined) {
         this.listeners = listeners;
         this.hasTranscript = hasTranscript;
         this.claudeArgs = claudeArgs;
+        this.statusNow = statusNow;
         for (const { draft, ...info } of saved) this.entries.set(info.id, { info: { ...info, running: false }, output: '', ...(draft ? { draft } : {}) });
     }
 
@@ -178,7 +184,7 @@ export class Terminals {
         entry.startedAt = Date.now();
         entry.hasReported = false;
         entry.hasInput = false;
-        entry.isEntered = false;
+        entry.enteredAt = 0;
         entry.status = '';
         entry.info = { ...entry.info, running: true };
         pty.onData((data) => {
@@ -217,11 +223,26 @@ export class Terminals {
         entry?.pty?.write(data);
     }
 
-    /** An answer to a question of Claude Code does not land in the input. */
+    /** An answer to a question of Claude Code does not land in the input. Asked right now, the last round may be a second old. */
     private noteInput(entry: Entry, data: string): void {
-        if (entry.status === 'waiting') return;
-        entry.isEntered = data.endsWith('\r');
+        const status = entry.pty && this.statusNow(entry.pty.pid);
+        if ((status ?? entry.status) === 'waiting' && Date.now() - (entry.answeredAt ?? 0) > ANSWER_SETTLES) {
+            if (data.endsWith('\r')) entry.answeredAt = Date.now();
+            return;
+        }
+        // Esc and Enter together make a new line, that is what Shift and Enter send.
+        entry.enteredAt = data.endsWith('\r') && !data.endsWith('\x1b\r') ? Date.now() : 0;
         if (data !== '\r') entry.hasInput = true;
+    }
+
+    /**
+     * Enter alone proves nothing: it also makes new lines after a backslash, picks from a menu or answers a question.
+     * Claude Code says itself when a prompt went off. Without that, only the step from resting to working counts.
+     */
+    private noteSent(entry: Entry, { status, promptedAt = 0 }: LiveSession): void {
+        const wasResting = entry.status === 'idle' || entry.status === 'shell';
+        const isSent = promptedAt > 0 ? promptedAt >= (entry.enteredAt ?? 0) : wasResting && status === 'busy';
+        if (entry.enteredAt && isSent) [entry.hasInput, entry.enteredAt] = [false, 0];
     }
 
     /** Whether anything could already be in the input, also text of the app that is on its way there. */
@@ -234,7 +255,7 @@ export class Terminals {
     enter(id: string): void {
         const entry = this.entries.get(id);
         if (!entry) return;
-        entry.isEntered = true;
+        entry.enteredAt = Date.now();
         entry.pty?.write('\r');
     }
 
@@ -291,7 +312,7 @@ export class Terminals {
     private paste(entry: Entry, text: string): void {
         entry.touchedAt = Date.now();
         entry.hasInput = true;
-        entry.isEntered = false;
+        entry.enteredAt = 0;
         entry.pty?.write(asPaste(text));
     }
 
@@ -317,11 +338,11 @@ export class Terminals {
         const pty = entry?.pty;
         if (!pty) return false;
         entry.hasInput = true;
-        entry.isEntered = false;
+        entry.enteredAt = 0;
         pty.write(asPaste(text));
         // Claude Code needs a moment until the pasted text is in the input.
         setTimeout(() => {
-            entry.isEntered = true;
+            entry.enteredAt = Date.now();
             pty.write('\r');
         }, 250);
         return true;
@@ -337,8 +358,8 @@ export class Terminals {
             // If Claude Code asks something when resuming, the text would otherwise become the answer.
             entry.isReady = session !== undefined && session.status !== 'waiting';
             if (session) entry.hasReported = true;
+            if (session) this.noteSent(entry, session);
             entry.status = session?.status ?? '';
-            if (entry.isEntered && session?.status === 'busy') [entry.hasInput, entry.isEntered] = [false, false];
             if (entry.isReady && entry.draft) this.insertDraft(entry);
             if (entry.info.kind !== 'claude' || !current || current === entry.info.sessionId) continue;
             entry.info = { ...entry.info, sessionId: current };
@@ -353,6 +374,7 @@ export class Terminals {
         entry.isDraftSent = false;
         // It is only pasted in a moment, but the place is taken.
         entry.hasInput = true;
+        entry.enteredAt = 0;
         this.listeners.onChange();
         setTimeout(() => (isDraftSent ? this.send(entry.info.id, draft) : this.paste(entry, draft)), DRAFT_DELAY);
     }

@@ -69,7 +69,8 @@ test('Waking a paused session: the text only arrives once Claude Code is ready a
     writeFileSync(join(folder, '.zshrc'), `export PATH="${bin}:$PATH"\n`);
     const before = { ZDOTDIR: process.env.ZDOTDIR, SHELL: process.env.SHELL };
     Object.assign(process.env, { ZDOTDIR: folder, SHELL: '/bin/zsh' });
-    const terminals = new Terminals([terminal('a')], quiet, () => false, () => []);
+    let now: string | undefined;
+    const terminals = new Terminals([terminal('a')], quiet, () => false, () => [], () => now);
     try {
         terminals.deliver('a', 'Mach weiter', true);
         terminals.start('a', 80, 24);
@@ -87,20 +88,41 @@ test('Waking a paused session: the text only arrives once Claude Code is ready a
         terminals.followSessions(live('idle'));
         for (let round = 0; round < 60 && !readFileSync(got, 'utf8').endsWith('\r'); round++) await sleep(50);
         assert.equal(readFileSync(got, 'utf8'), '\x1b[200~Mach weiter\x1b[201~\r');
-        // Only once Claude works on it the input counts as empty again.
+        const live2 = (status: string, promptedAt = 0) => live(status).map((entry) => ({ ...entry, promptedAt }));
+        const type = (...keys: string[]) => keys.forEach((key) => terminals.write('a', key));
+        // A version that does not say when a prompt went off: only from resting to working after Enter.
         assert.equal(terminals.hasInput('a'), true);
-        terminals.followSessions(live('busy'));
+        terminals.followSessions(live2('busy'));
         assert.equal(terminals.hasInput('a'), false);
-        terminals.followSessions(live('waiting'));
-        terminals.write('a', '1');
-        assert.equal(terminals.hasInput('a'), false);
-        terminals.followSessions(live('idle'));
-        terminals.write('a', '!');
-        terminals.followSessions(live('busy'));
+        type('x', '\r');
+        terminals.followSessions(live2('busy'));
         assert.equal(terminals.hasInput('a'), true);
-        terminals.write('a', '\r');
-        terminals.followSessions(live('busy'));
+        // Shift and Enter, a backslash or a menu: nothing went off, whatever Claude does in the meantime.
+        for (const keys of [['!', 'rm', '\x1b\r'], ['\\', '\r'], ['@', '\r']]) {
+            const before = Date.now() - 1000;
+            type(...keys);
+            for (const status of ['busy', 'idle', 'busy', 'waiting', 'idle']) terminals.followSessions(live2(status, before));
+            assert.equal(terminals.hasInput('a'), true, keys.join());
+        }
+        type('\r');
+        terminals.followSessions(live2('busy', Date.now()));
         assert.equal(terminals.hasInput('a'), false);
+        // Typed again right after Enter: that is new, even if the prompt before went off.
+        type('one', '\r', 'two');
+        terminals.followSessions(live2('busy', Date.now()));
+        assert.equal(terminals.hasInput('a'), true);
+        type('\r');
+        terminals.followSessions(live2('busy', Date.now()));
+        // The status right now decides, not the last round.
+        terminals.followSessions(live2('waiting', 1));
+        now = 'waiting';
+        type('1');
+        assert.equal(terminals.hasInput('a'), false);
+        type('\r', '!');
+        assert.equal(terminals.hasInput('a'), true, 'right after the answer');
+        now = 'idle';
+        type('y');
+        assert.equal(terminals.hasInput('a'), true);
         await sleep(50);
     } finally {
         terminals.stopAll();
