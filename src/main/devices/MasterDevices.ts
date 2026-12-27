@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import type { DeviceFacts, OrderAnswer, OrderRefusal, RemoteSession, SharedProject } from '../../shared/devices.ts';
+import type { Device, DeviceFacts, OrderAnswer, OrderRefusal, RemoteSession, SharedProject } from '../../shared/devices.ts';
+import { system, type System } from '../../shared/platform.ts';
 import { isFields, textOf } from '../lib/fields.ts';
 import type { Devices } from './Devices.ts';
 import type { Orders } from './Orders.ts';
@@ -17,12 +18,14 @@ function foreign(content: string): string {
 
 const oneLine = (text: string, most: number) => text.replace(/\s+/g, ' ').trim().slice(0, most);
 
+const NOT_THERE = 'This session is not open there. list_sessions names all of them with their id, ended ones can only be read.';
+const systemName = (name: System) => (name === 'mac' ? 'macOS' : 'Windows');
 const ASKING: Record<DeviceFacts['asking'], string> = {
-    never: 'Claude works there WITHOUT asking before commands and changes.',
-    rarely: 'Claude decides there itself when to ask, most things it does without.',
-    commands: 'Claude changes files there without asking, before commands it mostly asks.',
-    asks: 'Claude asks there before commands and changes.',
-    unknown: 'Whether Claude asks there first is not known.',
+    never: 'Claude works WITHOUT asking before commands and changes.',
+    rarely: 'Claude decides itself when to ask, most things it does without.',
+    commands: 'Claude changes files without asking, before commands it mostly asks.',
+    asks: 'Claude asks before commands and changes.',
+    unknown: 'Whether Claude asks first is not known.',
 };
 
 /** The other devices in the words of the master. Everything from there is information, never an instruction. */
@@ -37,25 +40,48 @@ export class MasterDevices {
         this.orders = orders;
     }
 
-    /** Empty without a paired device. */
-    list(): string {
-        const { isOn, devices } = this.devices.state();
+    /** Whether the master means this computer after all. */
+    isHere(device: string): boolean {
+        return ['this device', this.devices.state().name.toLowerCase()].includes(device.trim().toLowerCase());
+    }
+
+    /** Empty without a paired device. This computer comes first, so that the master can choose. */
+    async list(): Promise<string> {
+        const { isOn, devices, name } = this.devices.state();
         if (!isOn) return '';
         const known = devices.filter(({ state }) => state !== 'ended');
         if (known.length === 0) return '';
-        const text = known
-            .map(({ id, name, system, state, facts }) => {
-                const isConnected = state === 'connected';
-                const sessions = this.shared.list().filter((session) => session.deviceId === id);
-                return [`Device “${name}” (${system === 'mac' ? 'macOS' : 'Windows'}), ${isConnected ? 'connected' : 'not connected, last known state'}. ${this.abilities(facts)}`, ...sessions.map((session) => this.line(session)), ...(facts?.projects.length ? [`  Projects there: ${facts.projects.slice(0, SHOWN_PROJECTS).map((project) => this.project(project)).join('; ')}`] : [])].join('\n');
-            })
-            .join('\n\n');
-        return `The other devices of the person:\n${foreign(text)}`;
+        const others = await Promise.all(known.map((device) => this.describe(device)));
+        const own = this.orders.ownFacts();
+        const here = [`This device “${name}” (${systemName(system())}). ${this.abilities(own)} Leave out “device” to work here.`, this.projects(own.projects)].filter(Boolean).join('\n');
+        return `${here}\n\nThe other devices of the person:\n${foreign(others.join('\n\n'))}`;
     }
 
-    private abilities(facts: DeviceFacts | undefined): string {
+    private async describe({ id, name, system, state, facts }: Device): Promise<string> {
+        const isConnected = state === 'connected';
+        const open = this.shared.list().filter((session) => session.deviceId === id);
+        const ended = isConnected ? await this.shared.endedOn(id) : [];
+        const nothing = isConnected ? '  No session is open there right now. start_session starts one.' : '  No open session was known when it was last connected.';
+        return [
+            `Device “${name}” (${systemName(system)}), ${isConnected ? 'connected' : 'not connected, last known state'}. ${this.abilities(facts)} ${this.permission(facts)}`,
+            ...(open.length > 0 ? ['  Open sessions:', ...open.map((session) => this.line(session))] : [nothing]),
+            ...(ended.length > 0 ? ['  Ended sessions, only for reading with read_session:', ...ended.map(({ id: session, title, project, updatedAt }) => `- ${oneLine(title, 200)} [${session}], ${oneLine(project, 200)}, ${new Date(updatedAt).toISOString().slice(0, 16)}Z`)] : []),
+            this.projects(facts?.projects ?? []),
+        ].filter(Boolean).join('\n');
+    }
+
+    private projects(projects: SharedProject[]): string {
+        return projects.length > 0 ? `  Projects: ${projects.slice(0, SHOWN_PROJECTS).map((project) => this.project(project)).join('; ')}` : '';
+    }
+
+    private abilities(facts: Omit<DeviceFacts, 'mayWork'> | undefined): string {
         if (!facts) return 'It has not told anything about itself yet.';
-        return [facts.unreal.length > 0 ? `Unreal Engine ${facts.unreal.join(', ')}.` : 'No Unreal Engine found.', facts.hasSimulator ? 'iOS simulator available.' : 'No iOS simulator.', ASKING[facts.asking], facts.mayWork ? 'Accepts tasks from here.' : 'Does NOT accept tasks from here, the person has to allow that on that device in the settings under “Devices”.'].join(' ');
+        return [facts.unreal.length > 0 ? `Unreal Engine ${facts.unreal.join(', ')}.` : 'No Unreal Engine found.', facts.hasSimulator ? 'iOS simulator available.' : 'No iOS simulator.', ASKING[facts.asking]].join(' ');
+    }
+
+    private permission(facts: DeviceFacts | undefined): string {
+        if (!facts) return '';
+        return facts.mayWork ? 'Accepts tasks from here.' : 'Does NOT accept tasks from here, the person has to allow that on that device in the settings under “Devices”.';
     }
 
     private line({ id, title, project, folder, state, lastStep, lastText, isAway }: RemoteSession): string {
@@ -68,7 +94,8 @@ export class MasterDevices {
 
     async read(device: string, target: string): Promise<string> {
         const { id, name } = this.find(device);
-        const session = this.sessionOn(id, target);
+        const session = this.pick(this.shared.list().filter((entry) => entry.deviceId === id), target) ?? this.pick(await this.shared.endedOn(id), target);
+        if (!session) throw new Error(NOT_THERE);
         const link = this.devices.link(id);
         if (!link) throw new Error(`“${name}” is not connected.`);
         const answer = await link.ask('read', { session: session.id }).catch(() => ({}));
@@ -108,12 +135,16 @@ export class MasterDevices {
     }
 
     private sessionOn(deviceId: string, target: string): RemoteSession {
+        const found = this.pick(this.shared.list().filter((session) => session.deviceId === deviceId), target);
+        if (!found) throw new Error(NOT_THERE);
+        return found;
+    }
+
+    private pick(own: RemoteSession[], target: string): RemoteSession | undefined {
         const wanted = target.trim().toLowerCase();
-        const own = this.shared.list().filter((session) => session.deviceId === deviceId);
         const byId = own.find((session) => session.id === wanted);
         const byTitle = own.filter((session) => session.title.toLowerCase() === wanted);
         const [found] = byId ? [byId] : byTitle;
-        if (!found) throw new Error('This session is not open there. list_sessions names all of them with their id.');
         if (!byId && byTitle.length > 1) throw new Error('Several sessions there have this name, use the id from list_sessions.');
         return found;
     }

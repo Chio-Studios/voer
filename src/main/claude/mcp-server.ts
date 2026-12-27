@@ -25,7 +25,7 @@ export interface ClaudeTools {
     /** Only the master has tools for other sessions. */
     ownerName: () => string;
     isMaster: (terminalId: string) => boolean;
-    listSessions: () => string;
+    listSessions: () => string | Promise<string>;
     /** `device` is another computer of the person, empty for this one. */
     readSession: (session: string, device: string) => Promise<string>;
     sendToSession: (session: string, prompt: string, isSent: boolean, device: string) => string | Promise<string>;

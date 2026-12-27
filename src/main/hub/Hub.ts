@@ -228,10 +228,10 @@ export class Hub {
         this.mcp = new McpServer(folder, {
             ownerName: () => this.ownerName,
             isMaster: (terminalId) => this.terminals.master()?.id === terminalId,
-            listSessions: () => [this.master.list(), this.elsewhere?.list()].filter(Boolean).join('\n\n'),
-            readSession: (session, device) => (device ? this.otherDevices.read(device, session) : this.master.read(session)),
-            sendToSession: (session, prompt, isSent, device) => (device ? this.otherDevices.send(device, session, prompt, isSent) : this.master.send(session, prompt, isSent)),
-            startSession: (project, prompt, isSent, isExtra, device) => (device ? this.otherDevices.start(device, project, prompt, isSent, isExtra) : this.master.start(project, prompt, isSent, isExtra)),
+            listSessions: async () => [this.master.list(), await this.elsewhere?.list()].filter(Boolean).join('\n\n'),
+            readSession: (session, device) => (this.isElsewhere(device) ? this.otherDevices.read(device, session) : this.master.read(session)),
+            sendToSession: (session, prompt, isSent, device) => (this.isElsewhere(device) ? this.otherDevices.send(device, session, prompt, isSent) : this.master.send(session, prompt, isSent)),
+            startSession: (project, prompt, isSent, isExtra, device) => (this.isElsewhere(device) ? this.otherDevices.start(device, project, prompt, isSent, isExtra) : this.master.start(project, prompt, isSent, isExtra)),
             projectOf: (terminalId) => this.boundProject(terminalId),
             createWorktree: (terminalId, wish) => this.worktrees.create(terminalId, wish),
             worktreeEvent: async (terminalId, event, input) => {
@@ -318,6 +318,10 @@ export class Hub {
     /** The notepads are in the knowledge folder, where Claude finds them too; without one, with the app's data. */
     get pads(): Pads {
         return new Pads(padFolder(this.store.settings.knowledgeRoots, CLAUDE, this.folder));
+    }
+
+    private isElsewhere(device: string): boolean {
+        return device !== '' && !this.elsewhere?.isHere(device);
     }
 
     private get otherDevices(): MasterDevices {

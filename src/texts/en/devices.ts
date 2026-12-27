@@ -127,5 +127,5 @@ export const devices: typeof Form = {
     hintOn: 'Devices: on, none connected',
     hintConnected: (names: string | number) => `Devices: connected with ${names}`,
     otherDevices: 'Your own devices',
-    otherDevicesFact: 'Only if you turn it on, and only in the local network: device name, Mac or Windows, port and signs of life, plus your open sessions with title, state, project, folder, last message, last step and figures, the whole conversation if you or the master opens it there, your projects with folder and branch, whether Unreal and the iPhone simulator are there, and tasks you send across. Encrypted and directly to paired devices.',
+    otherDevicesFact: 'Only if you turn it on, and only in the local network: device name, Mac or Windows, port and signs of life, plus your open sessions with title, state, project, folder, last message, last step and figures, the whole conversation if you or the master opens it there, when the master asks also the ten latest ended ones, your projects with folder and branch, whether Unreal and the iPhone simulator are there and Claude asks first, and tasks you send across. Encrypted and directly to paired devices.',
 };

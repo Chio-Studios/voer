@@ -6,6 +6,8 @@ import type { Devices, DeviceTopic } from './Devices.ts';
 import type { Link } from './Link.ts';
 
 const MOST_SESSIONS = 60;
+/** Of the ended ones only the latest, for looking something up. */
+const MOST_ENDED = 10;
 /** Two are visible at the same time, one more while switching. */
 const MOST_WATCHED = 3;
 const MOST_STEPS = 300;
@@ -15,6 +17,7 @@ const LONGEST_MESSAGE = 40_000;
 const MOST_DETAIL = 600_000;
 const EVERY = 800;
 const KEPT_DETAILS = 6;
+const ENDED_TAKES = 3000;
 
 const STATES: SessionState[] = ['busy', 'asks', 'done', 'ready', 'paused', 'ended'];
 const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
@@ -25,11 +28,11 @@ const short = (value: unknown, most: number) => textOf(value).slice(0, most);
 type Shared = Pick<Snapshot, 'sessions' | 'terminals' | 'projects' | 'statuses' | 'settings'>;
 
 /** The open sessions as the other devices get to see them. The master and workers stay out, like on the own map. */
-export function sessionsToShare({ sessions, terminals, projects, statuses, settings }: Shared): SharedSession[] {
+export function sessionsToShare({ sessions, terminals, projects, statuses, settings }: Shared, isEnded = false): SharedSession[] {
     const master = terminals.find((terminal) => terminal.role === 'master')?.sessionId;
     return sessions
-        .filter((session) => session.state !== 'ended' && !session.lead && session.id !== master)
-        .slice(0, MOST_SESSIONS)
+        .filter((session) => (session.state === 'ended') === isEnded && !session.lead && session.id !== master)
+        .slice(0, isEnded ? MOST_ENDED : MOST_SESSIONS)
         .map((session) => {
             const terminal = terminals.find((entry) => entry.id === session.terminalId);
             const folder = terminal?.project ?? session.repos.find((repo) => repo !== settings.workspace) ?? session.cwd;
@@ -119,10 +122,12 @@ export class SharedSessions {
         this.access = access;
         const topic: DeviceTopic = {
             actions: {
+                ended: () => ({ list: sessionsToShare(this.access.state(), true) }),
                 // The latest state once, for the master of the other device.
                 read: async (_link, body) => {
                     const id = textOf(body.session);
-                    const detail = sessionsToShare(this.access.state()).some((session) => session.id === id) ? await this.access.detail(id) : null;
+                    const state = this.access.state();
+                    const detail = [...sessionsToShare(state), ...sessionsToShare(state, true)].some((session) => session.id === id) ? await this.access.detail(id) : null;
                     return detail ? detailToShare({ ...detail, messages: detail.messages.slice(-12), steps: [] }) : {};
                 },
             },
@@ -163,7 +168,17 @@ export class SharedSessions {
     }
 
     list(): RemoteSession[] {
-        return [...this.remotes].flatMap(([deviceId, { sessions, isAway }]) => sessions.map((session) => ({ ...session, key: remoteKey(deviceId, session.id), deviceId, deviceName: this.devices.nameOf(deviceId), isAway })));
+        return [...this.remotes].flatMap(([deviceId, { sessions, isAway }]) => sessions.map((session) => this.remote(deviceId, session, isAway)));
+    }
+
+    /** The latest ended sessions of a device, asked for when needed. Empty if it does not answer. */
+    async endedOn(deviceId: string): Promise<RemoteSession[]> {
+        const answer = await this.devices.link(deviceId)?.ask('ended', {}, ENDED_TAKES).catch(() => undefined);
+        return readShared(answer?.list).filter(({ state }) => state === 'ended').map((session) => this.remote(deviceId, session, false));
+    }
+
+    private remote(deviceId: string, session: SharedSession, isAway: boolean): RemoteSession {
+        return { ...session, key: remoteKey(deviceId, session.id), deviceId, deviceName: this.devices.nameOf(deviceId), isAway };
     }
 
     /** Which sessions of others someone is looking at here. What is known of them is shown at once. */

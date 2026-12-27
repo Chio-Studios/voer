@@ -92,9 +92,14 @@ export class Orders {
         for (const link of this.devices.connected()) this.tellFacts(link);
     }
 
-    private tellFacts(link: Link): void {
+    /** What this computer can do and which projects it has. */
+    ownFacts(): Omit<DeviceFacts, 'mayWork'> {
         const projects = this.access.projects().slice(0, MOST_PROJECTS).map(({ path, name, github, branch }): SharedProject => ({ path, name, github, branch, isUnreal: this.access.isUnreal(path) }));
-        const facts: DeviceFacts = { ...this.access.abilities(), projects, mayWork: this.devices.mayWork(link.id) };
+        return { ...this.access.abilities(), projects };
+    }
+
+    private tellFacts(link: Link): void {
+        const facts: DeviceFacts = { ...this.ownFacts(), mayWork: this.devices.mayWork(link.id) };
         const text = JSON.stringify(facts);
         if (this.told.get(link) === text) return;
         this.told.set(link, text);
