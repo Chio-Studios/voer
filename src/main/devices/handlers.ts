@@ -10,7 +10,7 @@ export const deviceHandlers = (devices: Devices): Handlers => ({
     renameDevice: (name) => devices.rename(String(name)),
     openPairing: () => devices.openPairing(),
     pairDevice: (address) => devices.pairWith(String(address)),
-    confirmPairing: () => devices.confirmPairing(),
+    confirmPairing: (code) => devices.confirmPairing(String(code)),
     cancelPairing: () => devices.cancelPairing(),
     testDevice: (id) => devices.test(String(id)),
     unpairDevice: (id) => devices.unpair(String(id)),

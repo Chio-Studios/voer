@@ -217,8 +217,8 @@ export interface Requests {
     openPairing: () => void;
     /** How it goes on comes with the event `devices`. */
     pairDevice: (address: string) => void;
-    /** The person has seen the same code on both devices. */
-    confirmPairing: () => void;
+    /** The person has seen this code on both devices. */
+    confirmPairing: (code: string) => void;
     cancelPairing: () => void;
     testDevice: (id: string) => DeviceTest;
     unpairDevice: (id: string) => void;

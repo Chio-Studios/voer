@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { Device, DevicesState, DeviceTest } from '../../shared/devices.ts';
+import { system } from '../../shared/platform.ts';
 import { attempt } from '../lib/actions.ts';
 import { api, errorText } from '../lib/api.ts';
 import { when } from '../lib/format.ts';
@@ -21,7 +22,7 @@ function resultText({ thereMs, backMs, events, expected }: DeviceTest): string {
     return events === expected ? t.devices.testResult(whole(thereMs), whole(backMs)) : t.devices.testIncomplete(events, expected);
 }
 
-function DeviceRow({ device }: { device: Device }) {
+function DeviceRow({ device, isTwin }: { device: Device; isTwin: boolean }) {
     const [result, setResult] = useState('');
     const [isTesting, setTesting] = useState(false);
     const isConnected = device.state === 'connected';
@@ -35,7 +36,10 @@ function DeviceRow({ device }: { device: Device }) {
         <li>
             <i className={`dot ${DOTS[device.state]}`} />
             <div>
-                <b>{device.name}</b>
+                <b title={device.address}>
+                    {device.name}
+                    {isTwin && ` (${device.id.slice(0, 6)})`}
+                </b>
                 <p>{stateText(device)}</p>
                 <p role="status">{isConnected && result}</p>
             </div>
@@ -53,7 +57,7 @@ function DeviceRows({ devices }: { devices: Device[] }) {
             {devices.length > 0 && (
                 <ul className="device-rows">
                     {devices.map((device) => (
-                        <DeviceRow key={device.id} device={device} />
+                        <DeviceRow key={device.id} device={device} isTwin={devices.some((other) => other !== device && other.name === device.name)} />
                     ))}
                 </ul>
             )}
@@ -89,7 +93,7 @@ function PairingProgress({ pairing, addresses }: { pairing: NonNullable<DevicesS
             <div className="pairing">
                 <output data-code>{`${pairing.code.slice(0, 3)} ${pairing.code.slice(3)}`}</output>
                 {isAsking && (
-                    <Button variant="primary" icon="check" onClick={() => void attempt(() => api.request('confirmPairing'))}>
+                    <Button variant="primary" icon="check" onClick={() => void attempt(() => api.request('confirmPairing', pairing.code))}>
                         {t.devices.isSame}
                     </Button>
                 )}
@@ -99,9 +103,11 @@ function PairingProgress({ pairing, addresses }: { pairing: NonNullable<DevicesS
     );
 }
 
-function PairingStart({ end }: { end: DevicesState['pairingEnd'] }) {
-    const id = useId();
-    const [address, setAddress] = useState('');
+function endText(end: NonNullable<DevicesState['pairingEnd']>): string {
+    return end === 'unreachable' && system() === 'mac' ? t.devices.unreachableFromMac : t.devices.ends[end];
+}
+
+function PairingStart({ end, address, onAddress }: { end: DevicesState['pairingEnd']; address: string; onAddress: (address: string) => void }) {
     const pair = () => address.trim() && void attempt(() => api.request('pairDevice', address));
     return (
         <Field title={t.devices.pairNew} note={t.devices.pairNewNote} isWide>
@@ -109,32 +115,34 @@ function PairingStart({ end }: { end: DevicesState['pairingEnd'] }) {
                 <Button icon="lock" onClick={() => void attempt(() => api.request('openPairing'))}>
                     {t.devices.allowPairing}
                 </Button>
-                <input id={id} aria-label={t.devices.address} placeholder={t.devices.address} value={address} spellCheck={false} onChange={(event) => setAddress(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && pair()} />
+                <input aria-label={t.devices.address} placeholder={t.devices.address} value={address} spellCheck={false} onChange={(event) => onAddress(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && pair()} />
                 <Button disabled={!address.trim()} onClick={pair}>
                     {t.devices.pair}
                 </Button>
             </div>
-            <p role="status">{end && t.devices.ends[end]}</p>
+            <p role="status">{end && endText(end)}</p>
         </Field>
     );
 }
 
 export function DevicesSection() {
     const state = useDevices();
+    // Stays when an attempt fails, so that nobody has to type it again.
+    const [address, setAddress] = useState('');
     if (!state) return null;
     const { isOn, name, addresses, devices, pairing, pairingEnd, problem } = state;
-    const isReady = isOn && !problem;
+    const isReady = isOn && problem !== 'port' && problem !== 'key';
     return (
         <>
             <p className="lead">{t.devices.lead}</p>
-            <Switch title={t.devices.connectDevices} note={problem ? (problem === 'port' ? t.devices.problemPort : t.devices.problemKey) : t.devices.connectDevicesNote} isOn={isOn} onChange={(next) => void attempt(() => api.request('switchDevices', next))} />
+            <Switch title={t.devices.connectDevices} note={problem ? t.devices.problems[problem] : t.devices.connectDevicesNote} isOn={isOn} onChange={(next) => void attempt(() => api.request('switchDevices', next))} />
             {isReady && (
                 <>
                     <TextField key={name} title={t.devices.nameOfThisDevice} note={t.devices.nameNote} value={name} onSave={(next) => void attempt(() => api.request('renameDevice', next))} />
                     <Field title={t.devices.addressOfThisDevice} note={t.devices.addressNote}>
                         <code>{addresses.join('  ') || t.devices.noNetwork}</code>
                     </Field>
-                    {pairing ? <PairingProgress pairing={pairing} addresses={addresses} /> : <PairingStart end={pairingEnd} />}
+                    {pairing ? <PairingProgress pairing={pairing} addresses={addresses} /> : <PairingStart end={pairingEnd} address={address} onAddress={setAddress} />}
                 </>
             )}
             {(isOn || devices.length > 0) && <DeviceRows devices={devices} />}

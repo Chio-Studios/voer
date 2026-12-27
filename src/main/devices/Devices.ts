@@ -17,9 +17,11 @@ export interface DeviceTimes extends LinkTimes {
     /** How long someone may pair after the click. */
     window: number;
     pairingStep: number;
+    /** How long a success is shown. */
+    praise: number;
 }
 
-export const DEVICE_TIMES: DeviceTimes = { beat: 10_000, silence: 25_000, hello: 4000, retry: [500, 1000, 2000, 5000, 10_000, 20_000, 30_000], window: 120_000, pairingStep: 10_000 };
+export const DEVICE_TIMES: DeviceTimes = { beat: 10_000, silence: 25_000, hello: 4000, retry: [500, 1000, 2000, 5000, 10_000], window: 120_000, pairingStep: 10_000, praise: 8000 };
 /** An update over there is needed first, that takes a while. */
 const DIFFERENT_WAITS = 60_000;
 const TEST_EVENTS = 3;
@@ -79,7 +81,7 @@ export class Devices {
             devices: store.devices.map((device) => this.describe(device)).sort((a, b) => a.name.localeCompare(b.name)),
             pairing,
             pairingEnd,
-            problem,
+            problem: problem ?? (store.isSaved ? null : 'save'),
         };
     }
 
@@ -174,19 +176,21 @@ export class Devices {
         else socket.destroy();
     }
 
-    private adopt(socket: TLSSocket, id: string, isDialer: boolean): void {
+    private adopt(socket: TLSSocket, id: string, isDialer: boolean): Link {
         const link: Link = new Link(socket, {
             id,
             isDialer,
             introduction: this.introduction,
             readIntroduction,
             actions: this.actions,
+            mayAsk: (from) => this.store.find(id) !== undefined && this.links.get(id) === from,
             times: this.times,
             onUp: (up, introduction) => this.up(up, introduction),
             onEvent: (from, name, body) => this.hear(from, name, body),
             onDown: (down, end) => this.down(down, end),
         });
         this.all.add(link);
+        return link;
     }
 
     private up(link: Link, introduction: Introduction): void {
@@ -217,7 +221,7 @@ export class Devices {
         if (!device) return;
         if (end === 'differs') this.different.add(link.id);
         if (end === 'unpaired') this.forgetRetry(link.id);
-        if (wasCurrent || end === 'unpaired') this.store.put({ ...device, ...(wasCurrent ? { lastSeenAt: Date.now() } : {}), ...(end === 'unpaired' ? { isEnded: true } : {}) });
+        if (wasCurrent || end === 'unpaired') this.store.put({ ...device, ...(wasCurrent ? { lastSeenAt: link.heardAt } : {}), ...(end === 'unpaired' ? { isEnded: true } : {}) });
         this.retryLater(link.id);
         this.publish();
     }
@@ -236,7 +240,9 @@ export class Devices {
 
     private mayCall(id: string): boolean {
         const device = this.store.find(id);
-        return this.listener !== undefined && device !== undefined && !device.isEnded && !this.links.has(id);
+        // Meanwhile a call of its own would only get in the way of the pairing.
+        const isPairing = this.pairing !== null && this.pairing.phase !== 'open';
+        return this.listener !== undefined && !isPairing && device !== undefined && !device.isEnded && !this.links.has(id);
     }
 
     private forgetRetry(id: string): void {
@@ -319,13 +325,34 @@ export class Devices {
         // Already connected, so nothing has to be agreed on again.
         if (this.links.has(found.id)) {
             found.socket.destroy();
-            return this.endPairing('paired');
+            return this.endPairing('found');
         }
+        const known = this.store.find(found.id);
+        if (known && !known.isEnded) return this.reconnect(attempt, found, place);
         void this.runPairing(found.socket, found.id, true, place);
     }
 
-    confirmPairing(): void {
-        if (this.pairing?.phase !== 'compare') return;
+    /** Known already, perhaps only its address is new. If it has forgotten this device, both agree on a code again. */
+    private async reconnect(attempt: Pairing, { socket, id }: { socket: TLSSocket; id: string }, place: Place): Promise<void> {
+        if (await this.adopt(socket, id, true).outcome) {
+            const device = this.store.find(id);
+            if (device) this.store.put({ ...device, typed: place });
+            if (this.pairing === attempt) this.endPairing('found');
+            return;
+        }
+        if (this.pairing !== attempt) return;
+        if (this.links.has(id)) return this.endPairing('found');
+        const again = await this.reach(place);
+        if (this.pairing !== attempt) return void again?.socket.destroy();
+        if (again?.id !== id) {
+            again?.socket.destroy();
+            return this.endPairing('unreachable');
+        }
+        void this.runPairing(again.socket, id, true, place);
+    }
+
+    confirmPairing(code: string): void {
+        if (this.pairing?.phase !== 'compare' || this.pairing.code !== code) return;
         this.pairing = { phase: 'waiting', code: this.pairing.code };
         this.decide?.(true);
         this.decide = undefined;
@@ -346,6 +373,8 @@ export class Devices {
         // While a decision is open, saying no still reaches the other device.
         if (decide) decide(false);
         else if (end !== 'paired') pairingSocket?.destroy();
+        if (end === 'paired' || end === 'found') this.pairingTimer = setTimeout(() => this.endPairing(null), this.times.praise);
+        for (const { id } of this.store.devices) if (!this.retries.has(id)) this.retryLater(id);
         this.publish();
     }
 
@@ -378,9 +407,6 @@ export class Devices {
             if (!isCurrent()) return;
             this.store.put({ ...introduction, id, address, lastSeenAt: Date.now(), ...(typed ? { typed } : {}) });
             this.endPairing('paired');
-            // The other one may still be writing it down, so the first call waits a moment.
-            this.forgetRetry(id);
-            this.retryLater(id);
         } catch (error) {
             if (!isCurrent()) return;
             // Without a code nothing was given away yet, so the door stays open for the right device.
@@ -395,6 +421,7 @@ export class Devices {
         this.store.remove(id);
         this.forgetRetry(id);
         this.different.delete(id);
+        if (!this.pairing) this.endPairing(null);
         link?.close('unpaired');
         for (const other of [...this.all]) if (other.id === id) other.close();
         this.links.delete(id);

@@ -26,6 +26,7 @@ export interface DeviceVault {
 }
 
 const FALLBACK: Record<System, string> = { mac: 'Mac', windows: 'Windows PC' };
+const SAVE_AGAIN = 5000;
 const isPort = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 65_536;
 
 /** A name from another device is text and nothing else: no control characters and nothing that turns the writing direction around. */
@@ -51,6 +52,9 @@ export class DeviceStore {
     name: string;
     port: number;
     devices: PairedDevice[];
+    /** `false` means that a restart would bring back the state before. */
+    isSaved = true;
+    private again: ReturnType<typeof setTimeout> | undefined;
     private readonly folder: string;
     private readonly vault: DeviceVault;
 
@@ -79,10 +83,19 @@ export class DeviceStore {
         this.save();
     }
 
+    /** Never throws: closing a connection must not depend on the disk. */
     save(): void {
         const { isOn, name, port, devices } = this;
-        this.makeFolder();
-        writeJson(join(this.folder, 'devices.json'), { isOn, name, port, devices });
+        clearTimeout(this.again);
+        try {
+            this.makeFolder();
+            writeJson(join(this.folder, 'devices.json'), { isOn, name, port, devices });
+            this.isSaved = true;
+        } catch {
+            this.isSaved = false;
+            this.again = setTimeout(() => this.save(), SAVE_AGAIN);
+            this.again.unref();
+        }
     }
 
     private makeFolder(): void {

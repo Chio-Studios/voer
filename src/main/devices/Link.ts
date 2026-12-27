@@ -27,6 +27,8 @@ interface LinkOptions {
     introduction: () => Introduction;
     readIntroduction: (message: Fields) => Introduction | undefined;
     actions: DeviceActions;
+    /** Looked up again for every question, so that a leftover connection has no rights. */
+    mayAsk: (link: Link) => boolean;
     times: LinkTimes;
     onUp: (link: Link, introduction: Introduction) => void;
     onEvent: (link: Link, name: string, body: Fields) => void;
@@ -54,7 +56,11 @@ export class Link {
     private readonly questions = new Map<number, Question>();
     private readonly beat: ReturnType<typeof setInterval>;
     private probe: ReturnType<typeof setTimeout> | undefined;
-    private heardAt = Date.now();
+    /** The last sign of life, not the moment someone noticed the silence. */
+    heardAt = Date.now();
+    /** Whether it ever came up. */
+    readonly outcome: Promise<boolean>;
+    private decideOutcome: (isUp: boolean) => void = () => undefined;
     private heard = 0;
     private asked = 0;
     private working = 0;
@@ -62,6 +68,7 @@ export class Link {
 
     constructor(socket: TLSSocket, options: LinkOptions) {
         this.options = options;
+        this.outcome = new Promise((resolve) => (this.decideOutcome = resolve));
         this.id = options.id;
         this.isDialer = options.isDialer;
         this.address = (socket.remoteAddress ?? '').replace(/^::ffff:/i, '');
@@ -114,6 +121,7 @@ export class Link {
         clearInterval(this.beat);
         clearTimeout(this.probe);
         this.isUp = false;
+        this.decideOutcome(false);
         for (const id of [...this.questions.keys()]) this.settle(id, (question) => question.reject(new Error('gone')));
         this.options.onDown(this, this.end);
     }
@@ -153,10 +161,12 @@ export class Link {
         if (!introduction) return this.close();
         this.isUp = true;
         this.options.onUp(this, introduction);
+        this.decideOutcome(this.isUp);
     }
 
     private async answer({ id, name, body }: Fields): Promise<void> {
         if (typeof id !== 'number') return this.close();
+        if (!this.options.mayAsk(this)) return this.close();
         const refuse = (error: string) => void this.channel.send({ kind: 'answer', id, isGood: false, error });
         const action = Object.hasOwn(this.options.actions, textOf(name)) ? this.options.actions[textOf(name)] : undefined;
         if (!action) return refuse('unknown');

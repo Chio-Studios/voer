@@ -20,7 +20,8 @@ export interface Device {
 /** `open`: waits for the other device. `connecting`: on the way there. `compare`: both show the code. `waiting`: confirmed here, not yet over there. */
 export type Pairing = { phase: 'open'; until: number } | { phase: 'connecting' } | { phase: 'compare' | 'waiting'; code: string };
 
-export type PairingEnd = 'paired' | 'cancelled' | 'late' | 'broken' | 'unreachable' | 'refused' | 'self';
+/** `found`: was paired already and is connected again. */
+export type PairingEnd = 'paired' | 'found' | 'cancelled' | 'late' | 'broken' | 'unreachable' | 'refused' | 'self';
 
 export interface DevicesState {
     isOn: boolean;
@@ -31,8 +32,8 @@ export interface DevicesState {
     pairing: Pairing | null;
     /** How the last attempt ended. */
     pairingEnd: PairingEnd | null;
-    /** No port could be opened or the key could not be read. */
-    problem: 'port' | 'key' | null;
+    /** No port could be opened, the key could not be read, or the last change is not on the disk yet. */
+    problem: 'port' | 'key' | 'save' | null;
 }
 
 /** Milliseconds for both ways, and how many messages arrived without having been asked for. */

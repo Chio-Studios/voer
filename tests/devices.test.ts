@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { connect as connectPlain } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ import { DEVICE_PORT, type DevicesState } from '../src/shared/devices.ts';
 import type { Fields } from '../src/main/lib/fields.ts';
 
 const HOST = '127.0.0.1';
-const QUICK: DeviceTimes = { beat: 40, silence: 200, hello: 150, retry: [20, 40, 80], window: 3000, pairingStep: 400 };
+const QUICK: DeviceTimes = { beat: 40, silence: 200, hello: 150, retry: [20, 40, 80], window: 3000, pairingStep: 400, praise: 1000 };
 /** Turned around, so that a test sees whether it was used. */
 const vault: DeviceVault = { seal: async (text) => [...text].reverse().join(''), open: async (text) => [...text].reverse().join('') };
 
@@ -62,8 +62,8 @@ async function paired(first = device('First'), second = device('Second')) {
     void second.devices.pairWith(first.address());
     await until(() => codeOf(first) !== '' && codeOf(second) !== '', 'both show a code');
     const codes = [codeOf(first), codeOf(second)];
-    first.devices.confirmPairing();
-    second.devices.confirmPairing();
+    first.devices.confirmPairing(codeOf(first));
+    second.devices.confirmPairing(codeOf(second));
     await until(() => isConnected(first) && isConnected(second), 'connected');
     return { first, second, codes };
 }
@@ -91,11 +91,12 @@ test('Certificate: valid, signed by its own key, and says nothing about the devi
 
 test('Local network: only addresses in the same network count', () => {
     const interfaces = {
-        en0: [{ address: '10.20.30.4', cidr: '10.20.30.4/24', netmask: '255.255.255.0', family: 'IPv4' as const, mac: '', internal: false }],
+        en0: [{ address: '10.20.30.4', cidr: '10.20.30.4/24', netmask: '255.255.255.0', family: 'IPv4' as const, mac: '02:00:00:00:00:01', internal: false }],
+        utun4: [{ address: '10.8.0.2', cidr: '10.8.0.2/16', netmask: '255.255.0.0', family: 'IPv4' as const, mac: '00:00:00:00:00:00', internal: false }],
         utun0: [{ address: '100.70.1.1', cidr: '100.70.1.1/10', netmask: '255.192.0.0', family: 'IPv4' as const, mac: '', internal: false }],
     };
     for (const address of ['10.20.30.99', '::ffff:10.20.30.99', '127.0.0.1']) assert.equal(isNear(address, interfaces), true, address);
-    for (const address of ['10.20.31.99', '172.16.0.1', '8.8.8.8', '100.70.1.2', '::1', 'fe80::1', '', 'example.com']) assert.equal(isNear(address, interfaces), false, address);
+    for (const address of ['10.20.31.99', '10.8.0.77', '172.16.0.1', '8.8.8.8', '100.70.1.2', '::1', 'fe80::1', '', 'example.com']) assert.equal(isNear(address, interfaces), false, address);
 });
 
 test('Address: with and without port, nothing else', () => {
@@ -192,7 +193,7 @@ test('Pairing: nothing is kept until both have confirmed', async () => {
     first.devices.openPairing();
     void second.devices.pairWith(first.address());
     await until(() => codeOf(first) !== '' && codeOf(second) !== '', 'code');
-    second.devices.confirmPairing();
+    second.devices.confirmPairing(codeOf(second));
     await pause(60);
     assert.equal(second.state().pairing?.phase, 'waiting');
     assert.equal(first.store.devices.length + second.store.devices.length, 0);
@@ -209,7 +210,7 @@ test('Pairing: runs out if nobody confirms', async () => {
     first.devices.openPairing();
     void second.devices.pairWith(first.address());
     await until(() => codeOf(first) !== '', 'code');
-    second.devices.confirmPairing();
+    second.devices.confirmPairing(codeOf(second));
     await until(() => first.state().pairing === null && second.state().pairing === null, 'over');
     assert.equal(first.store.devices.length + second.store.devices.length, 0);
 });
@@ -400,6 +401,34 @@ test('New port: one side finds the other, and that is enough for both', async ()
     assert.equal(second.store.devices[0]?.port, 47_750);
 });
 
+test('New address that only one side can learn: entering it is enough, without a new code', async () => {
+    const { first, second } = await paired();
+    await first.devices.stop();
+    await until(() => !isConnected(second), 'gone');
+    const again = device('First', { folder: first.folder });
+    again.store.port = 47_790;
+    // As on a Mac that is not allowed to call other devices.
+    again.store.devices = again.store.devices.map((entry) => ({ ...entry, address: '', typed: undefined }) as unknown as typeof entry);
+    await again.devices.start();
+    await pause(150);
+    assert.equal(isConnected(second), false);
+    await second.devices.pairWith(again.address());
+    await until(() => isConnected(second) && isConnected(again), 'connected');
+    assert.equal(second.state().pairingEnd, 'found');
+    assert.equal(second.store.devices[0]?.port, 47_790);
+});
+
+test('Last seen: the last sign of life, and a success does not stay forever', async () => {
+    const { first, second } = await paired();
+    await until(() => first.state().pairingEnd === null, 'gone after a while');
+    const link = (first.devices as unknown as { links: Map<string, { heardAt: number; close: () => void }> }).links.values().next().value;
+    assert.ok(link);
+    link.heardAt = 1000;
+    link.close();
+    assert.equal(first.store.devices[0]?.lastSeenAt, 1000);
+    await until(() => isConnected(first) && isConnected(second), 'back');
+});
+
 test('After sleep: both call at once and one connection stays', async () => {
     const { first, second } = await paired();
     for (let round = 0; round < 5; round++) {
@@ -436,10 +465,34 @@ test('Unpaired while the other one was away: turned away, and pairing again work
     second.devices.openPairing();
     void first.devices.pairWith(second.address());
     await until(() => codeOf(first) !== '' && codeOf(second) !== '', 'code');
-    first.devices.confirmPairing();
-    second.devices.confirmPairing();
+    first.devices.confirmPairing(codeOf(first));
+    second.devices.confirmPairing(codeOf(second));
     await until(() => isConnected(first) && isConnected(second), 'connected again');
     assert.equal(second.store.devices.length, 1);
+});
+
+test('A full disk: unpairing and switching off work anyway, and the person hears of it', async () => {
+    const { first, second } = await paired();
+    // A folder in the place of the temporary file makes every write fail, on every system.
+    mkdirSync(join(first.folder, 'devices/devices.json.tmp'));
+    first.devices.unpair(first.state().devices[0]?.id ?? '');
+    await until(() => second.state().devices[0]?.state === 'ended', 'cut off');
+    assert.equal(first.state().problem, 'save');
+    await first.devices.switch(false);
+    await assert.rejects(dial(createIdentity(), HOST, first.port()));
+    rmSync(join(first.folder, 'devices/devices.json.tmp'), { recursive: true });
+    first.store.save();
+    assert.equal(first.state().problem, null);
+});
+
+test('Confirming: only the code that is shown counts', async () => {
+    const [first, second] = [device('First'), device('Second')];
+    await Promise.all([first.devices.switch(true), second.devices.switch(true)]);
+    first.devices.openPairing();
+    void second.devices.pairWith(first.address());
+    await until(() => codeOf(first) !== '', 'code');
+    first.devices.confirmPairing('another');
+    assert.equal(first.state().pairing?.phase, 'compare');
 });
 
 test('Key: an unreadable one is only replaced if nobody relies on it', async () => {

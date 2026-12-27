@@ -16,9 +16,12 @@ for (const [network, prefix] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.
 const isLoopback = (address: string) => address.startsWith('127.') && isIPv4(address);
 const plain = (address: string) => address.replace(/^::ffff:/i, '');
 
-const own = (interfaces: Interfaces) => Object.values(interfaces).flatMap((entries) => entries ?? []).filter((entry) => entry.family === 'IPv4' && !entry.internal && PRIVATE.check(entry.address));
+/** Tunnels of a VPN have no hardware address, on macOS as well as on Windows. */
+const NO_HARDWARE = '00:00:00:00:00:00';
 
-/** In the same network as this computer. A private address behind a router does not count. */
+const own = (interfaces: Interfaces) => Object.values(interfaces).flatMap((entries) => entries ?? []).filter((entry) => entry.family === 'IPv4' && !entry.internal && entry.mac !== NO_HARDWARE && PRIVATE.check(entry.address));
+
+/** In the same network as this computer. A private address behind a router or a VPN tunnel does not count. */
 export function isNear(remote: string, interfaces: Interfaces = networkInterfaces()): boolean {
     const address = plain(remote);
     if (!isIPv4(address)) return false;
