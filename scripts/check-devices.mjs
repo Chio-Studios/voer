@@ -145,6 +145,7 @@ try {
     check('a new session starts in a project over there', !begun.refusal && (await two.until(`workspace.request('snapshot').then((data) => data.terminals.some((terminal) => terminal.sessionId === '${begun.session}' && terminal.running))`)), begun);
     const orders = await two.run(`workspace.request('snapshot').then((data) => data.orders.map(({ kind, refusal }) => kind + (refusal ?? '')))`);
     check('everything that came is listed there, also what was refused', JSON.stringify(orders) === JSON.stringify(['start', 'send', 'sendforbidden']), orders);
+    check('both tasks have gone in and no longer wait', await two.until(`workspace.request('snapshot').then((data) => data.orders.every(({ state }) => state === undefined))`, 9000), await two.run(`workspace.request('snapshot').then((data) => data.orders.map(({ kind, state }) => [kind, state]))`));
     await two.until(`document.querySelectorAll('.order-rows li').length === 3`, 3000);
     await two.run(`document.querySelector('.order-rows').scrollIntoView({ block: 'end' })`);
     await two.picture('5e-orders');
