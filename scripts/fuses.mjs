@@ -1,5 +1,5 @@
 /*
- * Turns off what other programs on the Mac could use to run their own code in the name of this app: starting it as plain Node,
+ * Turns off what other programs on the computer could use to run their own code in the name of this app: starting it as plain Node,
  * NODE_OPTIONS and --inspect. Electron keeps these switches as single characters behind a fixed mark in its library.
  * The meaning of each place: https://github.com/electron/fuses/blob/main/src/config.ts
  */
@@ -11,7 +11,8 @@ const [OFF, ON] = [0x30, 0x31];
 const FUSES = ['RunAsNode', 'CookieEncryption', 'NodeOptions', 'NodeCliInspect', 'AsarIntegrity', 'OnlyLoadAppFromAsar', 'BrowserV8Snapshot', 'FileProtocolExtraPrivileges', 'WasmTrapHandlers'];
 const TURNED_OFF = ['RunAsNode', 'NodeOptions', 'NodeCliInspect'];
 
-const libraryOf = (app) => join(app, 'Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework');
+/** On Windows everything is in the program itself. */
+const libraryOf = (app) => (app.endsWith('.exe') ? app : join(app, 'Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework'));
 
 function placeOf(data) {
     const at = data.indexOf(MARK);
