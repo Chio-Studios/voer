@@ -84,7 +84,7 @@ export const devices = {
     mayWorkNote: 'Claude führt sie auf diesem Rechner mit deinen Rechten aus, auch Befehle im Terminal. Fragt Claude etwas, kannst nur du hier antworten. Schaltest du es aus, geht nichts Neues mehr hinein. Was schon läuft, hältst du im Fenster mit Esc an.',
     asking: {
         never: 'Auf diesem Rechner arbeitet Claude ohne Rückfrage. Aufträge von drüben können also sofort Dateien ändern und Befehle ausführen, ohne dass du hier zustimmst.',
-        rarely: 'Auf diesem Rechner entscheidet Claude selbst, wann es nachfragt. Das meiste macht es ohne Rückfrage, auch bei Aufträgen von drüben.',
+        rarely: 'Auf diesem Rechner entscheidet Claude selbst, wann es nachfragt (Auto-Modus). Das meiste macht es ohne Rückfrage, auch bei Aufträgen von drüben: Dateien anlegen und ändern, Befehle ausführen. Soll es immer fragen, trag unter „Allgemein“ bei den zusätzlichen Argumenten --permission-mode manual ein. Das gilt für neu gestartete Sessions.',
         commands: 'Auf diesem Rechner ändert Claude Dateien ohne Rückfrage, auch bei Aufträgen von drüben. Vor Befehlen fragt es meistens.',
         asks: 'Auf diesem Rechner fragt Claude vor Befehlen und Änderungen nach, außer du hast sie schon erlaubt.',
         unknown: 'Ob Claude vorher fragt, bestimmen deine Einstellungen in Claude Code. Es kann auch ohne Rückfrage arbeiten.',

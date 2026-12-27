@@ -86,7 +86,7 @@ export const devices: typeof Form = {
     mayWorkNote: 'Claude carries them out on this computer with your rights, including commands in the terminal. If Claude asks something, only you can answer here. If you turn it off, nothing new goes in. What is already running you stop in its window with Esc.',
     asking: {
         never: 'On this computer Claude works without asking. Tasks from the other device can change files and run commands right away, without you agreeing here.',
-        rarely: 'On this computer Claude decides itself when to ask. Most things it does without, also for tasks from the other device.',
+        rarely: 'On this computer Claude decides itself when to ask (auto mode). Most things it does without, also for tasks from the other device: creating and changing files, running commands. If it should always ask, enter --permission-mode manual under “General” in the extra arguments. That applies to newly started sessions.',
         commands: 'On this computer Claude changes files without asking, also for tasks from the other device. Before commands it mostly asks.',
         asks: 'On this computer Claude asks before commands and changes, unless you have already allowed them.',
         unknown: 'Whether Claude asks first is decided by your settings in Claude Code. It may also work without asking.',

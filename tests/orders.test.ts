@@ -214,7 +214,10 @@ test('How freely Claude works: read from the arguments and from Claude Code, and
     const folder = join(root, 'claude');
     mkdirSync(folder, { recursive: true });
     const how = (args: string[]) => claudeAsking(args, folder);
-    assert.deepEqual(how([]), { how: 'unknown', from: 'claude' });
+    // Nothing set anywhere: that is the auto mode of Claude Code, not a question for every step.
+    assert.deepEqual(how([]), { how: 'rarely', from: 'claude' });
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { disableAutoMode: 'disable' } }));
+    assert.equal(how([]).how, 'asks');
     writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'acceptEdits' } }));
     assert.deepEqual(how(['--model', 'opus']), { how: 'commands', from: 'claude' });
     assert.deepEqual(how(['--dangerously-skip-permissions']), { how: 'never', from: 'voer' });

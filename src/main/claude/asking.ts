@@ -20,6 +20,9 @@ export function claudeAsking(args: string[], folder = join(homedir(), '.claude')
     const inArgs = modeOf(args);
     if (inArgs) return { how: MODES[inArgs] ?? 'unknown', from: 'voer' };
     const saved = readJson(join(folder, 'settings.json'));
-    const mode = isFields(saved) && isFields(saved.permissions) ? saved.permissions.defaultMode : undefined;
-    return typeof mode === 'string' ? { how: MODES[mode] ?? 'unknown', from: 'claude' } : { how: 'unknown', from: 'claude' };
+    const permissions = isFields(saved) && isFields(saved.permissions) ? saved.permissions : {};
+    const { defaultMode: mode, disableAutoMode } = permissions;
+    if (typeof mode === 'string' && !(mode === 'auto' && disableAutoMode === 'disable')) return { how: MODES[mode] ?? 'unknown', from: 'claude' };
+    // Whoever has set nothing gets the auto mode since Claude Code 2.1.283, older ones do not run here.
+    return { how: disableAutoMode === 'disable' ? 'asks' : 'rarely', from: 'claude' };
 }

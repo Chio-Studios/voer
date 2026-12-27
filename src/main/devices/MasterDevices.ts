@@ -22,7 +22,7 @@ const NOT_THERE = 'This session is not open there. list_sessions names all of th
 const systemName = (name: System) => (name === 'mac' ? 'macOS' : 'Windows');
 const ASKING: Record<DeviceFacts['asking'], string> = {
     never: 'Claude works WITHOUT asking before commands and changes.',
-    rarely: 'Claude decides itself when to ask, most things it does without.',
+    rarely: 'Claude decides itself when to ask (auto mode), most things it does without.',
     commands: 'Claude changes files without asking, before commands it mostly asks.',
     asks: 'Claude asks before commands and changes.',
     unknown: 'Whether Claude asks first is not known.',
