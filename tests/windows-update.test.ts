@@ -142,7 +142,8 @@ function pretend(): SwapMachine & { asked: string[]; launch: (bundle: string) =>
             asked.push(bundle);
             process.kill(pid, 'SIGKILL');
         },
-        start: (bundle) => void (versionIn(bundle) !== 'kaputt' && launch(bundle)),
+        // The broken one keeps running with an error window and never says that it is up.
+        start: (bundle) => void launch(bundle),
         finish: (target, version) => void asked.push(`${dirname(target)} ${version}`),
     };
 }
@@ -155,6 +156,7 @@ for (const [name, next, ends] of [['works', '2.0.0', true], ['goes back if the n
         writeFileSync(join(place, 'Programs/Voer/unins000.exe'), '');
         writeFileSync(join(data, 'terminals.json'), JSON.stringify([{ id: 'a', running: true }]));
         const system = pretend();
+        Object.assign(system, { isUp: () => versionIn(target) !== 'kaputt' });
         const plan: SwapPlan = { pid: system.launch(target), target, next: buildApp(join(place, 'new/Voer'), next), data, sessions: join(place, 'none'), env: '', isNow: true, release: { version: '2.0.0', notes: '', url: '' } };
         const steps = { start: system.start, sleep: (ms: number) => new Promise<void>((done) => setTimeout(done, Math.min(ms, 60))), verify: () => undefined };
         assert.equal(await swap(plan, steps, system), ends);

@@ -1,7 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, renameSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { win32 } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import { APP_NAME } from '../../../shared/product.ts';
 import { isFields } from '../../lib/fields.ts';
 import { readJson } from '../../lib/json-file.ts';
@@ -79,6 +78,8 @@ const startOf = (bundle: string, args: string[], env: string) => {
 
 /** A second start with this asks the running app to quit, see `app/quit-request.ts`. Windows has no signal for that. */
 export const QUIT_NOW = '--quit-now';
+/** Written by the app as soon as its window is there. */
+export const RUNNING_FILE = 'running.json';
 
 export const machine: SwapMachine = {
     backup: `before/${APP_NAME}`,
@@ -93,6 +94,11 @@ export const machine: SwapMachine = {
     keep: (from, to) => cpSync(from, to, { recursive: true }),
     place: (from, target) => placeBeside(from, target),
     start: (bundle, env) => startOf(bundle, [], env),
+    /** A broken app shows an error window here and would count as running. A virus scanner makes the first start slow. */
+    isUp: (data, since) => {
+        const saved = readJson(join(data, RUNNING_FILE));
+        return isFields(saved) && typeof saved.at === 'number' && saved.at >= since;
+    },
     /** The list of installed programs should name the new version. A copy without the setup is not in it. */
     finish: (target, version) => {
         if (existsSync(join(dirname(target), 'unins000.exe'))) execFile(win32.join(systemFolder(), 'reg.exe'), ['add', UNINSTALL, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true }, () => undefined);

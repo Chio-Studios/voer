@@ -72,6 +72,8 @@ export interface SwapMachine {
     /** Puts the app in the place of another one, completely or not at all. */
     place: (from: string, target: string) => void | Promise<void>;
     start: (bundle: string, env: string) => void;
+    /** Has the app itself said that it is up? Where this is missing, it counts that it keeps running. */
+    isUp?: (data: string, since: number) => boolean;
     /** After it has worked. */
     finish: (target: string, version: string) => void;
 }

@@ -54,6 +54,8 @@ const LOOK_EVERY = 5000;
 const QUIET_ROUNDS = 5;
 const PATIENCE = 3600_000;
 const STAYS_UP = 15_000;
+const SLOWEST_START = 120_000;
+const LOOK_UP = 1000;
 const KEPT = ['settings.json', 'terminals.json'];
 /** Longer than the old app gives its processes to clean up (`leftovers.ts`), with room for slow answers of macOS. */
 const QUIT_ROUNDS = 180;
@@ -111,7 +113,14 @@ export async function stopApp(pid: number, bundle: string, { sleep }: SwapSteps,
 export async function startApp(plan: Pick<SwapPlan, 'target' | 'data' | 'env'>, terminals: string[], { start, sleep }: SwapSteps, machine: SwapMachine): Promise<boolean> {
     // Written only now, because the app accepts the list for just a few minutes.
     writeFileSync(join(plan.data, RESUME_FILE), JSON.stringify({ at: Date.now(), terminals }));
+    const since = Date.now();
     start(plan.target, plan.env);
+    if (machine.isUp) {
+        for (let waited = 0; !machine.isUp(plan.data, since); waited += LOOK_UP) {
+            if (waited >= SLOWEST_START) return false;
+            await sleep(LOOK_UP);
+        }
+    }
     await sleep(STAYS_UP);
     return (await runningIn(plan.target, machine)).length > 0;
 }

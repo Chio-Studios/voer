@@ -107,7 +107,7 @@ function start(): void {
         role: process.env.VOER_TEST ? 'test' : info.bundle ? 'app' : 'source',
         data,
         mailCommand: () => hub.store.settings.mailCommand,
-        ...(info.isDebuggable && process.env.VOER_GITHUB ? { github: { api: process.env.VOER_GITHUB, files: process.env.VOER_GITHUB } } : {}),
+        ...(info.isDebuggable && process.env.VOER_GITHUB ? { github: { api: process.env.VOER_GITHUB, files: process.env.VOER_GITHUB }, ...(process.env.VOER_UPDATE_KEY ? { keys: [process.env.VOER_UPDATE_KEY] } : {}) } : {}),
         onUpdate: (state) => windows.emit('update', state),
         mayAsk: () => hub.store.settings.updateCheck,
         onRelease: ({ version }) => notices.newVersion(version),
@@ -124,7 +124,6 @@ function start(): void {
     const comeForward = () => {
         if (!process.env.VOER_HIDDEN) bringForward(windows.main, () => app.focus({ steal: true }));
     };
-    if (system() === 'windows') noteRunning(data);
     app.on('second-instance', (_event, argv) => {
         const wish = system() === 'windows' ? quitWish(argv) : undefined;
         if (wish === QUIT_NOW) isEnding = true;
@@ -161,6 +160,7 @@ function start(): void {
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();
+    if (system() === 'windows') noteRunning(data);
     windows.arrange(hub.store.settings);
     if (hub.store.settings.isSetUp) void hub.start();
     // Nothing goes online before the setup is finished.
