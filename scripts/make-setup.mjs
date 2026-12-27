@@ -12,7 +12,10 @@ import { readFuses } from './fuses.mjs';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'release.noindex/Voer-windows/Voer');
 const upload = join(root, 'release.noindex/upload-windows');
-const { version } = JSON.parse(readFileSync(join(app, 'resources/app/package.json'), 'utf8'));
+const { version, isDebuggable, source } = JSON.parse(readFileSync(join(app, 'resources/app/package.json'), 'utf8'));
+
+// Such a build can be controlled from outside and accepts another key for updates.
+if ((isDebuggable && process.env.GITHUB_REF_TYPE === 'tag') || source) throw new Error('This is a build for checks, not for others.');
 
 const open = Object.entries(readFuses(join(app, 'Voer.exe'))).filter(([fuse, isOn]) => isOn && ['RunAsNode', 'NodeOptions', 'NodeCliInspect'].includes(fuse));
 if (open.length > 0) throw new Error(`Fuses are still on: ${open.map(([fuse]) => fuse).join(', ')}`);

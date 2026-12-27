@@ -29,7 +29,7 @@ const PORT = 9447;
 
 const work = mkdtempSync(join(tmpdir(), 'voer-check-'));
 const place = join(work, 'installed');
-const app = join(place, 'app');
+const app = join(place, 'voer-program');
 const program = join(app, 'Voer.exe');
 const data = join(work, 'data');
 const link = join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Vör.lnk');
