@@ -7,7 +7,7 @@ import type { Platform } from '../platform.ts';
 import { claude } from './claude.ts';
 import { installedEditors, openEditor } from './editors.ts';
 import { stopHelper } from './helper.ts';
-import { folders, list, listeners, load } from './processes.ts';
+import { folders, isServer, list, listeners, load } from './processes.ts';
 import { programs, shell } from './shell.ts';
 
 /** Git writes `C:/x`, Windows `C:\x`, and some programs a small letter for the drive. Everything else stays as it is. */
@@ -42,7 +42,7 @@ function openDocker(): Promise<void> {
 export const windows: Platform = {
     programs,
     shell,
-    processes: { list, load, listeners, folders, stop: stopHelper },
+    processes: { list, load, listeners, folders, isServer, stop: stopHelper },
     files: { sizeOf, disks: [homedir()], native: nativePath },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,

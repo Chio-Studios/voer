@@ -36,7 +36,7 @@ function folderOf(executable: string): string {
 export const mac: Platform = {
     programs,
     shell,
-    processes: { list, load, listeners, folders, stop: () => undefined },
+    processes: { list, load, listeners, folders, isServer: () => true, stop: () => undefined },
     files: { sizeOf, disks: ['/System/Volumes/Data', '/'], native: (path) => path },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,

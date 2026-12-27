@@ -28,6 +28,11 @@ const EDITORS: KnownEditor[] = [
     { id: 'sublime', name: 'Sublime Text', places: [{ folder: 'Sublime Text', program: 'sublime_text.exe' }], lineArgs: (path, line) => [`${path}:${line}`] },
 ];
 
+const PROGRAMS = new Set(EDITORS.flatMap(({ places }) => places.map(({ program }) => win32.basename(program, '.exe').toLowerCase())));
+
+/** `command` as in the list of processes, starting with the name of the program. */
+export const isEditor = (command: string) => PROGRAMS.has(command.split(' ')[0]?.toLowerCase() ?? '');
+
 /** What this needs from the disk, so that it can be checked on any system. */
 export interface Disk {
     folders: string[];

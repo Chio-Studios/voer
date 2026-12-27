@@ -78,6 +78,8 @@ export interface Platform {
         listeners: () => Promise<Listener[]>;
         /** In which folder each one runs. Only what belongs to the person, not to the system. */
         folders: (pids: number[], places: Places) => Promise<Map<number, string>>;
+        /** Is this really a server of a project, so that the app may offer to end it? Editors and databases also have open ports. */
+        isServer: (pid: number, places: Places) => boolean;
         /** Ends what this file itself keeps running. */
         stop: () => void;
     };

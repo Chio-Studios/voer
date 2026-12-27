@@ -3,6 +3,8 @@ import { win32 } from 'node:path';
 import { type Fields, isFields, textOf } from '../../lib/fields.ts';
 import type { ProcessInfo } from '../../system/processes.ts';
 import type { Listener, Load, Places } from '../platform.ts';
+import { runsServer } from '../../projects/services.ts';
+import { isEditor } from './editors.ts';
 import { ask } from './helper.ts';
 
 /** Program without folder and `.exe`, then the arguments, so that the same rules recognize it as on the Mac. */
@@ -95,6 +97,20 @@ export function guessFolder(pid: number, { processes, projects, started }: Place
         if (place) return win32.normalize(place);
     }
     return undefined;
+}
+
+/**
+ * The folder is only a guess, and ending a process on Windows leaves it no time to save anything. So it has to look like a server
+ * or hang on one of our terminals or a session, and an editor never counts, nor what it has started for itself.
+ */
+export function isServer(pid: number, { processes, started }: Places): boolean {
+    const seen = new Set<number>();
+    for (let current = processes.get(pid); current && !seen.has(current.pid); current = processes.get(current.ppid)) {
+        if (isEditor(current.command)) return false;
+        if (runsServer(current.command) || started.has(current.pid)) return true;
+        seen.add(current.pid);
+    }
+    return false;
 }
 
 export async function folders(pids: number[], places: Places): Promise<Map<number, string>> {

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { win32 } from 'node:path';
 import { after, test } from 'node:test';
+import { isFromSession } from '../src/main/claude/terminals.ts';
 import { answerToCommand } from '../src/main/claude/worktree-hooks.ts';
 import { claude } from '../src/main/platform/windows/claude.ts';
 import { editorCommand, installedEditors, type Disk } from '../src/main/platform/windows/editors.ts';
 import { nativePath, windows } from '../src/main/platform/windows/index.ts';
-import { guessFolder, readList, readListeners, shortCommand } from '../src/main/platform/windows/processes.ts';
+import { guessFolder, isServer, readList, readListeners, shortCommand } from '../src/main/platform/windows/processes.ts';
 import { findClaude, programs } from '../src/main/platform/windows/shell.ts';
 import { isClaude, serverKind } from '../src/main/projects/services.ts';
 import { shellCommand } from '../src/main/system/processes.ts';
@@ -18,10 +19,10 @@ import { forWindows, windowsTable } from '../src/texts/windows.ts';
 
 after(() => void pretendSystem(undefined));
 
-const HOME = 'C:\\Users\\kim';
+const HOME = 'C:\\kim';
 
 test('Windows: paths from Git and Claude Code become one spelling', () => {
-    assert.equal(nativePath('c:/Users/kim/code/shop'), 'C:\\Users\\kim\\code\\shop');
+    assert.equal(nativePath('c:/code/shop'), 'C:\\code\\shop');
     assert.equal(nativePath('D:\\Spiele\\Shop\\'), 'D:\\Spiele\\Shop');
     assert.equal(nativePath('C:\\'), 'C:\\');
     assert.equal(nativePath('/etc/hosts'), '/etc/hosts');
@@ -68,11 +69,11 @@ test('Windows: hooks and status line work without a shell script', () => {
     for (const [entry] of Object.values(hooks)) assert.ok(entry?.hooks[0]?.command.endsWith('curl.exe') && entry.hooks[0].args.includes(file));
     const line = claude.statusLine('', '', file);
     assert.doesNotMatch(line, /[\\$`']/);
-    assert.match(line, /--config "C:\/Users\/kim\/AppData\/Roaming\/Voer\/mcp\/1\.curl"/);
+    assert.match(line, /--config "C:\/kim\/AppData\/Roaming\/Voer\/mcp\/1\.curl"/);
     assert.notEqual(answerToCommand('git worktree add ..\\x'), '');
     assert.equal(claude.isOutput(`${HOME}\\AppData\\Local\\Temp\\claude\\C--code\\s\\tasks\\b1.output`), true);
     assert.equal(claude.isOutput('C:\\Windows\\win.ini'), false);
-    assert.equal(shellCommand(`bash -c source /c/Users/kim/.claude/shell-snapshots/s.sh 2>/dev/null || true && eval 'pnpm dev' < /dev/null && pwd`), 'pnpm dev');
+    assert.equal(shellCommand(`bash -c source /c/kim/.claude/shell-snapshots/s.sh 2>/dev/null || true && eval 'pnpm dev' < /dev/null && pwd`), 'pnpm dev');
 });
 
 test('Windows: editors with the version in their folder, never by double-click', () => {
@@ -96,6 +97,7 @@ test('Keys: ⌘ on the Mac, Ctrl on Windows, where AltGr still writes', () => {
     pretendSystem('mac');
     assert.equal(appKey(press('k', { metaKey: true })), 'k');
     assert.equal(appKey(press('k', { ctrlKey: true })), undefined);
+    assert.deepEqual([appKey(press('+', { metaKey: true, shiftKey: true })), appKey(press('k', { metaKey: true, shiftKey: true }))], ['+', undefined]);
     assert.equal(keys('⌘K'), '⌘K');
     pretendSystem('windows');
     assert.equal(appKey(press('k', { ctrlKey: true })), 'k');
@@ -124,4 +126,22 @@ test('Windows: names and links from paths, a Mac path with a backslash stays one
     assert.equal(lastPart('C:/code/shop'), 'shop');
     assert.equal(lastPart('/code/a\\b'), 'a\\b');
     assert.equal(docTarget('C:\\shop\\docs\\info.md', '../README.md#x'), 'C:\\shop\\README.md');
+});
+
+test('Windows: an editor or a database in the project is no server to end', () => {
+    const shop = 'C:\\code\\shop';
+    const processes = readList([
+        raw(1, 0, 1, 'webstorm64.exe', `webstorm64.exe --line 3 ${shop}\\vite.config.ts`), raw(2, 1, 2, 'jcef_helper.exe', `jcef_helper.exe ${shop}`), raw(3, 0, 1, 'postgres.exe', `postgres -D ${shop}\\db`),
+        raw(4, 1, 2, 'node.exe', `node ${shop}\\node_modules\\vite\\bin\\vite.js`), raw(5, 0, 1, 'powershell.exe', 'powershell.exe'), raw(6, 5, 2, 'node.exe', 'node server.js'), raw(7, 5, 2, 'webstorm64.exe', 'webstorm64 .'), raw(8, 7, 3, 'fsnotifier.exe', 'fsnotifier'),
+    ]);
+    const places = { home: HOME, processes, projects: new Set([shop]), started: new Map([[5, shop]]) };
+    assert.deepEqual([1, 2, 3, 4, 6, 7, 8].map((pid) => isServer(pid, places)), [false, false, false, true, true, false, false]);
+});
+
+test('Windows: the person’s own settings for Claude Code reach it, those of a running session do not', () => {
+    const names = ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_GIT_BASH_PATH', 'CLAUDECODE', 'CLAUDE_CODE_SESSION_ID'];
+    pretendSystem('windows');
+    assert.deepEqual(names.map(isFromSession), [false, false, true, true]);
+    pretendSystem('mac');
+    assert.deepEqual(names.map(isFromSession), [true, true, true, true]);
 });

@@ -52,6 +52,12 @@ const SHELL = /^-?(?:\S*\/)?(?:(?:z|ba|da|pw)?sh|cmd|powershell)(?:\s|$)/;
 const TEST_RUN = /(?:^|[\s/(])(?:vitest|jest|mocha|playwright|cypress)(?=[\s/.)-]|$)|\s--test(?=[\s=]|$)|(?:^|[\s/])(?:npm|pnpm|yarn|bun)(?:\.c?js)?(?:\s-\S+)*(?:\s+run)?\s+test(?=[\s:]|$)/;
 const DEV_RUN = /(?:^|[\s/(])(?:next|next-server|vite|vitepress|nuxt|astro|remix|webpack|parcel|storybook|expo|metro)(?=[\s/.)-]|$)|(?:^|[\s/])(?:npm|pnpm|yarn|bun)(?:\.c?js)?(?:\s-\S+)*(?:\s+run)?\s+(?:dev|start|serve|preview)(?=[\s:]|$)/;
 
+/** Does the command itself start a dev server or a test run? */
+export function runsServer(command: string): boolean {
+    const line = command.replaceAll('\\', '/');
+    return !SHELL.test(command) && (TEST_RUN.test(line) || DEV_RUN.test(line));
+}
+
 /** What a server was started from, read from the process and its parents up to Claude Code. */
 export function serverKind(processes: Map<number, ProcessInfo>, pid: number): 'test' | 'dev' | 'unknown' {
     const commands: string[] = [];
@@ -90,12 +96,13 @@ export async function readServices({ ownPid, processes, projects, started = new 
     const open = new Set(listeners.map(keyOf));
     for (const key of seen.keys()) if (!open.has(key)) seen.delete(key);
     if (listeners.length === 0) return [];
-    const folders = await platform.processes.folders([...new Set(listeners.map((entry) => entry.pid))], { home, processes, projects, started });
+    const places = { home, processes, projects, started };
+    const folders = await platform.processes.folders([...new Set(listeners.map((entry) => entry.pid))], places);
     const own = listeners.filter(({ pid }) => folders.has(pid));
     const services = await Promise.all(own.map(async (entry) => {
             const cwd = folders.get(entry.pid) ?? '';
             const repo = repoOf(cwd) ?? cwd;
-            return { ...entry, cwd, repo, isDev: isDevServer(repo, processes.get(entry.pid), projects), ...(await probe(entry, processes, now)) };
+            return { ...entry, cwd, repo, isDev: isDevServer(repo, processes.get(entry.pid), projects) && platform.processes.isServer(entry.pid, places), ...(await probe(entry, processes, now)) };
         }),
     );
     return services.sort((a, b) => a.port - b.port);
