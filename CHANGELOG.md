@@ -2,6 +2,13 @@
 
 What is new in each version. The section of a version becomes the text of its release, and the app shows it before and after the update.
 
+## Unreleased
+
+- **Early version for Windows:** window, map, widgets, terminal with PowerShell and Claude Code run there. For now you start it from the source folder, there is no download yet. The README says how, and what is missing
+- **Pick folders:** a path in the settings has a button that opens the folder dialog, where you are already
+- **New versions from the source folder:** new commits, the build and the finished version also show up in the top bar
+- **Shorter setup:** the memory folders of Claude are one line that opens
+
 ## 0.1.0
 
 The first public version, as a beta without a promise of support.

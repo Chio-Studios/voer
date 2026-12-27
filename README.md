@@ -5,7 +5,7 @@
 
 **See what Claude Code is doing, in all your projects at once.** Vör is a Mac app for people who work with several Claude Code sessions: a zoomable map shows who is working and who is waiting for you, and every session has its diff and preview right next to it.
 
-For macOS on Apple chips. Runs only on your Mac, with the Claude Code you already have.
+For macOS on Apple chips. Runs only on your Mac, with the Claude Code you already have. There is an [early version for Windows](#windows-early-version), to build yourself.
 
 ![The intro: two eyes open, a beam finds sessions, projects and issues, and everything lands on the map](docs/images/intro.webp)
 
@@ -127,6 +127,25 @@ It is signed and checked by Apple. On the first start a setup takes you through 
 
 **Beta, without a promise of support.** Vör reads internal files of Claude Code, any update of Claude Code can break something.
 
+## Windows, early version
+
+Vör also runs on Windows, for now only started from the source folder. There is no download yet, and it has only been tried on one PC.
+
+You need 64-bit Windows, Git, [Claude Code](https://claude.com/claude-code) installed directly on Windows (not in WSL), [Node](https://nodejs.org) 26 or later and pnpm. In PowerShell:
+
+```powershell
+git clone https://github.com/Chio-Studios/voer.git
+cd voer
+pnpm install
+pnpm start
+```
+
+- **Has run on a real PC:** window and setup, the map with projects and earlier sessions, widgets, load and processes, a terminal with PowerShell, Claude Code in it with its skills
+- **Shortcuts** use Ctrl instead of ⌘. In a terminal, Ctrl and a letter belong to the shell, there it is Ctrl+Shift and the letter
+- **Not there:** the iOS simulator, switching the focus of the system, another app icon, your own status line, and new versions by themselves. To update, close the app, run `git pull`, then `pnpm start` again
+
+Everything else in this text describes the Mac. If something is missing or broken on Windows, please open an [issue](https://github.com/Chio-Studios/voer/issues).
+
 ## Update
 
 “New version” appears in the top bar. One click loads and checks it, the restart waits until no session is working. You can switch off looking for new versions in the settings under “Version”.
@@ -158,6 +177,7 @@ No telemetry, no server of its own. Transcripts, notes and the camera picture st
 | `pnpm start` | build and start directly, with settings of its own beside the installed app |
 | `pnpm gates` | types, tests, build |
 | `pnpm app` | builds `release.noindex/Voer.app` |
+| `pnpm app:windows` | builds a folder with `Voer.exe` in `release.noindex/Voer-windows`, not tried on a PC yet |
 | `pnpm app --public` | the same for passing on, without the path of the source folder |
 | `node scripts/screenshots.mjs` | takes the pictures of this page again, run `pnpm build` first |
 | `node scripts/clips.mjs` | the same for the clips, needs `ffmpeg` and `img2webp` |
