@@ -82,7 +82,17 @@ export const devices = {
     from: (device: string | number) => `von ${device}`,
     mayWork: (device: string | number) => `Aufträge von ${device} annehmen`,
     mayWorkNote: 'Claude führt sie auf diesem Rechner mit deinen Rechten aus, auch Befehle im Terminal. Fragt Claude etwas, kannst nur du hier antworten. Schaltest du es aus, geht nichts Neues mehr hinein. Was schon läuft, hältst du im Fenster mit Esc an.',
-    mayWorkNoQuestions: 'Achtung: Claude fragt hier vor Befehlen nicht nach, so steht es in deinen Einstellungen unter „Allgemein“. Das gilt dann auch für diese Aufträge.',
+    asking: {
+        never: 'Auf diesem Rechner arbeitet Claude ohne Rückfrage. Aufträge von drüben können also sofort Dateien ändern und Befehle ausführen, ohne dass du hier zustimmst.',
+        rarely: 'Auf diesem Rechner entscheidet Claude selbst, wann es nachfragt. Das meiste macht es ohne Rückfrage, auch bei Aufträgen von drüben.',
+        commands: 'Auf diesem Rechner ändert Claude Dateien ohne Rückfrage, auch bei Aufträgen von drüben. Vor Befehlen fragt es meistens.',
+        asks: 'Auf diesem Rechner fragt Claude vor Befehlen und Änderungen nach, außer du hast sie schon erlaubt.',
+        unknown: 'Ob Claude vorher fragt, bestimmen deine Einstellungen in Claude Code. Es kann auch ohne Rückfrage arbeiten.',
+    },
+    askingFrom: {
+        voer: 'Ändern kannst du das unter „Allgemein“ bei den zusätzlichen Argumenten für Claude.',
+        claude: 'So steht es in den Einstellungen von Claude Code auf diesem Rechner.',
+    },
     acceptsHere: 'Nimmt Aufträge von diesem Gerät an.',
     unreal: (versions: string | number) => `Unreal ${versions}`,
     simulator: 'iPhone-Simulator',

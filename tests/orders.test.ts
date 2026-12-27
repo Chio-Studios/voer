@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { after, afterEach, test } from 'node:test';
+import { claudeAsking } from '../src/main/claude/asking.ts';
 import { findUnreal, hasUnrealProject } from '../src/main/devices/abilities.ts';
 import { DEVICE_TIMES, Devices } from '../src/main/devices/Devices.ts';
 import { DeviceStore } from '../src/main/devices/DeviceStore.ts';
@@ -59,7 +60,7 @@ function side(name: string) {
         hasInput: () => world.hasInput,
         wake: ({ id }) => void world.started.push(`wakes ${id}`),
         start: (path) => (world.started.push(path), terminal('fresh')),
-        abilities: () => ({ unreal: world.unreal, hasSimulator: false }),
+        abilities: () => ({ unreal: world.unreal, hasSimulator: false, asking: 'never' }),
         isUnreal: (path) => path === PROJECT,
         onOrder: (order) => world.orders.push(order),
     });
@@ -197,7 +198,7 @@ test('Pairing again takes the permission away', async () => {
 test('Master: sees devices with abilities, projects and sessions, and works on them by name', async () => {
     const { mac, pc } = await pairedSides();
     const list = mac.master.list();
-    for (const part of ['Device “PC”', 'Unreal Engine 5.6', 'No iOS simulator', 'Accepts tasks', 'Title a [a]', `Ghosts (Unreal) ${PROJECT}`]) assert.ok(list.includes(part), part);
+    for (const part of ['Device “PC”', 'Unreal Engine 5.6', 'No iOS simulator', 'Accepts tasks', 'WITHOUT asking', 'Title a [a]', `Ghosts (Unreal) ${PROJECT}`]) assert.ok(list.includes(part), part);
     assert.match(await mac.master.send('pc', 'Title a', 'Build it', true), /Sent to “Title a” on “PC”/);
     assert.match(await mac.master.read('PC', 'a'), /Built the map/);
     assert.match(await mac.master.start('PC', 'empty', 'Go', true, false), /New session for Empty started on “PC” \[fresh\]/);
@@ -207,6 +208,19 @@ test('Master: sees devices with abilities, projects and sessions, and works on t
     await assert.rejects(mac.master.send('PC', 'a', 'x', true), /Only the person can answer it, on “PC”/);
     pc.devices.allow(idOf(pc), false);
     await assert.rejects(mac.master.send('PC', 'a', 'x', true), /does not accept tasks/);
+});
+
+test('How freely Claude works: read from the arguments and from Claude Code, and Vör adds nothing itself', () => {
+    const folder = join(root, 'claude');
+    mkdirSync(folder, { recursive: true });
+    const how = (args: string[]) => claudeAsking(args, folder);
+    assert.deepEqual(how([]), { how: 'unknown', from: 'claude' });
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'acceptEdits' } }));
+    assert.deepEqual(how(['--model', 'opus']), { how: 'commands', from: 'claude' });
+    assert.deepEqual(how(['--dangerously-skip-permissions']), { how: 'never', from: 'voer' });
+    assert.deepEqual([how(['--permission-mode', 'auto']).how, how(['--permission-mode=default']).how, how(['--permission-mode', 'new']).how], ['rarely', 'asks', 'unknown']);
+    const sources = globSync(resolve(import.meta.dirname, '../src/main/**/*.ts')).filter((path) => /--dangerously-skip|--permission-mode|defaultMode|--allowed-?[tT]ools/.test(readFileSync(path, 'utf8')));
+    assert.deepEqual(sources.map((path) => basename(path)), ['asking.ts']);
 });
 
 test('Unreal: from the list of the launcher and from the usual folder, only what is really there', () => {

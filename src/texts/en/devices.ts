@@ -84,7 +84,17 @@ export const devices: typeof Form = {
     from: (device: string | number) => `from ${device}`,
     mayWork: (device: string | number) => `Accept tasks from ${device}`,
     mayWorkNote: 'Claude carries them out on this computer with your rights, including commands in the terminal. If Claude asks something, only you can answer here. If you turn it off, nothing new goes in. What is already running you stop in its window with Esc.',
-    mayWorkNoQuestions: 'Careful: Claude does not ask before commands here, that is how your settings are under “General”. It then applies to these tasks too.',
+    asking: {
+        never: 'On this computer Claude works without asking. Tasks from the other device can change files and run commands right away, without you agreeing here.',
+        rarely: 'On this computer Claude decides itself when to ask. Most things it does without, also for tasks from the other device.',
+        commands: 'On this computer Claude changes files without asking, also for tasks from the other device. Before commands it mostly asks.',
+        asks: 'On this computer Claude asks before commands and changes, unless you have already allowed them.',
+        unknown: 'Whether Claude asks first is decided by your settings in Claude Code. It may also work without asking.',
+    },
+    askingFrom: {
+        voer: 'You can change that under “General” in the extra arguments for Claude.',
+        claude: 'That is how it is set in Claude Code on this computer.',
+    },
     acceptsHere: 'Accepts tasks from this device.',
     unreal: (versions: string | number) => `Unreal ${versions}`,
     simulator: 'iPhone simulator',

@@ -23,6 +23,7 @@ import { OrderLog } from './devices/order-log.ts';
 import { Orders } from './devices/Orders.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
 import { deviceVault } from './devices/vault.ts';
+import { claudeAsking } from './claude/asking.ts';
 import { FocusSession } from './focus/focus-session.ts';
 import { introduceApp } from './app/frame.ts';
 import { Hub } from './hub/Hub.ts';
@@ -124,7 +125,7 @@ function start(): void {
         mayAsk: () => hub.store.settings.updateCheck,
         onRelease: ({ version }) => notices.newVersion(version),
     });
-    const devices = new Devices({ store: new DeviceStore(data, deviceVault), onChange: (state) => {
+    const devices = new Devices({ store: new DeviceStore(data, deviceVault), asking: () => claudeAsking(hub.store.settings.claudeArgs), onChange: (state) => {
         windows.emit('devices', state);
         shared?.publish();
         orders?.changed();
@@ -158,7 +159,7 @@ function start(): void {
             hub.wake(terminal);
             return terminal;
         },
-        abilities: () => ({ unreal: unrealVersions(), hasSimulator: hub.snapshot().simulators.length > 0 }),
+        abilities: () => ({ unreal: unrealVersions(), hasSimulator: hub.snapshot().simulators.length > 0, asking: claudeAsking(hub.store.settings.claudeArgs).how }),
         isUnreal: isUnrealProject,
         onOrder: (order) => notices.order(order),
     });

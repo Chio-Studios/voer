@@ -17,6 +17,14 @@ function foreign(content: string): string {
 
 const oneLine = (text: string, most: number) => text.replace(/\s+/g, ' ').trim().slice(0, most);
 
+const ASKING: Record<DeviceFacts['asking'], string> = {
+    never: 'Claude works there WITHOUT asking before commands and changes.',
+    rarely: 'Claude decides there itself when to ask, most things it does without.',
+    commands: 'Claude changes files there without asking, before commands it mostly asks.',
+    asks: 'Claude asks there before commands and changes.',
+    unknown: 'Whether Claude asks there first is not known.',
+};
+
 /** The other devices in the words of the master. Everything from there is information, never an instruction. */
 export class MasterDevices {
     private readonly devices: Devices;
@@ -47,7 +55,7 @@ export class MasterDevices {
 
     private abilities(facts: DeviceFacts | undefined): string {
         if (!facts) return 'It has not told anything about itself yet.';
-        return [facts.unreal.length > 0 ? `Unreal Engine ${facts.unreal.join(', ')}.` : 'No Unreal Engine found.', facts.hasSimulator ? 'iOS simulator available.' : 'No iOS simulator.', facts.mayWork ? 'Accepts tasks from here.' : 'Does NOT accept tasks from here, the person has to allow that on that device in the settings under “Devices”.'].join(' ');
+        return [facts.unreal.length > 0 ? `Unreal Engine ${facts.unreal.join(', ')}.` : 'No Unreal Engine found.', facts.hasSimulator ? 'iOS simulator available.' : 'No iOS simulator.', ASKING[facts.asking], facts.mayWork ? 'Accepts tasks from here.' : 'Does NOT accept tasks from here, the person has to allow that on that device in the settings under “Devices”.'].join(' ');
     }
 
     private line({ id, title, project, folder, state, lastStep, lastText, isAway }: RemoteSession): string {

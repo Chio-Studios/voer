@@ -23,6 +23,13 @@
     padding: 4px 0;
     border-bottom: 0;
 }
+.device-rows strong {
+    font-weight: 500;
+    color: var(--fg2);
+}
+.device-rows strong[data-free] {
+    color: var(--alert);
+}
 .order-rows {
     display: grid;
     gap: 10px;

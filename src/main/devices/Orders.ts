@@ -16,6 +16,7 @@ const MOST_AT_ONCE = 30;
 const AT_ONCE = 600_000;
 /** Starting a session over there takes a moment. */
 const ANSWER_TAKES = 20_000;
+const ASKING: DeviceFacts['asking'][] = ['never', 'rarely', 'commands', 'asks', 'unknown'];
 const ID = /^[\w-]{1,80}$/;
 const REFUSALS: OrderRefusal[] = ['forbidden', 'empty', 'gone', 'asks', 'outside', 'typing', 'open', 'project', 'many', 'failed', 'unsure', 'away'];
 
@@ -28,7 +29,7 @@ export interface OrderAccess {
     wake: (terminal: OpenTerminal) => void;
     /** Starts Claude in this project, with an empty input. */
     start: (project: string) => OpenTerminal;
-    abilities: () => Pick<DeviceFacts, 'unreal' | 'hasSimulator'>;
+    abilities: () => Pick<DeviceFacts, 'unreal' | 'hasSimulator' | 'asking'>;
     isUnreal: (project: string) => boolean;
     onOrder: (order: Order) => void;
 }
@@ -41,6 +42,7 @@ function readProjects(value: unknown): SharedProject[] {
 const readFacts = (body: Fields): DeviceFacts => ({
     unreal: Array.isArray(body.unreal) ? body.unreal.filter((version) => typeof version === 'string' && /^\d+\.\d+$/.test(version)).slice(0, 20) : [],
     hasSimulator: body.hasSimulator === true,
+    asking: ASKING.find((known) => known === body.asking) ?? 'unknown',
     projects: readProjects(body.projects),
     mayWork: body.mayWork === true,
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { TLSSocket } from 'node:tls';
-import type { Device, DeviceFacts, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
+import type { ClaudeAsking, Device, DeviceFacts, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
 import { system } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
@@ -42,6 +42,7 @@ export interface DeviceTopic {
 interface DevicesOptions {
     store: DeviceStore;
     onChange: (state: DevicesState) => void;
+    asking?: () => ClaudeAsking;
     times?: DeviceTimes;
     /** Tests stay on their own computer. */
     host?: string;
@@ -51,6 +52,7 @@ interface DevicesOptions {
 export class Devices {
     private readonly store: DeviceStore;
     private readonly onChange: (state: DevicesState) => void;
+    private readonly asking: () => ClaudeAsking;
     private readonly times: DeviceTimes;
     private readonly host: string;
     private identity: Identity | undefined;
@@ -81,9 +83,10 @@ export class Devices {
         },
     };
 
-    constructor({ store, onChange, times = DEVICE_TIMES, host = '0.0.0.0' }: DevicesOptions) {
+    constructor({ store, onChange, asking = () => ({ how: 'unknown', from: 'claude' }), times = DEVICE_TIMES, host = '0.0.0.0' }: DevicesOptions) {
         this.store = store;
         this.onChange = onChange;
+        this.asking = asking;
         this.times = times;
         this.host = host;
     }
@@ -107,7 +110,7 @@ export class Devices {
 
     /** Two devices never look the same here, otherwise one could pass for the other. */
     private ownName(id: string, name: string): string {
-        const isTaken = this.store.devices.some((device) => device.id !== id && device.name.toLowerCase() === name.toLowerCase());
+        const isTaken = [{ id: this.own, name: this.store.name }, ...this.store.devices].some((device) => device.id !== id && device.name.toLowerCase() === name.toLowerCase());
         return isTaken ? `${name} (${id.slice(0, 6)})` : name;
     }
 
@@ -134,6 +137,7 @@ export class Devices {
             name: store.name,
             addresses: listener ? ownAddresses().map((host) => placeText({ host, port: listener.port })) : [],
             devices: store.devices.map((device) => this.describe(device)).sort((a, b) => a.name.localeCompare(b.name)),
+            asking: this.asking(),
             pairing,
             pairingEnd,
             problem: problem ?? (store.isSaved ? null : 'save'),

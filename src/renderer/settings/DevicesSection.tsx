@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Device, DevicesState, DeviceTest, Order } from '../../shared/devices.ts';
+import type { ClaudeAsking, Device, DevicesState, DeviceTest, Order } from '../../shared/devices.ts';
 import { system } from '../../shared/platform.ts';
 import { attempt } from '../lib/actions.ts';
 import { api, errorText } from '../lib/api.ts';
@@ -23,12 +23,21 @@ function factsText({ facts }: Device): string {
     return [facts.unreal.length > 0 && t.devices.unreal(facts.unreal.join(', ')), facts.hasSimulator && t.devices.simulator, t.devices.projectCount(facts.projects.length), facts.mayWork && t.devices.acceptsHere].filter(Boolean).join(', ');
 }
 
-/** What Claude Code calls it when it no longer asks before it does something. */
-const NO_QUESTIONS = ['--dangerously-skip-permissions', 'bypassPermissions'];
-
-function WorkSwitch({ device }: { device: Device }) {
-    const asksNothing = useStore((state) => state.data.settings.claudeArgs.some((entry) => NO_QUESTIONS.some((flag) => entry.includes(flag))));
-    return <Switch title={t.devices.mayWork(device.name)} note={asksNothing ? `${t.devices.mayWorkNote} ${t.devices.mayWorkNoQuestions}` : t.devices.mayWorkNote} isOn={device.mayWork} onChange={(isAllowed) => void attempt(() => api.request('allowDevice', device.id, isAllowed))} />;
+/** Says plainly how freely Claude works here, because that is what the other device gets. */
+function WorkSwitch({ device, asking }: { device: Device; asking: ClaudeAsking }) {
+    const how = asking.how === 'never' ? `${t.devices.asking.never} ${t.devices.askingFrom[asking.from]}` : t.devices.asking[asking.how];
+    return (
+        <Switch
+            title={t.devices.mayWork(device.name)}
+            note={
+                <>
+                    {t.devices.mayWorkNote} <strong data-free={asking.how === 'never' || undefined}>{how}</strong>
+                </>
+            }
+            isOn={device.mayWork}
+            onChange={(isAllowed) => void attempt(() => api.request('allowDevice', device.id, isAllowed))}
+        />
+    );
 }
 
 const SHOWN_ORDERS = 30;
@@ -65,7 +74,7 @@ function resultText({ thereMs, backMs, events, expected }: DeviceTest): string {
     return events === expected ? t.devices.testResult(whole(thereMs), whole(backMs)) : t.devices.testIncomplete(events, expected);
 }
 
-function DeviceRow({ device }: { device: Device }) {
+function DeviceRow({ device, asking }: { device: Device; asking: ClaudeAsking }) {
     const [result, setResult] = useState('');
     const [isTesting, setTesting] = useState(false);
     const isConnected = device.state === 'connected';
@@ -88,18 +97,18 @@ function DeviceRow({ device }: { device: Device }) {
                 {t.devices.test}
             </Button>
             <ConfirmButton icon="trash" label={t.devices.unpair} question={t.devices.unpairSure} onConfirm={() => void attempt(() => api.request('unpairDevice', device.id))} />
-            {device.state !== 'ended' && <WorkSwitch device={device} />}
+            {device.state !== 'ended' && <WorkSwitch device={device} asking={asking} />}
         </li>
     );
 }
 
-function DeviceRows({ devices }: { devices: Device[] }) {
+function DeviceRows({ devices, asking }: { devices: Device[]; asking: ClaudeAsking }) {
     return (
         <Field title={t.devices.pairedDevices} note={devices.length === 0 ? t.devices.noDevices : undefined} isWide>
             {devices.length > 0 && (
                 <ul className="device-rows">
                     {devices.map((device) => (
-                        <DeviceRow key={device.id} device={device} />
+                        <DeviceRow key={device.id} device={device} asking={asking} />
                     ))}
                 </ul>
             )}
@@ -172,7 +181,7 @@ export function DevicesSection() {
     // Stays when an attempt fails, so that nobody has to type it again.
     const [address, setAddress] = useState('');
     if (!state) return null;
-    const { isOn, name, addresses, devices, pairing, pairingEnd, problem } = state;
+    const { isOn, name, addresses, devices, pairing, pairingEnd, problem, asking } = state;
     const isReady = isOn && problem !== 'port' && problem !== 'key';
     return (
         <>
@@ -189,7 +198,7 @@ export function DevicesSection() {
             )}
             {(isOn || devices.length > 0) && (
                 <>
-                    <DeviceRows devices={devices} />
+                    <DeviceRows devices={devices} asking={asking} />
                     <OrderRows />
                 </>
             )}

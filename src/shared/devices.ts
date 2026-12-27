@@ -28,12 +28,20 @@ export type Pairing = { phase: 'open'; until: number } | { phase: 'connecting' }
 /** `found`: was paired already and is connected again. */
 export type PairingEnd = 'paired' | 'found' | 'cancelled' | 'late' | 'broken' | 'unreachable' | 'refused' | 'self';
 
+/** How freely Claude works on a computer. `from`: where that is set, in Vör or in Claude Code itself. */
+export interface ClaudeAsking {
+    how: 'never' | 'rarely' | 'commands' | 'asks' | 'unknown';
+    from: 'voer' | 'claude';
+}
+
 export interface DevicesState {
     isOn: boolean;
     name: string;
     /** Addresses of this computer in the local network, with port. */
     addresses: string[];
     devices: Device[];
+    /** Applies to tasks from other devices exactly as to those typed here. */
+    asking: ClaudeAsking;
     pairing: Pairing | null;
     /** How the last attempt ended. */
     pairingEnd: PairingEnd | null;
@@ -86,6 +94,8 @@ export interface DeviceFacts {
     unreal: string[];
     hasSimulator: boolean;
     projects: SharedProject[];
+    /** How freely Claude works over there. */
+    asking: ClaudeAsking['how'];
     /** This computer may give tasks to Claude over there. */
     mayWork: boolean;
 }
