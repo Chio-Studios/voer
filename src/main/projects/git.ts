@@ -23,7 +23,7 @@ const roots = new Map<string, string | undefined>();
 export function repoOf(dir: string): string | undefined {
     const known = roots.get(dir);
     if (known) return known;
-    let current = dir;
+    let current = platform.files.native(dir);
     while (!existsSync(join(current, '.git'))) {
         const parent = dirname(current);
         if (parent === current) return undefined;

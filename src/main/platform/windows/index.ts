@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import { win32 } from 'node:path';
 import { APP_NAME } from '../../../shared/product.ts';
@@ -10,8 +11,36 @@ import { stopHelper } from './helper.ts';
 import { folders, isServer, list, listeners, load } from './processes.ts';
 import { programs, shell } from './shell.ts';
 
-/** Git writes `C:/x`, Windows `C:\x`, and some programs a small letter for the drive. Everything else stays as it is. */
-export const nativePath = (path: string) => (/^[A-Za-z]:[\\/]/.test(path) ? win32.normalize(path).replace(/^[a-z]/, (drive) => drive.toUpperCase()).replace(/(?<=[^:])\\$/, '') : path);
+/** Git writes `C:/x`, Windows `C:\x`, and some programs a small letter for the drive. */
+const tidy = (path: string) => (/^[A-Za-z]:[\\/]/.test(path) ? win32.normalize(path).replace(/^[a-z]/, (drive) => drive.toUpperCase()).replace(/(?<=[^:])\\$/, '') : path);
+
+const spelled = new Map<string, string>();
+
+function readSpelling(path: string): string | undefined {
+    try {
+        return realpathSync.native(path);
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The one spelling of a path. Windows finds `e:/projects` under `E:\\Projects` as well, but for us these would be two projects.
+ * What leads somewhere else through a link keeps its own name.
+ */
+export function nativePath(path: string, onDisk: (path: string) => string | undefined = readSpelling): string {
+    const plain = tidy(path);
+    if (!/^[A-Z]:\\/.test(plain)) return path;
+    const known = spelled.get(plain);
+    if (known) return known;
+    const found = onDisk(plain);
+    // What does not exist yet may get its spelling later.
+    if (!found) return plain;
+    const right = tidy(found);
+    const result = right.toLowerCase() === plain.toLowerCase() ? right : plain;
+    spelled.set(plain, result);
+    return result;
+}
 
 async function sizeOf(path: string): Promise<number> {
     const entries = await readdir(path, { withFileTypes: true }).catch(() => []);
@@ -43,7 +72,7 @@ export const windows: Platform = {
     programs,
     shell,
     processes: { list, load, listeners, folders, isServer, stop: stopHelper },
-    files: { sizeOf, disks, native: nativePath },
+    files: { sizeOf, disks, native: (path) => nativePath(path) },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,
     // With a terminal Windows also ends what runs in it. Programs with a window of their own belong to the person.

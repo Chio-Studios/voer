@@ -154,3 +154,13 @@ test('Windows: every fixed drive, first the one with the start folder', () => {
     assert.deepEqual(disks.map(({ name }) => name), ['E:', 'C:', 'D:']);
     assert.deepEqual(disks.map((disk) => diskLevel(disk).isTight), [false, true, false]);
 });
+
+test('Windows: one project has one path, however it is written', () => {
+    const real = 'E:\\Projects\\chio\\game';
+    const onDisk = (path: string) => (path.toLowerCase() === real.toLowerCase() ? real : undefined);
+    const ways = ['E:/Projects/chio/game', 'e:\\projects\\chio\\game', 'E:\\PROJECTS/chio\\game\\', 'e:/Projects/other/../chio/game'];
+    assert.deepEqual([...new Set(ways.map((path) => nativePath(path, onDisk)))], [real]);
+    assert.equal(nativePath('e:/new/folder', onDisk), 'E:\\new\\folder');
+    assert.equal(nativePath('D:\\link', () => 'E:\\somewhere'), 'D:\\link');
+    assert.equal(nativePath('E:/', () => 'E:\\'), 'E:\\');
+});

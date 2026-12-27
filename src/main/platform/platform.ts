@@ -88,7 +88,7 @@ export interface Platform {
         sizeOf: (path: string) => Promise<number>;
         /** The disks to show, the one with this folder first. */
         disks: (folder: string) => Promise<Disk[]>;
-        /** Git and Claude Code don't always spell a path the way the system does. */
+        /** The one spelling of a path, whoever it comes from: Git, Claude Code, a transcript or the settings. */
         native: (path: string) => string;
     };
     editors: {

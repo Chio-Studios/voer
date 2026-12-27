@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson } from '../lib/json-file.ts';
 import { isFields } from '../lib/fields.ts';
+import { platform } from '../platform/index.ts';
 
 export interface LiveSession {
     pid: number;
@@ -32,7 +33,7 @@ export function liveSessions(folder: string): LiveSession[] {
     return names.flatMap((name) => {
         const entry = readJson(join(folder, name));
         if (!isFields(entry) || typeof entry.pid !== 'number' || typeof entry.sessionId !== 'string' || !isRunning(entry.pid)) return [];
-        return [{ pid: entry.pid, sessionId: entry.sessionId, status: String(entry.status ?? ''), name: String(entry.name ?? ''), cwd: String(entry.cwd ?? ''), version: String(entry.version ?? '') }];
+        return [{ pid: entry.pid, sessionId: entry.sessionId, status: String(entry.status ?? ''), name: String(entry.name ?? ''), cwd: platform.files.native(String(entry.cwd ?? '')), version: String(entry.version ?? '') }];
     });
 }
 

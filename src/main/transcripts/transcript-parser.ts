@@ -304,11 +304,11 @@ export class TranscriptParser {
         if (tool === 'TaskStop' && text(input.task_id)) this.openStops.set(id, text(input.task_id));
         this.waiting.start(tool, id, input, at);
 
-        const path = text(input.file_path);
+        const path = platform.files.native(text(input.file_path));
         if (isAbsolute(path)) this.dirs.set(dirname(path), this.tick);
         if (!this.detailed) return;
 
-        const changed = path || text(input.notebook_path);
+        const changed = path || platform.files.native(text(input.notebook_path));
         if (kind === 1 && changed) this.edited.add(changed);
         if (REMOVES.test(text(input.command))) this.removals.push(text(input.command));
         for (const match of `${text(input.command)} ${text(input.url)} ${JSON.stringify(input.actions ?? '')}`.matchAll(PORT)) this.ports.set(Number(match[1]), this.tick);

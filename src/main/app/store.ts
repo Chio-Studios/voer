@@ -10,6 +10,7 @@ import { WIDGET_KINDS, type WidgetEntry, type WidgetKind } from '../../shared/wi
 import type { SavedTerminal } from '../claude/terminals.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 import { isFields } from '../lib/fields.ts';
+import { platform } from '../platform/index.ts';
 import { PRODUCT } from '../../shared/product.ts';
 
 export interface Rectangle {
@@ -127,6 +128,8 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const strings = (value: unknown, fallback: string[]) => (Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? value : fallback);
 
+const folders = (value: unknown, fallback: string[]) => [...new Set(strings(value, fallback).map(platform.files.native))];
+
 const TEXT_SCALE = [0.8, 2] as const;
 const AWAY_MINUTES = [5, 240] as const;
 const TERMINAL_SIZE = [9, 28] as const;
@@ -150,9 +153,9 @@ export function readSettings(value: unknown): Settings {
         fewColors: value.fewColors === true,
         appIcon: isAppIcon(value.appIcon) ? value.appIcon : base.appIcon,
         sound: typeof value.sound === 'boolean' ? value.sound : base.sound,
-        workspace: typeof value.workspace === 'string' && existsSync(value.workspace) ? value.workspace : base.workspace,
-        projectRoots: strings(value.projectRoots, base.projectRoots),
-        knowledgeRoots: strings(value.knowledgeRoots, base.knowledgeRoots),
+        workspace: typeof value.workspace === 'string' && existsSync(value.workspace) ? platform.files.native(value.workspace) : base.workspace,
+        projectRoots: folders(value.projectRoots, base.projectRoots),
+        knowledgeRoots: folders(value.knowledgeRoots, base.knowledgeRoots),
         hiddenFolders: strings(value.hiddenFolders, base.hiddenFolders),
         claudeArgs: strings(value.claudeArgs, base.claudeArgs),
         ownStatusLine: typeof value.ownStatusLine === 'boolean' ? value.ownStatusLine : base.ownStatusLine,
@@ -195,7 +198,7 @@ function readTerminals(value: unknown): SavedTerminal[] {
     const claude = new Set(value.filter(isFields).filter((entry) => entry.kind === 'claude').map((entry) => entry.id));
     return value.filter(isFields).flatMap((entry) => {
         if (typeof entry.id !== 'string' || typeof entry.cwd !== 'string' || (entry.kind !== 'claude' && entry.kind !== 'shell')) return [];
-        return [{ id: entry.id, kind: entry.kind, cwd: entry.cwd, title: String(entry.title ?? ''), running: false, ...(typeof entry.project === 'string' ? { project: entry.project } : {}), ...(typeof entry.belongsTo === 'string' && entry.kind === 'shell' && claude.has(entry.belongsTo) ? { belongsTo: entry.belongsTo } : {}), ...(entry.role === 'master' ? { role: 'master' as const } : {}), ...(typeof entry.sessionId === 'string' ? { sessionId: entry.sessionId } : {}), ...(typeof entry.draft === 'string' && entry.kind === 'claude' ? { draft: entry.draft } : {}) }];
+        return [{ id: entry.id, kind: entry.kind, cwd: platform.files.native(entry.cwd), title: String(entry.title ?? ''), running: false, ...(typeof entry.project === 'string' ? { project: platform.files.native(entry.project) } : {}), ...(typeof entry.belongsTo === 'string' && entry.kind === 'shell' && claude.has(entry.belongsTo) ? { belongsTo: entry.belongsTo } : {}), ...(entry.role === 'master' ? { role: 'master' as const } : {}), ...(typeof entry.sessionId === 'string' ? { sessionId: entry.sessionId } : {}), ...(typeof entry.draft === 'string' && entry.kind === 'claude' ? { draft: entry.draft } : {}) }];
     });
 }
 

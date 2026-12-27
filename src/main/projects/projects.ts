@@ -34,8 +34,8 @@ export function worktreesOf(repo: string): string[] {
 
 /** All repos below the configured folders, plus every one a session has worked in. */
 export function findRepositories(roots: string[], fromSessions: string[]): string[] {
-    const found = new Set(fromSessions.filter((path) => existsSync(path)));
-    for (const root of roots) repositories(root, DEPTH, found);
+    const found = new Set(fromSessions.map(platform.files.native).filter((path) => existsSync(path)));
+    for (const root of roots) repositories(platform.files.native(root), DEPTH, found);
     for (const repo of [...found]) for (const path of worktreesOf(repo)) found.add(path);
     return [...found];
 }
