@@ -5,9 +5,10 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { bringForward } from '../src/main/app/front.ts';
-import { endLeftovers, hasOwnGroup, pickLeftovers, sameGroup } from '../src/main/app/leftovers.ts';
+import { endLeftovers } from '../src/main/app/leftovers.ts';
+import { hasOwnGroup, pickLeftovers, sameGroup } from '../src/main/platform/mac/leftovers.ts';
 import { readOutcome, readPlan, stopApp, swap, SWAP_ARGUMENT, type SwapPlan, type SwapSteps } from '../src/main/app/swap.ts';
-import { parseProcesses } from '../src/main/system/processes.ts';
+import { parseProcesses } from '../src/main/platform/mac/processes.ts';
 
 let folder = '';
 const started: ChildProcess[] = [];

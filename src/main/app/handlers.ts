@@ -14,9 +14,9 @@ import { readTaskBoards, setBoardStatus } from '../github/github-write.ts';
 import { readRepoLabels } from '../github/issues.ts';
 import type { Hub } from '../hub/Hub.ts';
 import { loadLoginPath } from '../lib/tools.ts';
+import { platform } from '../platform/index.ts';
 import { previewPage } from '../preview/preview-page.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
-import { openEditor } from '../projects/editors.ts';
 import { folderSize, readProjectDisk } from '../projects/project-disk.ts';
 import { readPushCommits } from '../projects/push.ts';
 import { diffOverview, filePatch } from '../projects/git.ts';
@@ -159,7 +159,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk }: HandlerP
         openInEditor: async (path, line) => {
             const full = resolve(path);
             if (!full.startsWith(hub.snapshot().home + sep)) throw new Error(t.app.onlyFilesInYourOwn);
-            await openEditor(hub.store.settings.editor, full, line).catch(() => shell.showItemInFolder(full));
+            await platform.editors.open(hub.store.settings.editor, full, line).catch(() => shell.showItemInFolder(full));
         },
         about: () => readAbout(app.getAppPath(), app.getVersion()),
         showLicenses: () => shell.showItemInFolder(licenseFolder(app.getAppPath())),

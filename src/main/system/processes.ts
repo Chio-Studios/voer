@@ -1,4 +1,4 @@
-import { run } from '../lib/run.ts';
+import { platform } from '../platform/index.ts';
 
 export interface ProcessInfo {
     pid: number;
@@ -7,22 +7,7 @@ export interface ProcessInfo {
     command: string;
 }
 
-/** Running time from `ps`: `[[days-]hours:]minutes:seconds`. */
-export function elapsedSeconds(text: string): number {
-    const [, days = '0', rest = '0'] = /^(?:(\d+)-)?(.*)$/.exec(text) ?? [];
-    return rest.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) + Number(days) * 86_400;
-}
-
-export function parseProcesses(output: string): Map<number, ProcessInfo> {
-    const found = new Map<number, ProcessInfo>();
-    for (const line of output.split('\n')) {
-        const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
-        if (match) found.set(Number(match[1]), { pid: Number(match[1]), ppid: Number(match[2]), seconds: elapsedSeconds(match[3] ?? ''), command: match[4] ?? '' });
-    }
-    return found;
-}
-
-export const readProcesses = async () => parseProcesses(await run('/bin/ps', ['-axo', 'pid=,ppid=,etime=,command=']));
+export const readProcesses = () => platform.processes.list();
 
 const WRAPPER = /shell-snapshots\/[\s\S]*?&& (?:\\builtin )?eval '([\s\S]*)' (?:\\)?< ?\/dev\/null/;
 

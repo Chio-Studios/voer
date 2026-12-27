@@ -1,4 +1,4 @@
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { app, dialog, ipcMain, Menu, powerMonitor, type BrowserWindow } from 'electron';
 import { readAppInfo } from './app/bundle.ts';
 import { AwayWatch } from './away/AwayWatch.ts';
@@ -7,7 +7,7 @@ import { checkApp } from './app/downloads.ts';
 import { createDesk } from './app/desk.ts';
 import { connect } from './app/handlers.ts';
 import { applyMoves, currentPath, knownMoves, loadMoves } from './app/moves.ts';
-import { endLeftovers, leftoverSteps } from './app/leftovers.ts';
+import { endLeftovers } from './app/leftovers.ts';
 import { Notices } from './app/notices.ts';
 import { Secrets } from './app/secrets.ts';
 import { showDockIcon } from './app/dock-icon.ts';
@@ -16,6 +16,7 @@ import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
 import { devUrl, Windows } from './app/windows.ts';
 import { FocusSession } from './focus/focus-session.ts';
 import { Hub } from './hub/Hub.ts';
+import { platform } from './platform/index.ts';
 import { APP_NAME, PRODUCT } from '../shared/product.ts';
 import { t } from '../texts/index.ts';
 
@@ -121,7 +122,7 @@ function start(): void {
     app.on('activate', comeForward);
     const finish = async () => {
         if (focus.needsRelease) await focus.release();
-        const steps = leftoverSteps(`${dirname(dirname(app.getPath('exe')))}/`);
+        const steps = platform.app.leftovers(app.getPath('exe'));
         // Looked up before, because whoever loses its parent afterwards is harder to find.
         await steps.look().catch(() => []);
         desk.stop();

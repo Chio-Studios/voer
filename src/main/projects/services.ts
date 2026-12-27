@@ -2,42 +2,8 @@ import { homedir } from 'node:os';
 import type { Service } from '../../shared/types.ts';
 import { repoOf } from './git.ts';
 import type { ProcessInfo } from '../system/processes.ts';
-import { run } from '../lib/run.ts';
-
-const LSOF = '/usr/sbin/lsof';
-
-interface Listener {
-    pid: number;
-    command: string;
-    port: number;
-}
-
-/** Output of `lsof -F pcn`: per process `p` and `c`, below it one `n` line per address. */
-export function parseListeners(output: string): Listener[] {
-    const found = new Map<number, Listener>();
-    let pid = 0;
-    let command = '';
-    for (const line of output.split('\n')) {
-        const value = line.slice(1);
-        if (line[0] === 'p') pid = Number(value);
-        else if (line[0] === 'c') command = value;
-        else if (line[0] === 'n') {
-            const port = Number(/:(\d+)$/.exec(value)?.[1] ?? 0);
-            if (port >= 1024 && !found.has(port)) found.set(port, { pid, command, port });
-        }
-    }
-    return [...found.values()];
-}
-
-export function parseFolders(output: string): Map<number, string> {
-    const folders = new Map<number, string>();
-    let pid = 0;
-    for (const line of output.split('\n')) {
-        if (line[0] === 'p') pid = Number(line.slice(1));
-        else if (line[0] === 'n') folders.set(pid, line.slice(1));
-    }
-    return folders;
-}
+import { platform } from '../platform/index.ts';
+import type { Listener } from '../platform/platform.ts';
 
 interface Probe {
     title: string;
@@ -104,6 +70,8 @@ interface Surroundings {
     processes: Map<number, ProcessInfo>;
     /** Projects whose services count as dev servers. */
     projects: Set<string>;
+    /** Folders of our own terminals and of running sessions, by process. */
+    started?: Map<number, string>;
     now?: number;
     home?: string;
 }
@@ -117,17 +85,13 @@ export function isDevServer(repo: string, process: ProcessInfo | undefined, proj
 export const isClaude = (process: ProcessInfo | undefined) => process !== undefined && CLAUDE.test(process.command);
 
 /** Open ports of processes running from a folder in the person's home. */
-export async function readServices({ ownPid, processes, projects, now = Date.now(), home = homedir() }: Surroundings): Promise<Service[]> {
-    const listeners = parseListeners(await run(LSOF, ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pcn'], { accept: [1] })).filter((entry) => entry.pid !== ownPid && !isClaude(processes.get(entry.pid)));
+export async function readServices({ ownPid, processes, projects, started = new Map(), now = Date.now(), home = homedir() }: Surroundings): Promise<Service[]> {
+    const listeners = (await platform.processes.listeners()).filter((entry) => entry.pid !== ownPid && !isClaude(processes.get(entry.pid)));
     const open = new Set(listeners.map(keyOf));
     for (const key of seen.keys()) if (!open.has(key)) seen.delete(key);
     if (listeners.length === 0) return [];
-    const pids = [...new Set(listeners.map((entry) => entry.pid))].join(',');
-    const folders = parseFolders(await run(LSOF, ['-a', '-p', pids, '-d', 'cwd', '-F', 'pn'], { accept: [1] }));
-    const own = listeners.filter(({ pid }) => {
-        const folder = folders.get(pid) ?? '';
-        return folder.startsWith(`${home}/`) && !folder.startsWith(`${home}/Library/`);
-    });
+    const folders = await platform.processes.folders([...new Set(listeners.map((entry) => entry.pid))], { home, processes, projects, started });
+    const own = listeners.filter(({ pid }) => folders.has(pid));
     const services = await Promise.all(own.map(async (entry) => {
             const cwd = folders.get(entry.pid) ?? '';
             const repo = repoOf(cwd) ?? cwd;

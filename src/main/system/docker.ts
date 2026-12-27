@@ -2,6 +2,7 @@ import type { Container, DockerState } from '../../shared/widgets.ts';
 import { run } from '../lib/run.ts';
 import { findTool } from '../lib/tools.ts';
 import { isFields, textOf } from '../lib/fields.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 const UNITS: Record<string, number> = { B: 1, KIB: 1024, MIB: 1024 ** 2, GIB: 1024 ** 3, KB: 1000, MB: 1000 ** 2, GB: 1000 ** 3 };
@@ -54,6 +55,4 @@ export async function actDocker(ids: string[], action: DockerAction): Promise<vo
     await run(docker, [action, ...ids], { timeout: 60_000 });
 }
 
-export async function openDocker(): Promise<void> {
-    await run('open', ['-ga', 'Docker']);
-}
+export const openDocker = () => platform.openDocker();

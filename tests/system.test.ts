@@ -5,10 +5,12 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { explainGitHub, Problems } from '../src/main/app/problems.ts';
 import { readSettings as readWidgetSettings, Store } from '../src/main/app/store.ts';
-import { findTool, loginShell, mergePaths } from '../src/main/lib/tools.ts';
+import { findTool, mergePaths } from '../src/main/lib/tools.ts';
+import { parseLoad, parseMemory, parseSwap } from '../src/main/platform/mac/processes.ts';
+import { loginShell } from '../src/main/platform/mac/shell.ts';
 import { Cleanup, findFolders, parseDockerSize, removeFolder } from '../src/main/system/cleanup.ts';
 import { parseContainers, parseSize } from '../src/main/system/docker.ts';
-import { groupLoad, parseLoad, parseMemory, parseSwap } from '../src/main/system/system.ts';
+import { groupLoad } from '../src/main/system/system.ts';
 import type { SessionSummary } from '../src/shared/types.ts';
 
 let folder = '';

@@ -24,7 +24,7 @@ import { readServices } from '../projects/services.ts';
 import { claudeProblems, runningVersion } from '../claude/claude-check.ts';
 import { unreadableSessions } from '../claude/live-sessions.ts';
 import { Hints } from '../claude/hints.ts';
-import { worktreeHooks } from '../claude/worktree-hooks.ts';
+import { platform } from '../platform/index.ts';
 import { Master } from '../claude/master.ts';
 import { Relays } from '../claude/relay.ts';
 import { Team } from '../claude/team.ts';
@@ -32,8 +32,6 @@ import { awaitsTrust, isInProject, projectSettings, skillArgs } from '../claude/
 import { CLAUDE, HOME, Store } from '../app/store.ts';
 import { Simulators } from '../simulator/simulators.ts';
 import { readSkills } from '../claude/skills.ts';
-import { installedEditors } from '../projects/editors.ts';
-import { firstNameOfUser } from '../app/setup.ts';
 import { loadLoginPath } from '../lib/tools.ts';
 import { Commands } from '../widgets/commands.ts';
 import { heldBack, trustRepos } from '../lib/git-guard.ts';
@@ -94,7 +92,7 @@ const NO_GITHUB: GitHubState = { login: '', own: [], pulls: [], issues: [], boar
 const SIMULATORS_EVERY = 6000;
 
 function startSnapshot(settings: Settings, speech: Speech): Snapshot {
-    return { sessions: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: installedEditors(), ready: false };
+    return { sessions: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
 }
 
 export function hasTranscript(folder: string, sessionId: string): boolean {
@@ -303,7 +301,7 @@ export class Hub {
     }
 
     private get ownerName(): string {
-        return this.store.settings.ownerName || firstNameOfUser() || 'the person at the computer';
+        return this.store.settings.ownerName || platform.setup.firstName() || 'the person at the computer';
     }
 
     /** The notepads are in the knowledge folder, where Claude finds them too; without one, with the app's data. */
@@ -355,11 +353,12 @@ export class Hub {
     private claudeArgs(terminalId: string): string[] {
         const { settings } = this.store;
         const terminal = this.terminals.list().find((entry) => entry.id === terminalId);
-        const places = { claude: CLAUDE, data: this.folder, scratch: `/private/tmp/claude-${process.getuid?.() ?? 0}` };
+        const places = { claude: CLAUDE, data: this.folder, scratch: platform.claude.scratch() };
         const isBound = terminal !== undefined && isInProject(terminal, settings.workspace);
         // `configFor` assigns the key, the file for the hooks needs it.
         const config = this.mcp.configFor(terminalId);
-        const own = this.statusFiles.settings(settings.ownStatusLine ? originalStatusLine(CLAUDE) : '', { ...(isBound ? projectSettings(terminal.cwd, settings, places) : {}), hooks: worktreeHooks(this.mcp.hookFileFor(terminalId)) });
+        const callFile = this.mcp.hookFileFor(terminalId);
+        const own = this.statusFiles.settings(settings.ownStatusLine ? originalStatusLine(CLAUDE) : '', { ...(isBound ? projectSettings(terminal.cwd, settings, places) : {}), hooks: platform.claude.hooks(callFile) }, callFile);
         // `--add-dir` takes everything up to the next option, so it is never at the end.
         return [...(isBound ? skillArgs(settings.workspace, places) : []), '--mcp-config', config, '--settings', own, ...this.masterArgs(terminalId), ...settings.claudeArgs];
     }
@@ -451,7 +450,7 @@ export class Hub {
     /** Starts a dev server in its own terminal, where its output is shown too. */
     startDev(project: string, script: string): OpenTerminal {
         if (!devScripts(project).includes(script)) throw new Error(t.sessions.thisCommandDoesNotExist);
-        return this.terminals.create('shell', project, { project, title: `${projectName(project).name}: ${script}`, command: script });
+        return this.terminals.create('shell', project, { project, title: `${projectName(project).name}: ${script}`, command: platform.shell.typed(script) });
     }
 
     async stopService(pid: number, port: number): Promise<void> {
@@ -505,6 +504,7 @@ export class Hub {
         this.terminals.stopAll();
         this.mcp.stop();
         this.simulators.stop();
+        platform.processes.stop();
     }
 
     async refreshSimulators(): Promise<void> {
@@ -536,7 +536,8 @@ export class Hub {
     private readServices(processes: Awaited<ReturnType<typeof readProcesses>>): Promise<Service[]> {
         const { workspace } = this.store.settings;
         const projects = new Set(this.stand.current.projects.map((project) => project.path).filter((path) => path !== workspace));
-        return readServices({ ownPid: process.pid, processes, projects });
+        const started = new Map([...this.terminals.folders(), ...this.sessions.live.map(({ pid, cwd }): [number, string] => [pid, cwd])]);
+        return readServices({ ownPid: process.pid, processes, projects, started });
     }
 
     private async refreshServices(): Promise<void> {

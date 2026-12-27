@@ -1,9 +1,10 @@
+import type { StatsFs } from 'node:fs';
 import { statfs } from 'node:fs/promises';
 import { cpus, totalmem } from 'node:os';
 import type { LoadGroup, SystemLoad } from '../../shared/system.ts';
 import type { Service, SessionSummary } from '../../shared/types.ts';
 import type { LiveSession } from '../claude/live-sessions.ts';
-import { run } from '../lib/run.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 const SHOWN = 12;
@@ -15,22 +16,6 @@ export interface LoadProcess {
     cpu: number;
     command: string;
 }
-
-export function parseLoad(output: string): LoadProcess[] {
-    return output.split('\n').flatMap((line) => {
-        const [, pid, ppid, rss, cpu, command] = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+([\d.,]+)\s+(.*)$/.exec(line) ?? [];
-        return command === undefined ? [] : [{ pid: Number(pid), ppid: Number(ppid), memory: Number(rss) * 1024, cpu: Number(cpu?.replace(',', '.')), command }];
-    });
-}
-
-/** Used memory as in Activity Monitor: apps, wired and compressed, without the file cache. */
-export function parseMemory(vmStat: string): number {
-    const page = Number(/page size of (\d+)/.exec(vmStat)?.[1] ?? 16_384);
-    const pages = (name: string) => Number(new RegExp(`${name}:\\s+(\\d+)`).exec(vmStat)?.[1] ?? 0);
-    return (pages('Anonymous pages') - pages('Pages purgeable') + pages('Pages wired down') + pages('Pages occupied by compressor')) * page;
-}
-
-export const parseSwap = (text: string) => Number(/used = ([\d.,]+)M/.exec(text)?.[1]?.replace(',', '.') ?? 0) * 1024 * 1024;
 
 interface Known {
     live: LiveSession[];
@@ -77,17 +62,22 @@ export function groupLoad(processes: LoadProcess[], { live, sessions, services, 
     return [...new Set([...top('memory'), ...top('cpu')])].map((group) => ({ ...group, cpu: Math.round(group.cpu * 10) / 10 }));
 }
 
+async function readDisk(): Promise<StatsFs> {
+    const [first = '', ...others] = platform.files.disks;
+    return others.reduce((found, path) => found.catch(() => statfs(path)), statfs(first));
+}
+
 /** Load between two measurements; a single look would show the average since boot. */
 export class SystemReader {
     private last = this.times();
 
     async read(known: Omit<Known, 'cores'>): Promise<SystemLoad> {
-        const [processes, vmStat, swap, disk] = await Promise.all([run('/bin/ps', ['-axo', 'pid=,ppid=,rss=,pcpu=,command=']), run('/usr/bin/vm_stat', []), run('/usr/sbin/sysctl', ['-n', 'vm.swapusage']), statfs('/System/Volumes/Data').catch(() => statfs('/'))]);
+        const [{ processes, memoryUsed, swapUsed }, disk] = await Promise.all([platform.processes.load(), readDisk()]);
         const now = this.times();
         const total = now.total - this.last.total;
         const cpu = total > 0 ? 100 * (1 - (now.idle - this.last.idle) / total) : 0;
         this.last = now;
-        return { cpu: Math.round(cpu), memoryUsed: parseMemory(vmStat), memoryTotal: totalmem(), swapUsed: parseSwap(swap), diskFree: disk.bavail * disk.bsize, diskTotal: disk.blocks * disk.bsize, groups: groupLoad(parseLoad(processes), { ...known, cores: cpus().length }) };
+        return { cpu: Math.round(cpu), memoryUsed, memoryTotal: totalmem(), swapUsed, diskFree: disk.bavail * disk.bsize, diskTotal: disk.blocks * disk.bsize, groups: groupLoad(processes, { ...known, cores: cpus().length }) };
     }
 
     private times(): { idle: number; total: number } {

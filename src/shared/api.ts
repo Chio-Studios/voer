@@ -1,3 +1,4 @@
+import type { System } from './platform.ts';
 import type { AboutInfo } from './about.ts';
 import type { AwaySpan, SpanWork } from './away.ts';
 import type { DayPlan, DayReview } from './day.ts';
@@ -231,6 +232,7 @@ export interface Events {
 }
 
 export interface Bridge {
+    system: System;
     request<K extends RequestName>(name: K, ...args: Parameters<Requests[K]>): Promise<ReturnType<Requests[K]>>;
     on<K extends keyof Events>(name: K, listener: (payload: Events[K]) => void): () => void;
     write(terminalId: string, data: string): void;

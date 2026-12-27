@@ -1,6 +1,6 @@
 import type { Mail, MailState } from '../../shared/desk.ts';
 import { run } from '../lib/run.ts';
-import { loginShell } from '../lib/tools.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 const FRESH = 10 * 60_000;
@@ -34,7 +34,8 @@ export class Mails {
         const command = this.command();
         if (!command) return { isOn: false, mails: [], errors: [], at: 0 };
         if (!isForced && this.last?.command === command && Date.now() - this.last.state.at < FRESH) return this.last.state;
-        const output = await run(loginShell(), ['-lic', command], { timeout: 120_000 }).catch(() => {
+        const { file, args } = platform.shell.line(command);
+        const output = await run(file, args, { timeout: 120_000 }).catch(() => {
             throw new Error(t.app.theCommandForMailFailed);
         });
         const state = { isOn: true, ...parseMails(output), at: Date.now() };

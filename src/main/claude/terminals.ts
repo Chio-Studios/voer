@@ -6,7 +6,7 @@ import { spawn, type IPty } from 'node-pty';
 import type { OpenTerminal } from '../../shared/types.ts';
 import { APP_NAME } from '../../shared/product.ts';
 import { projectName } from '../projects/git.ts';
-import { loginShell } from '../lib/tools.ts';
+import { platform } from '../platform/index.ts';
 import { plainOutput } from './background.ts';
 import type { LiveSession } from './live-sessions.ts';
 import { locale, SpokenError, t } from '../../texts/index.ts';
@@ -129,6 +129,11 @@ export class Terminals {
         this.listeners.onChange();
     }
 
+    /** Where the running ones were started, by process. */
+    folders(): [pid: number, folder: string][] {
+        return [...this.entries.values()].flatMap(({ info, pty }) => (pty ? [[pty.pid, info.project ?? info.cwd] as [number, string]] : []));
+    }
+
     pidOf(id: string): number | undefined {
         return this.entries.get(id)?.pty?.pid;
     }
@@ -143,9 +148,8 @@ export class Terminals {
         }
         const { kind, cwd, sessionId } = entry.info;
         const claude = sessionId && this.hasTranscript(sessionId) ? ['--resume', sessionId] : ['--session-id', sessionId ?? randomUUID()];
-        // The login shell brings the PATH that an app started from the Finder does not have.
-        const args = kind === 'claude' ? ['-lic', 'exec claude "$@"', 'claude', ...claude, ...this.claudeArgs(id)] : ['-l'];
-        const pty = spawn(loginShell(), args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), cols, rows, env: environment() });
+        const { file, args } = kind === 'claude' ? platform.shell.claude([...claude, ...this.claudeArgs(id)]) : platform.shell.open();
+        const pty = spawn(file, args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), cols, rows, env: environment() });
         entry.pty = pty;
         entry.output = '';
         entry.isReady = false;

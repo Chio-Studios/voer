@@ -1,8 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Editor } from '../../shared/setup.ts';
-import { run } from '../lib/run.ts';
+import type { Editor } from '../../../shared/setup.ts';
+import { run } from '../../lib/run.ts';
 
 interface KnownEditor extends Editor {
     app: string;

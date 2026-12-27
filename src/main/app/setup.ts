@@ -1,26 +1,15 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SetupCheck } from '../../shared/setup.ts';
 import { isFields } from '../lib/fields.ts';
 import { run } from '../lib/run.ts';
-import { findTool, loginShell } from '../lib/tools.ts';
+import { findTool } from '../lib/tools.ts';
+import { platform } from '../platform/index.ts';
+import { features } from '../../shared/platform.ts';
 import { onDisk } from './store.ts';
 import { t } from '../../texts/index.ts';
 
 const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
-
-let ownFirstName: string | undefined;
-
-export function firstNameOfUser(): string {
-    if (ownFirstName !== undefined) return ownFirstName;
-    try {
-        ownFirstName = execFileSync('/usr/bin/id', ['-F'], { timeout: 2000 }).toString().trim().split(/\s+/)[0] ?? '';
-    } catch {
-        ownFirstName = '';
-    }
-    return ownFirstName;
-}
 
 const works = (command: string, args: string[]) => run(command, args, { timeout: 10_000 }).then(firstLine, () => undefined);
 const succeeds = (command: string, args: string[]) => run(command, args, { timeout: 10_000 }).then(() => true, () => false);
@@ -45,11 +34,12 @@ export function isSignedOut(output: string): boolean {
 }
 
 async function checkClaude(): Promise<SetupCheck> {
-    const check = await checkTool({ id: 'claude', title: 'Claude Code', isNeeded: true, why: t.app.withoutClaudeCodeNoSession, command: 'curl -fsSL https://claude.ai/install.sh | bash' });
+    const check = await checkTool({ id: 'claude', title: 'Claude Code', isNeeded: true, why: t.app.withoutClaudeCodeNoSession, command: platform.setup.install.claude });
     const path = findTool('claude');
     if (check.state !== 'ok' || !path) return check;
     // Through the login shell like every session, a key is often only in its profile.
-    const answer = await run(loginShell(), ['-lic', 'exec "$1" auth status', 'claude', path], { timeout: 10_000 }).catch((error: unknown) => (isFields(error) ? String(error.stdout ?? '') : ''));
+    const { file, args } = platform.shell.program(path, ['auth', 'status']);
+    const answer = await run(file, args, { timeout: 10_000 }).catch((error: unknown) => (isFields(error) ? String(error.stdout ?? '') : ''));
     return isSignedOut(answer) ? { ...check, state: 'incomplete', note: t.app.installedButNotSigned, command: 'claude auth login' } : check;
 }
 
@@ -63,13 +53,12 @@ export function makeFolders(home: string): { workspace: string; knowledge: strin
 
 async function checkGit(): Promise<SetupCheck> {
     const base = { id: 'git', title: 'Git', isNeeded: true };
-    const hasTools = (await works('/usr/bin/xcode-select', ['-p'])) !== undefined;
-    const version = hasTools ? await works('git', ['--version']) : undefined;
-    return version ? { ...base, state: 'ok', note: version, command: '' } : { ...base, state: 'missing', note: t.app.forProjectsDiffAndWorktrees, command: 'xcode-select --install' };
+    const version = (await platform.setup.hasGit()) ? await works('git', ['--version']) : undefined;
+    return version ? { ...base, state: 'ok', note: version, command: '' } : { ...base, state: 'missing', note: t.app.forProjectsDiffAndWorktrees, command: platform.setup.install.git };
 }
 
 async function checkGitHub(): Promise<SetupCheck> {
-    const check = await checkTool({ id: 'gh', title: 'GitHub', isNeeded: false, why: t.app.forIssuesPrsBuilds, command: 'brew install gh && gh auth login' });
+    const check = await checkTool({ id: 'gh', title: 'GitHub', isNeeded: false, why: t.app.forIssuesPrsBuilds, command: platform.setup.install.github });
     const path = findTool('gh');
     if (check.state !== 'ok' || !path) return check;
     const isLoggedIn = await succeeds(path, ['auth', 'token']);
@@ -81,7 +70,7 @@ export function checkSetup(): Promise<SetupCheck[]> {
         checkClaude(),
         checkGit(),
         checkGitHub(),
-        checkTool({ id: 'docker', title: 'Docker', isNeeded: false, why: t.app.onlyForTheDockerWidget, command: 'brew install --cask docker' }),
-        checkTool({ id: 'axe', title: 'axe', isNeeded: false, why: t.app.onlyForUsingTheIos, command: 'brew install cameroncooke/axe/axe' }),
+        checkTool({ id: 'docker', title: 'Docker', isNeeded: false, why: t.app.onlyForTheDockerWidget, command: platform.setup.install.docker }),
+        ...(features().simulator ? [checkTool({ id: 'axe', title: 'axe', isNeeded: false, why: t.app.onlyForUsingTheIos, command: 'brew install cameroncooke/axe/axe' })] : []),
     ]);
 }

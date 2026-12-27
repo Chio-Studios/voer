@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { movedThrough, type Move } from '../shared/moves.ts';
+import { systemOf } from '../shared/platform.ts';
 import type { Bridge } from '../shared/api.ts';
 
 /** The folders of projects may have moved while the app was closed, see `main/app/moves.ts`. */
@@ -21,6 +22,7 @@ function moveStorage(): void {
 moveStorage();
 
 const bridge: Bridge = {
+    system: systemOf(process.platform),
     request: (name, ...args) => ipcRenderer.invoke(name, ...args),
     on: (name, listener) => {
         const forward = (_event: unknown, payload: Parameters<typeof listener>[0]) => listener(payload);

@@ -6,6 +6,7 @@ import type { Project } from '../../shared/types.ts';
 import { mapLimited, run } from '../lib/run.ts';
 import { findTool } from '../lib/tools.ts';
 import { removeWorktree, whyKeep } from '../projects/worktrees.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 const DAY = 86_400_000;
@@ -53,10 +54,7 @@ export interface CleanupContext {
     isActive: (repo: string) => boolean;
 }
 
-export async function sizeOf(path: string): Promise<number> {
-    const output = await run('/usr/bin/du', ['-sk', path], { accept: [1], timeout: TIMEOUT }).catch(() => '');
-    return Number(/^\d+/.exec(output)?.[0] ?? 0) * 1024;
-}
+export const sizeOf = (path: string) => platform.files.sizeOf(path);
 
 /** Looks for matching folders without going into them, into symlinks or into other repos. */
 export function findFolders(repo: string, rules: Rule[] = RULES): { path: string; rule: Rule }[] {

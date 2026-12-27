@@ -2,6 +2,7 @@ import { closeSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
 import type { BackgroundShell, Service } from '../../shared/types.ts';
 import type { LiveSession } from './live-sessions.ts';
 import { descendants, shellCommand, type ProcessInfo } from '../system/processes.ts';
+import { platform } from '../platform/index.ts';
 import type { RawSummary } from '../transcripts/transcript-parser.ts';
 import { t } from '../../texts/index.ts';
 
@@ -52,7 +53,7 @@ export const plainOutput = (text: string) => text.replace(/\x1b\][^\x07\x1b]*(?:
 /** The end of the output, without color codes. Only files that Claude Code itself creates for its shells. */
 export function readOutput(path: string): string {
     const real = realpathSync(path);
-    if (!/^\/private\/tmp\/claude-\d+\/.+\/tasks\/[\w-]+\.output$/.test(real)) throw new Error(t.sessions.noOutputFileFromClaude);
+    if (!platform.claude.isOutput(real)) throw new Error(t.sessions.noOutputFileFromClaude);
     const { size } = statSync(real);
     const length = Math.min(size, TAIL);
     const data = Buffer.alloc(length);
