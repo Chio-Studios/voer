@@ -43,7 +43,7 @@ export const mac: Platform = {
     programs,
     shell,
     processes: { list, load, listeners, folders, isServer: () => true, stop: () => undefined },
-    files: { sizeOf, disks, native: (path) => path },
+    files: { sizeOf, disks, otherRoots: async () => [], native: (path) => path },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,
     app: { folderOf, leftovers: (executable) => leftoverSteps(`${dirname(dirname(executable))}/`) },

@@ -64,6 +64,35 @@ export function Checks({ title }: { title?: string }) {
     );
 }
 
+/** Only a suggestion: the folder becomes the start folder and its repos appear. */
+function Suggestions({ workspace }: { workspace: string }) {
+    const [found, setFound] = useState<string[]>([]);
+    const roots = useStore((state) => state.data.settings.projectRoots);
+    useEffect(() => {
+        let isCurrent = true;
+        void attempt(() => api.request('suggestedFolders')).then((folders) => isCurrent && setFound(folders ?? []));
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
+    const open = found.filter((folder) => folder !== workspace);
+    if (open.length === 0) return null;
+    return (
+        <Field title={t.settings.foundOnOtherDrives} note={t.settings.foundOnOtherDrivesNote}>
+            <ul className="folder-list">
+                {open.map((folder) => (
+                    <li key={folder}>
+                        <code>{folder}</code>
+                        <Button icon="check" onClick={() => save({ workspace: folder, projectRoots: [...new Set([...roots, folder])] })}>
+                            {t.settings.useThis}
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+        </Field>
+    );
+}
+
 export function FolderFields() {
     const settings = useStore((state) => state.data.settings);
     const home = useStore((state) => state.data.home);
@@ -86,6 +115,7 @@ export function FolderFields() {
                     {t.settings.change}
                 </Button>
             </Field>
+            <Suggestions workspace={settings.workspace} />
             <FolderList title={t.settings.projects} note={t.settings.allGitReposBelowAppear} folders={settings.projectRoots} onChange={(projectRoots) => save({ projectRoots })} />
             <FolderList title={t.settings.knowledge} note={t.settings.foldersWithMarkdownNotes} folders={settings.knowledgeRoots} onChange={(knowledgeRoots) => save({ knowledgeRoots })} />
             <TextField title={t.settings.hiddenNoteFolders} note={t.settings.namesSeparatedByCommas} value={settings.hiddenFolders.join(', ')} onSave={(text) => save({ hiddenFolders: text.split(',').map((name) => name.trim()).filter(Boolean) })} />

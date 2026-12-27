@@ -88,6 +88,8 @@ export interface Platform {
         sizeOf: (path: string) => Promise<number>;
         /** The disks to show, the one with this folder first. */
         disks: (folder: string) => Promise<Disk[]>;
+        /** The other fixed drives, where projects may be as well. Empty where everything is in the home folder. */
+        otherRoots: () => Promise<string[]>;
         /** The one spelling of a path, whoever it comes from: Git, Claude Code, a transcript or the settings. */
         native: (path: string) => string;
     };

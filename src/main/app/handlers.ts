@@ -28,7 +28,7 @@ import type { createDesk } from './desk.ts';
 import { createKnown } from './known.ts';
 import type { Notices } from './notices.ts';
 import { checkSetup, makeFolders } from './setup.ts';
-import { HOME } from './store.ts';
+import { foldersOn, HOME } from './store.ts';
 import { capturePreview, saveImage, simulatorPicture, thumbnail } from './shots.ts';
 import type { Windows } from './windows.ts';
 import { features } from '../../shared/platform.ts';
@@ -214,6 +214,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk }: HandlerP
             const { workspace, knowledge } = makeFolders(HOME);
             hub.saveSettings({ workspace, projectRoots: [...new Set([...projectRoots, workspace])], knowledgeRoots: [...new Set([knowledge, ...knowledgeRoots])] });
         },
+        suggestedFolders: async () => foldersOn(await platform.files.otherRoots()),
         finishSetup: () => hub.finishSetup(),
         findCleanup: () => hub.cleanup.find(),
         removeCleanup: (id) => hub.cleanup.remove(id),

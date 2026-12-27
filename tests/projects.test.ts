@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { isSignedOut, makeFolders } from '../src/main/app/setup.ts';
-import { startFolder } from '../src/main/app/store.ts';
+import { foldersOn, startFolder } from '../src/main/app/store.ts';
 import { padFolder } from '../src/main/widgets/pads.ts';
 import type { AddressInfo } from 'node:net';
 import assert from 'node:assert/strict';
@@ -305,4 +305,11 @@ test('Notepads: in the first knowledge folder, never in the memory of Claude', (
 test('First start: only a clear answer means signed out', () => {
     const answer = (loggedIn: boolean, apiProvider = 'firstParty') => JSON.stringify({ loggedIn, apiProvider });
     assert.deepEqual([answer(false), answer(true), answer(false, 'bedrock'), '', 'error: unknown command', 'null'].map(isSignedOut), [true, false, false, false, false, false]);
+});
+
+test('Start folder: usual names on other drives are found, a missing drive is no error', () => {
+    const drive = mkdtempSync(join(tmpdir(), 'drive-'));
+    for (const name of ['projects', 'Windows', 'Developer']) mkdirSync(join(drive, name));
+    assert.deepEqual(foldersOn([join(drive, 'weg'), drive]), [join(drive, 'Developer'), join(drive, 'projects')]);
+    rmSync(drive, { recursive: true, force: true });
 });

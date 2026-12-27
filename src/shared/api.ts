@@ -184,6 +184,8 @@ export interface Requests {
     checkSetup: () => SetupCheck[];
     /** Creates the suggested folders in the home folder and uses them. */
     makeFolders: () => void;
+    /** Folders on other drives that look like the place for projects. */
+    suggestedFolders: () => string[];
     finishSetup: () => void;
     findCleanup: () => CleanupItem[];
     /** Deletes exactly one item from the last search; the answer is its size. */

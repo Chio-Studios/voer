@@ -5,7 +5,7 @@ import { win32 } from 'node:path';
 import { APP_NAME } from '../../../shared/product.ts';
 import type { Platform } from '../platform.ts';
 import { claude } from './claude.ts';
-import { disks } from './disks.ts';
+import { disks, otherRoots } from './disks.ts';
 import { installedEditors, openEditor } from './editors.ts';
 import { stopHelper } from './helper.ts';
 import { folders, isServer, list, listeners, load } from './processes.ts';
@@ -72,7 +72,7 @@ export const windows: Platform = {
     programs,
     shell,
     processes: { list, load, listeners, folders, isServer, stop: stopHelper },
-    files: { sizeOf, disks, native: (path) => nativePath(path) },
+    files: { sizeOf, disks, otherRoots, native: (path) => nativePath(path) },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,
     // With a terminal Windows also ends what runs in it. Programs with a window of their own belong to the person.

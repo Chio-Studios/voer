@@ -1,4 +1,5 @@
 import { statfs } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { win32 } from 'node:path';
 import type { Disk } from '../../../shared/system.ts';
 import { isFields, textOf } from '../../lib/fields.ts';
@@ -32,4 +33,9 @@ export async function disks(folder: string): Promise<Disk[]> {
     if (found.length > 0) return found;
     const { bavail, blocks, bsize } = await statfs(folder);
     return [{ name: win32.parse(folder).root.slice(0, 2).toUpperCase(), free: bavail * bsize, total: blocks * bsize }];
+}
+
+export async function otherRoots(): Promise<string[]> {
+    const [, ...others] = readDisks(await fixedDrives().catch(() => []), homedir());
+    return others.map(({ name }) => `${name}\\`);
 }

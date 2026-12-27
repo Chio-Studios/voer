@@ -68,12 +68,20 @@ export function onDisk(parent: string, path: string): string | undefined {
     return isSame(end, rest.join('/')) ? join(parent, top, end) : full;
 }
 
-export function startFolder(home: string): string | undefined {
-    for (const place of PLACES) {
-        const found = onDisk(home, place);
-        if (found) return found;
-    }
-    return undefined;
+const startFolders = (parent: string) => PLACES.flatMap((place) => onDisk(parent, place) ?? []);
+
+export const startFolder = (home: string): string | undefined => startFolders(home)[0];
+
+/** Folders with a usual name directly on other drives, only to suggest them. */
+export function foldersOn(roots: string[]): string[] {
+    return roots.flatMap((root) => {
+        try {
+            return startFolders(root);
+        } catch {
+            // A drive that is locked or not ready.
+            return [];
+        }
+    });
 }
 
 function defaults(): Settings {
