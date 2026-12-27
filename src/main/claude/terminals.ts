@@ -56,8 +56,14 @@ const PASTE_END = '\x1b[201~';
  */
 const CONSOLE = () => (system() === 'windows' ? { useConptyDll: true } : {});
 
+/**
+ * What a running session leaves to its children would confuse a new one. On the Mac the profile of the shell sets the person's own
+ * values again. On Windows there is no shell in between, so those have to stay.
+ */
+export const isFromSession = (name: string) => (system() === 'windows' ? /^(?:CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_(?:ENTRYPOINT|EXECPATH|SSE_PORT|(?:MESSAGING|SESSION|CHILD|STARTER)_\w+))$/i.test(name) : name.startsWith('CLAUDE'));
+
 function environment(): Record<string, string> {
-    const own = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !/^(CLAUDE|ELECTRON|npm_|PNPM_|VITE_|NODE_ENV|NODE_OPTIONS|INIT_CWD)/.test(entry[0]));
+    const own = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !isFromSession(entry[0]) && !/^(ELECTRON|npm_|PNPM_|VITE_|NODE_ENV|NODE_OPTIONS|INIT_CWD)/.test(entry[0]));
     return { ...Object.fromEntries(own), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: APP_NAME, LANG: process.env.LANG ?? `${locale().replace('-', '_')}.UTF-8` };
 }
 
@@ -150,7 +156,7 @@ export class Terminals {
         const entry = this.entries.get(id);
         if (!entry) return '';
         if (entry.pty) {
-            entry.pty.resize(cols, rows);
+            this.resize(id, cols, rows);
             return entry.output;
         }
         const { kind, cwd, sessionId } = entry.info;

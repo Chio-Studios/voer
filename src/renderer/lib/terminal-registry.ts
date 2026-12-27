@@ -117,6 +117,7 @@ function create(id: string): Entry {
     terminal.onResize(({ cols, rows }) => api.resize(id, cols, rows));
     terminal.attachCustomKeyEventHandler((event) => {
         if (system() === 'windows' && useClipboard(terminal, event)) return false;
+        if (event.metaKey && APP_KEYS.test(event.key)) return false;
         const key = appKey(event);
         if (key !== undefined && (APP_KEYS.test(key) || (event.ctrlKey && event.shiftKey))) return false;
         if (event.key !== 'Enter' || !event.shiftKey) return true;

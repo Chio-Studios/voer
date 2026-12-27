@@ -17,7 +17,8 @@ export const hasMainKey = ({ ctrlKey, metaKey }: Pick<KeyboardEvent, 'ctrlKey' |
 export function appKey(event: Pressed): string | undefined {
     const { key, altKey, shiftKey } = event;
     if (!hasMainKey(event) || altKey) return undefined;
-    if (!isWindows()) return shiftKey || event.ctrlKey ? undefined : key;
+    // On many keyboards + is only there with Shift.
+    if (!isWindows()) return event.ctrlKey || (shiftKey && !/^[+=-]$/.test(key)) ? undefined : key;
     if (event.metaKey) return undefined;
     const isLetter = /^[a-z]$/i.test(key);
     if (isLetter && isInTerminal(event.target) && !shiftKey) return undefined;
