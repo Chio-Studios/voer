@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } fr
 import { join } from 'node:path';
 import type { ClaudeStatus, Limit, PromptCache } from '../../shared/types.ts';
 import { type Fields, isFields } from '../lib/fields.ts';
+import { writeJson } from '../lib/json-file.ts';
 import { platform } from '../platform/index.ts';
 
 const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
@@ -64,6 +65,12 @@ export class ClaudeStatusFiles {
         // Workers of a team would otherwise open in iTerm, here the app shows them itself.
         // With the agent view, “←” on an empty prompt moves the session into the background, out of reach of the app.
         return JSON.stringify({ ...more, teammateMode: 'in-process', disableAgentView: true, statusLine: { type: 'command', command: platform.claude.statusLine(this.folder, original, callFile), padding: 0 } });
+    }
+
+    /** On Windows the numbers come through the app itself, there is no script in between. */
+    save(input: Fields): void {
+        const id = String(input.session_id ?? '');
+        if (/^[A-Za-z0-9-]+$/.test(id)) writeJson(join(this.folder, `${id}.json`), input);
     }
 
     /** Without these fields the numbers would be wrong, so such a file is not shown at all. */

@@ -1,3 +1,6 @@
+import { dirname, isAbsolute, sep } from 'node:path';
+import { platform } from '../platform/index.ts';
+
 import { type Fields, isFields } from '../lib/fields.ts';
 import { WaitReader, type Waits } from './wait-reader.ts';
 import type { SessionWork } from '../claude/session-work.ts';
@@ -83,7 +86,7 @@ export function toolKind(tool: string): number {
 /** What a tool is doing right now, in one line. */
 export function toolLabel(input: Fields): string {
     const path = text(input.file_path) || text(input.notebook_path);
-    const choice = text(input.description) || text(input.query) || text(input.pattern) || text(input.url) || (path && path.split('/').slice(-2).join('/')) || text(input.skill) || text(input.command) || text(input.prompt);
+    const choice = text(input.description) || text(input.query) || text(input.pattern) || text(input.url) || (path && path.split(sep).slice(-2).join('/')) || text(input.skill) || text(input.command) || text(input.prompt);
     const question = list(input.questions)[0];
     return oneLine(choice || (question ? text(question.question) : '')).slice(0, 180);
 }
@@ -175,7 +178,7 @@ export class TranscriptParser {
         const at = Date.parse(text(entry.timestamp)) || this.updatedAt;
         this.startedAt ||= at;
         this.updatedAt = Math.max(this.updatedAt, at);
-        if (text(entry.cwd)) this.visit(text(entry.cwd));
+        if (text(entry.cwd)) this.visit(platform.files.native(text(entry.cwd)));
 
         const message = isFields(entry.message) ? entry.message : {};
         if (entry.type === 'assistant') this.countUsage(message, at);
@@ -302,7 +305,7 @@ export class TranscriptParser {
         this.waiting.start(tool, id, input, at);
 
         const path = text(input.file_path);
-        if (path.startsWith('/')) this.dirs.set(path.slice(0, path.lastIndexOf('/')) || '/', this.tick);
+        if (isAbsolute(path)) this.dirs.set(dirname(path), this.tick);
         if (!this.detailed) return;
 
         const changed = path || text(input.notebook_path);

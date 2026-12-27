@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { closeTerminal, showMap, showShell, showView, toggleGitHub, toggleMaster, togglePads } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { count } from '../lib/format.ts';
+import { appKey, hasMainKey, keys, pressOf } from '../lib/keys.ts';
 import { sounds } from '../lib/sound.ts';
 import { projectColor } from '../lib/colors.ts';
 import { getState, notice, setState, useStore } from '../lib/store.ts';
@@ -130,13 +131,14 @@ export function TopBar() {
             if (next) showView(next.view);
         };
         const onKey = (event: KeyboardEvent) => {
+            const key = appKey(event);
             if (event.key === 'a' && isTextField(event.target)) return;
             // Caught before the terminal, otherwise the arrows land there as input.
-            if (event.metaKey && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            if (hasMainKey(event) && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
                 step(event.key === 'ArrowLeft' ? -1 : 1);
                 event.preventDefault();
                 event.stopPropagation();
-            } else if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && press(event.key)) event.preventDefault();
+            } else if (key !== undefined && press(key)) event.preventDefault();
         };
         const stop = api.on('shortcut', press);
         addEventListener('keydown', onKey, true);
@@ -156,7 +158,7 @@ export function TopBar() {
                 <Button className={`master-button ${master?.state ?? ''}`} aria-pressed={isMasterOpen} title={t.panels.theSessionThatOverseesAll(master ? STATE_TEXT[master.state] : t.panels.off)} onClick={toggleMaster}>
                     <i className="master-orb" />
                     {t.panels.master}
-                    {master && MASTER_SAYS.has(master.state) && <small>{STATE_TEXT[master.state]}</small>} <kbd>⌘L</kbd>
+                    {master && MASTER_SAYS.has(master.state) && <small>{STATE_TEXT[master.state]}</small>} <kbd>{keys('⌘L')}</kbd>
                 </Button>
             </div>
             <nav aria-label={t.panels.currentlyInView}>
@@ -167,13 +169,13 @@ export function TopBar() {
             {(waiting > 0 || isApproving) && (
                 <div className="bar-set" data-needs={waiting + toApprove > 0 || undefined}>
                     {waiting > 0 && (
-                        <Button title={t.panels.toTheNextOne} onClick={() => dispatchEvent(new KeyboardEvent('keydown', { key: 'j', metaKey: true }))}>
-                            <b className="bar-count">{waiting}</b> {t.panels.waiting} <kbd>⌘J</kbd>
+                        <Button title={t.panels.toTheNextOne} onClick={() => dispatchEvent(new KeyboardEvent('keydown', pressOf('j')))}>
+                            <b className="bar-count">{waiting}</b> {t.panels.waiting} <kbd>{keys('⌘J')}</kbd>
                         </Button>
                     )}
                     {isApproving && (
                         <Button title={t.panels.whatIsFinishedAndWaiting} onClick={() => setState({ overlay: 'approvals' })}>
-                            {toApprove > 0 && <b className="bar-count">{toApprove}</b>} {toApprove === 1 ? t.panels.approval : t.panels.approvals} <kbd>⌘P</kbd>
+                            {toApprove > 0 && <b className="bar-count">{toApprove}</b>} {toApprove === 1 ? t.panels.approval : t.panels.approvals} <kbd>{keys('⌘P')}</kbd>
                         </Button>
                     )}
                 </div>
@@ -183,26 +185,26 @@ export function TopBar() {
             <div className="bar-set">
                 {workers.length > 0 && (
                     <Button icon="team" title={t.panels.whoIsWorking} onClick={() => setState({ overlay: 'team' })}>
-                        {t.panels.team} <b className="bar-count" data-alert={stuck > 0 || undefined} title={stuck > 0 ? t.panels.ofThemSilent(stuck) : undefined}>{workers.length}</b> <kbd>⌘A</kbd>
+                        {t.panels.team} <b className="bar-count" data-alert={stuck > 0 || undefined} title={stuck > 0 ? t.panels.ofThemSilent(stuck) : undefined}>{workers.length}</b> <kbd>{keys('⌘A')}</kbd>
                     </Button>
                 )}
                 <Button icon="overview" aria-label={t.panels.overview} title={`${t.panels.overview}: ${t.panels.whatIsOpen}`} onClick={() => setState({ overlay: 'overview' })}>
-                    <span className="bar-name">{t.panels.overview}</span> <kbd>⌘O</kbd>
+                    <span className="bar-name">{t.panels.overview}</span> <kbd>{keys('⌘O')}</kbd>
                 </Button>
                 <Button icon="pull" aria-label={t.panels.github} aria-pressed={isGitHubOpen} title={`${t.panels.github}: ${t.panels.prsIssuesAndRoadmapsG}`} onClick={toggleGitHub}>
-                    <span className="bar-name">{t.panels.github}</span> {freshIssues > 0 && <b className="bar-count" title={count(freshIssues, t.panels.newIssue, t.panels.newIssues)}>{freshIssues}</b>} <kbd>⌘G</kbd>
+                    <span className="bar-name">{t.panels.github}</span> {freshIssues > 0 && <b className="bar-count" title={count(freshIssues, t.panels.newIssue, t.panels.newIssues)}>{freshIssues}</b>} <kbd>{keys('⌘G')}</kbd>
                 </Button>
                 <Button icon="note" aria-label={t.panels.notepads} aria-pressed={arePadsOpen} title={t.panels.notepadsE} onClick={togglePads}>
-                    <span className="bar-name">{t.panels.notepads}</span> <kbd>⌘E</kbd>
+                    <span className="bar-name">{t.panels.notepads}</span> <kbd>{keys('⌘E')}</kbd>
                 </Button>
             </div>
             <HeaderStatus />
             <div className="bar-set">
                 <Button icon="plus" title={t.panels.newWindowT} onClick={() => setState({ overlay: 'new' })}>
-                    {t.panels.new2} <kbd>⌘T</kbd>
+                    {t.panels.new2} <kbd>{keys('⌘T')}</kbd>
                 </Button>
                 <Button icon="search" title={t.panels.searchEverythingK} onClick={() => setState({ overlay: 'finder' })}>
-                    {t.panels.search} <kbd>⌘K</kbd>
+                    {t.panels.search} <kbd>{keys('⌘K')}</kbd>
                 </Button>
                 <Button icon="settings" aria-label={t.panels.settings2} title={t.panels.settings} onClick={() => setState({ overlay: 'settings' })} />
             </div>

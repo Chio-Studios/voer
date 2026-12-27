@@ -1,3 +1,4 @@
+import { keys } from '../lib/keys.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PadFile } from '../../shared/types.ts';
 import { attempt, closePads, start } from '../lib/actions.ts';
@@ -125,7 +126,7 @@ export function PadDrawer() {
                     ]}
                     onChange={(mode) => setReading(mode === 'read')}
                 />
-                <CloseButton className="panel-icon" aria-label={t.overview.closeNotepads} title="⌘E" onClick={closePads} />
+                <CloseButton className="panel-icon" aria-label={t.overview.closeNotepads} title={keys('⌘E')} onClick={closePads} />
             </header>
             {isReading ? (
                 <div className="pad-reading scroll">{isEmpty ? <p className="quiet">{t.overview.theNotepadIsEmpty}</p> : <Markdown source={text} onLink={(target) => void api.request('openExternal', target)} />}</div>

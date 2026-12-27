@@ -1,0 +1,58 @@
+import { spawn } from 'node:child_process';
+import { lstat, readdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { win32 } from 'node:path';
+import { APP_NAME } from '../../../shared/product.ts';
+import type { Platform } from '../platform.ts';
+import { claude } from './claude.ts';
+import { installedEditors, openEditor } from './editors.ts';
+import { stopHelper } from './helper.ts';
+import { folders, list, listeners, load } from './processes.ts';
+import { programs, shell } from './shell.ts';
+
+/** Git writes `C:/x`, Windows `C:\x`, and some programs a small letter for the drive. Everything else stays as it is. */
+export const nativePath = (path: string) => (/^[A-Za-z]:[\\/]/.test(path) ? win32.normalize(path).replace(/^[a-z]/, (drive) => drive.toUpperCase()).replace(/(?<=[^:])\\$/, '') : path);
+
+async function sizeOf(path: string): Promise<number> {
+    const entries = await readdir(path, { withFileTypes: true }).catch(() => []);
+    let size = 0;
+    for (const entry of entries) {
+        const full = win32.join(path, entry.name);
+        if (entry.isDirectory()) size += await sizeOf(full);
+        else if (entry.isFile()) size += (await lstat(full).catch(() => undefined))?.size ?? 0;
+    }
+    return size;
+}
+
+function folderOf(executable: string): string {
+    return win32.basename(executable).toLowerCase() === `${APP_NAME.toLowerCase()}.exe` ? win32.dirname(executable) : '';
+}
+
+function openDocker(): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(win32.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Docker\\Docker\\Docker Desktop.exe'), [], { detached: true, stdio: 'ignore' });
+        child.once('error', reject);
+        child.once('spawn', () => {
+            child.unref();
+            resolve();
+        });
+    });
+}
+
+export const windows: Platform = {
+    programs,
+    shell,
+    processes: { list, load, listeners, folders, stop: stopHelper },
+    files: { sizeOf, disks: [homedir()], native: nativePath },
+    editors: { installed: () => installedEditors(), open: openEditor },
+    claude,
+    // With a terminal Windows also ends what runs in it. Programs with a window of their own belong to the person.
+    app: { folderOf, leftovers: () => ({ look: async () => [], kill: () => undefined, sleep: async () => undefined, now: () => Date.now() }) },
+    setup: {
+        // The account often only has a short name, so rather none.
+        firstName: () => '',
+        hasGit: async () => true,
+        install: { claude: 'irm https://claude.ai/install.ps1 | iex', git: 'winget install --id Git.Git -e', github: 'winget install --id GitHub.cli -e; gh auth login', docker: 'winget install --id Docker.DockerDesktop -e' },
+    },
+    openDocker,
+};

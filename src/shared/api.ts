@@ -233,6 +233,8 @@ export interface Events {
 
 export interface Bridge {
     system: System;
+    /** Third part of the version of Windows, 0 on the Mac. */
+    build: number;
     request<K extends RequestName>(name: K, ...args: Parameters<Requests[K]>): Promise<ReturnType<Requests[K]>>;
     on<K extends keyof Events>(name: K, listener: (payload: Events[K]) => void): () => void;
     write(terminalId: string, data: string): void;

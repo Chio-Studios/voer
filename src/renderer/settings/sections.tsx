@@ -1,3 +1,5 @@
+import { keys as inThisSystem } from '../lib/keys.ts';
+import { features } from '../../shared/platform.ts';
 import type { FunctionComponent } from 'react';
 import type { BarHeight, Settings } from '../../shared/types.ts';
 import { handControl } from '../hands/HandControl.ts';
@@ -59,7 +61,7 @@ function General() {
             <TextField title={t.settings.extraArgumentsForClaude} note={t.settings.applyToEveryNew} value={settings.claudeArgs.join(' ')} placeholder="--model opus" onSave={(text) => save({ claudeArgs: words(text) })} />
             <Switch title={t.settings.sessionsOnlyChangeTheirOwn} note={t.settings.everySessionStarts} isOn={settings.staysInProject} onChange={(staysInProject) => save({ staysInProject })} />
             <Switch title={t.settings.separateLogins} note={t.settings.separateLoginsNote} isOn={settings.separateLogins} onChange={(separateLogins) => save({ separateLogins })} />
-            <Switch title={t.settings.showYourOwnStatusLine} note={t.settings.inAdditionInsideTheTerminal} isOn={settings.ownStatusLine} onChange={(ownStatusLine) => save({ ownStatusLine })} />
+            {features().ownStatusLine && <Switch title={t.settings.showYourOwnStatusLine} note={t.settings.inAdditionInsideTheTerminal} isOn={settings.ownStatusLine} onChange={(ownStatusLine) => save({ ownStatusLine })} />}
             <Field title={t.settings.whileYouWereAway} note={t.settings.whenYouComeBackShows}>
                 <Select aria-label={t.settings.break} value={String(settings.awayMinutes)} options={[...new Set([...AWAY, settings.awayMinutes])].sort((a, b) => a - b).map((minutes) => ({ value: String(minutes), label: minutes === 0 ? t.settings.never : minutes === 60 ? t.settings.after1Hour : t.settings.afterMinutes(minutes) }))} onChange={(minutes) => save({ awayMinutes: Number(minutes) })} />
             </Field>
@@ -141,16 +143,18 @@ function Look() {
                 </Button>
             </Switch>
             <Switch title={t.settings.fewColors} note={t.settings.fewColorsNote} isOn={settings.fewColors} onChange={(fewColors) => save({ fewColors })} />
-            <Field title={t.settings.appIcon} note={t.settings.appIconNote} isWide>
-                <span className="looks" role="group" aria-label={t.settings.appIcon}>
-                    {APP_ICONS.map((icon) => (
-                        <Button key={icon} aria-pressed={settings.appIcon === icon} onClick={() => save({ appIcon: icon })}>
-                            <img className="app-icon" src={ICON_PICTURES[icon]} alt="" />
-                            {iconNames()[icon]}
-                        </Button>
-                    ))}
-                </span>
-            </Field>
+            {features().appIcon && (
+                <Field title={t.settings.appIcon} note={t.settings.appIconNote} isWide>
+                    <span className="looks" role="group" aria-label={t.settings.appIcon}>
+                        {APP_ICONS.map((icon) => (
+                            <Button key={icon} aria-pressed={settings.appIcon === icon} onClick={() => save({ appIcon: icon })}>
+                                <img className="app-icon" src={ICON_PICTURES[icon]} alt="" />
+                                {iconNames()[icon]}
+                            </Button>
+                        ))}
+                    </span>
+                </Field>
+            )}
             <Field title={t.settings.bars} note={t.settings.compactLowersTheBars}>
                 <Choice value={settings.bars} options={bars()} onChange={(bars) => save({ bars })} />
             </Field>
@@ -308,7 +312,7 @@ function Keys() {
                     <dl>
                         {keys.map(([key, name]) => (
                             <div key={key}>
-                                <dt>{key}</dt>
+                                <dt>{inThisSystem(key)}</dt>
                                 <dd>{name}</dd>
                             </div>
                         ))}

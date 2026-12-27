@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent, type WebContents, nativeTheme } from 'electron';
-import { themeSet, WINDOW_COLORS } from '../../shared/themes.ts';
+import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import type { Events } from '../../shared/api.ts';
 import type { DetachableKind, Settings } from '../../shared/types.ts';
 import { guard } from '../preview/preview-guard.ts';
+import { centerButtons, frameOptions, paintButtons } from './frame.ts';
 import type { Rectangle } from './store.ts';
 import { t } from '../../texts/index.ts';
 
@@ -13,9 +13,6 @@ const TITLES: Record<DetachableKind, string> = { get diff() { return t.app.diff;
 /** Only from the source folder, otherwise a foreign page could get the whole interface. */
 export const devUrl = app.isPackaged ? undefined : process.env.VOER_DEV_URL;
 const pageUrl = devUrl ?? pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href;
-
-const BUTTONS = { x: 16, y: 20 };
-const BUTTON_SIZE = 14;
 
 interface WindowsDeps {
     settings: () => Settings;
@@ -63,7 +60,7 @@ export class Windows {
 
     centerButtons(barHeight: number): void {
         if (!Number.isFinite(barHeight)) return;
-        this.main?.setWindowButtonPosition({ x: BUTTONS.x, y: Math.max(4, Math.min(60, Math.round((barHeight - BUTTON_SIZE) / 2))) });
+        centerButtons(this.main, barHeight, this.deps.settings().theme);
     }
 
     openMain(): void {
@@ -80,7 +77,7 @@ export class Windows {
     }
 
     /** Opens and closes the detached windows until they match the settings. */
-    arrange({ detached: wanted, textScale }: Settings): void {
+    arrange({ detached: wanted, textScale, theme }: Settings): void {
         for (const kind of wanted) {
             if (this.detached.has(kind)) continue;
             const created = this.open(kind, `#${kind}`, this.roomFor(kind), { minWidth: 360, minHeight: 320, title: TITLES[kind] });
@@ -93,6 +90,7 @@ export class Windows {
         }
         for (const [kind, entry] of this.detached) if (!wanted.includes(kind)) entry.close();
         for (const entry of this.all()) entry.webContents.setZoomFactor(textScale);
+        paintButtons(this.all(), theme);
     }
 
     private open(name: string, hash: string, fallback: Rectangle, more: BrowserWindowConstructorOptions): BrowserWindow {
@@ -100,9 +98,7 @@ export class Windows {
             ...this.placeFor(name, fallback),
             show: !process.env.VOER_HIDDEN,
             ...more,
-            backgroundColor: WINDOW_COLORS[themeSet(this.deps.settings().theme, nativeTheme.shouldUseDarkColors)],
-            titleBarStyle: 'hiddenInset',
-            trafficLightPosition: BUTTONS,
+            ...frameOptions(this.deps.settings().theme),
             webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
         });
         guard(created, pageUrl);

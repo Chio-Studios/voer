@@ -189,7 +189,7 @@
     --island: 0px;
     --control: 0px;
     --gap: 8px;
-    --sans: 'IBM Plex Mono', Menlo, monospace;
+    --sans: 'IBM Plex Mono', Menlo, Consolas, monospace;
 }
 [data-theme='dusk'] {
     --code-keyword: #ff9fb0;

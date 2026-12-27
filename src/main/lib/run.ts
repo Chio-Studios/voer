@@ -13,7 +13,7 @@ interface RunOptions {
 
 export function run(command: string, args: string[], { cwd, timeout = 15_000, accept = [], env, use }: RunOptions = {}): Promise<string> {
     return new Promise((resolve, reject) => {
-        execFile(command, args, { cwd, timeout, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C.UTF-8', ...(command === 'git' ? gitEnvironment(cwd, use) : {}), ...env } }, (error, stdout, stderr) => {
+        execFile(command, args, { windowsHide: true, cwd, timeout, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C.UTF-8', ...(command === 'git' ? gitEnvironment(cwd, use) : {}), ...env } }, (error, stdout, stderr) => {
             if (error && !accept.includes(Number(error.code))) reject(Object.assign(error, { stdout, stderr }));
             else resolve(stdout);
         });

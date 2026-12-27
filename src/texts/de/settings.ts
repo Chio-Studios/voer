@@ -200,6 +200,7 @@ export const settings = {
     languageNote: 'Automatisch heißt: wie auf diesem Mac.',
     setUpProduct: (product: string) => `${product} einrichten`,
     startProduct: (product: string) => `${product} starten`,
+    noUpdatesHereYet: 'Neue Versionen kommen auf Windows noch nicht von selbst. Beende dafür die App und ersetze ihren Ordner durch den neuen, deine Einstellungen liegen woanders und bleiben.',
     windowKeys: '⌘1 bis ⌘9',
     ownerRepo: 'besitzer/repo',
     claudeTested: (version: string) => `Claude Code ${version}, damit geprüft`,

@@ -114,5 +114,5 @@
     --label-ink: white;
     --shadow: rgba(0, 0, 0, 0.6);
     --sans: 'Space Grotesk', Inter, system-ui, sans-serif;
-    --mono: 'IBM Plex Mono', Menlo, monospace;
+    --mono: 'IBM Plex Mono', Menlo, Consolas, monospace;
 }

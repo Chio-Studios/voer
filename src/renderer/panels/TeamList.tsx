@@ -1,3 +1,4 @@
+import { hasMainKey } from '../lib/keys.ts';
 import { useEffect, useState } from 'react';
 import type { SessionSummary, WorkerReport } from '../../shared/types.ts';
 import { attempt, showSession } from '../lib/actions.ts';
@@ -34,7 +35,7 @@ function TellForm({ worker, onDone }: { worker: SessionSummary; onDone: () => vo
                 void send();
             }}
             onKeyDown={(event) => {
-                if (event.key !== 'Enter' || !event.metaKey) return;
+                if (event.key !== 'Enter' || !hasMainKey(event)) return;
                 event.preventDefault();
                 void send();
             }}

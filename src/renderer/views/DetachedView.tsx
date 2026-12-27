@@ -1,3 +1,4 @@
+import { appKey } from '../lib/keys.ts';
 import { useEffect, useState } from 'react';
 import type { DetachableKind } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
@@ -30,7 +31,7 @@ function DetachedView({ kind }: { kind: DetachableKind }) {
         const stops = [api.on('follow', (next) => setState({ view: next })), api.on('openPage', setWanted)];
         void api.request('followed').then((next) => setState({ view: next }));
         const onKey = (event: KeyboardEvent) => {
-            if (event.metaKey && event.key === 'w') window.close();
+            if (appKey(event) === 'w') window.close();
         };
         addEventListener('keydown', onKey);
         return () => {

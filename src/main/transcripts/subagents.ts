@@ -17,7 +17,7 @@ export interface SubagentFile {
     finished: boolean;
 }
 
-export const isSubagent = (path: string) => path.includes('/subagents/');
+export const isSubagent = (path: string) => /[\\/]subagents[\\/]/.test(path);
 
 /** Named helpers of a session and those running in the background. Short lookup helpers are left out. */
 export function subagentsOf(projectFolder: string, sessionId: string, now = Date.now()): SubagentFile[] {

@@ -1,3 +1,5 @@
+import { system } from '../../shared/platform.ts';
+import { appKey } from './keys.ts';
 import { terminalContrast, type ThemeSet } from '../../shared/themes.ts';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -52,12 +54,32 @@ function themeNow(): ITheme {
 
 api.on('terminalData', ({ id, data }) => entries.get(id)?.terminal.write(data));
 
+/** A path as one word of the command line. */
+export const asWord = (path: string) => (system() !== 'windows' ? path.replace(/([^\p{L}\p{N}_./@-])/gu, '\\$1') : /[^\p{L}\p{N}_.\\/:@-]/u.test(path) ? `"${path}"` : path);
+
+/**
+ * On Windows Ctrl+C copies if something is selected, otherwise it reaches the shell. Ctrl+V pastes. Both also with Shift.
+ * `true`: the terminal has nothing more to do with this key.
+ */
+function useClipboard(terminal: Terminal, event: KeyboardEvent): boolean {
+    if (!event.ctrlKey || event.altKey || event.metaKey) return false;
+    const key = event.key.toLowerCase();
+    // Left to the browser, it becomes the same `paste` as from a menu, with images and files.
+    if (key === 'v') return true;
+    if (key !== 'c' || !(terminal.hasSelection() || event.shiftKey)) return false;
+    event.preventDefault();
+    if (event.type !== 'keydown' || !terminal.hasSelection()) return true;
+    void navigator.clipboard.writeText(terminal.getSelection()).catch((error: unknown) => notice(errorText(error)));
+    terminal.clearSelection();
+    return true;
+}
+
 /** Pastes files as paths; Claude Code turns an image path into an attachment itself. An image without a file is saved first. */
 async function insertFiles(terminal: Terminal, files: File[]): Promise<void> {
     try {
         const paths = await Promise.all(files.map(async (file) => api.pathOf(file) || api.request('saveImage', await file.arrayBuffer(), file.type)));
         // Pasted one by one, Claude Code recognizes every image by itself.
-        for (const path of paths) terminal.paste(`${path.replace(/([^\p{L}\p{N}_./@-])/gu, '\\$1')} `);
+        for (const path of paths) terminal.paste(`${asWord(path)} `);
     } catch (error) {
         notice(errorText(error));
     }
@@ -84,7 +106,7 @@ const linkHandler: ILinkHandler = {
 };
 
 function create(id: string): Entry {
-    const terminal = new Terminal({ linkHandler, fontFamily: '"IBM Plex Mono", Menlo, monospace', fontSize, lineHeight: 1.15, cursorBlink: true, scrollback: 20_000, macOptionIsMeta: false, allowProposedApi: true, theme: themeNow(), minimumContrastRatio: contrast });
+    const terminal = new Terminal({ linkHandler, fontFamily: '"IBM Plex Mono", Menlo, Consolas, monospace', fontSize, lineHeight: 1.15, cursorBlink: true, scrollback: 20_000, macOptionIsMeta: false, allowProposedApi: true, theme: themeNow(), minimumContrastRatio: contrast, ...(system() === 'windows' ? { windowsPty: { backend: 'conpty' as const, buildNumber: api.build } } : {}) });
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.loadAddon(new WebLinksAddon((_event, url) => void api.request('openExternal', url)));
@@ -94,7 +116,9 @@ function create(id: string): Entry {
     terminal.onData((data) => api.write(id, data));
     terminal.onResize(({ cols, rows }) => api.resize(id, cols, rows));
     terminal.attachCustomKeyEventHandler((event) => {
-        if (event.metaKey && APP_KEYS.test(event.key)) return false;
+        if (system() === 'windows' && useClipboard(terminal, event)) return false;
+        const key = appKey(event);
+        if (key !== undefined && (APP_KEYS.test(key) || (event.ctrlKey && event.shiftKey))) return false;
         if (event.key !== 'Enter' || !event.shiftKey) return true;
         // Shift+Enter makes a new line in Claude Code, xterm otherwise just sends Enter.
         if (event.type === 'keydown') api.write(id, '\x1b\r');

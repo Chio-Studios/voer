@@ -95,7 +95,7 @@ function text(context: CanvasRenderingContext2D, value: string, x: number, y: nu
 export function drawGuides(context: CanvasRenderingContext2D, view: View, arrangement: Arrangement, palette: Palette): void {
     const { z } = view.camera;
     context.lineWidth = 1;
-    context.font = '10px "IBM Plex Mono", Menlo, monospace';
+    context.font = '10px "IBM Plex Mono", Menlo, Consolas, monospace';
     context.strokeStyle = palette.grid;
     const center = toScreen(view, view.width / 2, view.height / 2);
     const outer = arrangement.rings.at(-1);
@@ -141,7 +141,7 @@ export function drawTable(context: CanvasRenderingContext2D, view: View, frame: 
     const spine = frame.left + frame.rail;
     const edge = frame.right + frame.rail;
     const end = Math.min(view.height, bottom);
-    context.font = '10.5px "IBM Plex Mono", Menlo, monospace';
+    context.font = '10.5px "IBM Plex Mono", Menlo, Consolas, monospace';
     context.lineWidth = 1;
     context.fillStyle = palette.sunken;
     context.globalAlpha = 0.75;

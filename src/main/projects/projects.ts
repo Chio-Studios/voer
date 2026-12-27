@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Project } from '../../shared/types.ts';
 import { readProject } from './git.ts';
+import { platform } from '../platform/index.ts';
 import { mapLimited } from '../lib/run.ts';
 
 const DEPTH = 5;
@@ -27,7 +28,7 @@ export function worktreesOf(repo: string): string[] {
     return readdirSync(folder)
         .map((name) => join(folder, name, 'gitdir'))
         .filter((file) => existsSync(file))
-        .map((file) => dirname(readFileSync(file, 'utf8').trim()))
+        .map((file) => dirname(platform.files.native(readFileSync(file, 'utf8').trim())))
         .filter((path) => existsSync(path));
 }
 

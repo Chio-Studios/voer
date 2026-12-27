@@ -1,3 +1,4 @@
+import { appKey } from '../lib/keys.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handControl } from '../hands/HandControl.ts';
 import { api } from '../lib/api.ts';
@@ -176,7 +177,8 @@ export function MapView() {
             return true;
         };
         const onKey = (event: KeyboardEvent) => {
-            if (event.metaKey && !event.altKey && !event.ctrlKey && zoom(event.key)) event.preventDefault();
+            const key = appKey(event);
+            if (key !== undefined && zoom(key)) event.preventDefault();
         };
         const stop = api.on('shortcut', zoom);
         addEventListener('wheel', onWheel, { capture: true, passive: false });

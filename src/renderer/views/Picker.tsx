@@ -1,3 +1,4 @@
+import { hasMainKey } from '../lib/keys.ts';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { setState } from '../lib/store.ts';
 import { Button } from '../ui/Button.tsx';
@@ -33,7 +34,7 @@ export function Picker({ label, placeholder, items, footer, onQuery }: { label: 
 
     const onKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Escape') close();
-        else if (event.key === 'Enter') flat[index]?.choose(event.metaKey);
+        else if (event.key === 'Enter') flat[index]?.choose(hasMainKey(event));
         else if (event.key === 'ArrowDown') setIndex(Math.min(flat.length - 1, index + 1));
         else if (event.key === 'ArrowUp') setIndex(Math.max(0, index - 1));
         else return;
@@ -61,7 +62,7 @@ export function Picker({ label, placeholder, items, footer, onQuery }: { label: 
                         <li key={group}>
                             <div className="group-title">{group}</div>
                             {entries.map((item) => (
-                                <Button role="option" key={item.key} tabIndex={-1} aria-selected={flat[index] === item} onClick={(event) => item.choose(event.metaKey)}>
+                                <Button role="option" key={item.key} tabIndex={-1} aria-selected={flat[index] === item} onClick={(event) => item.choose(hasMainKey(event))}>
                                     {item.icon}
                                     <span>{item.title}</span>
                                     <small>{item.note}</small>

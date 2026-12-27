@@ -48,7 +48,7 @@ async function probe(listener: Listener, processes: Map<number, ProcessInfo>, no
 
 const CLAUDE = /^(?:\S*\/)?claude(?:\s|$)/;
 const LAUNCHD = 1;
-const SHELL = /^-?(?:\S*\/)?(?:z|ba|da)?sh(?:\s|$)/;
+const SHELL = /^-?(?:\S*\/)?(?:(?:z|ba|da|pw)?sh|cmd|powershell)(?:\s|$)/;
 const TEST_RUN = /(?:^|[\s/(])(?:vitest|jest|mocha|playwright|cypress)(?=[\s/.)-]|$)|\s--test(?=[\s=]|$)|(?:^|[\s/])(?:npm|pnpm|yarn|bun)(?:\.c?js)?(?:\s-\S+)*(?:\s+run)?\s+test(?=[\s:]|$)/;
 const DEV_RUN = /(?:^|[\s/(])(?:next|next-server|vite|vitepress|nuxt|astro|remix|webpack|parcel|storybook|expo|metro)(?=[\s/.)-]|$)|(?:^|[\s/])(?:npm|pnpm|yarn|bun)(?:\.c?js)?(?:\s-\S+)*(?:\s+run)?\s+(?:dev|start|serve|preview)(?=[\s:]|$)/;
 
@@ -59,7 +59,7 @@ export function serverKind(processes: Map<number, ProcessInfo>, pid: number): 't
     for (let current = processes.get(pid); current && !visited.has(current.pid) && !isClaude(current); current = processes.get(current.ppid)) {
         visited.add(current.pid);
         // The line of a shell often contains several commands, including ones that have nothing to do with the server.
-        if (!SHELL.test(current.command)) commands.push(current.command);
+        if (!SHELL.test(current.command)) commands.push(current.command.replaceAll('\\', '/'));
     }
     if (commands.some((command) => TEST_RUN.test(command))) return 'test';
     return commands.some((command) => DEV_RUN.test(command)) ? 'dev' : 'unknown';

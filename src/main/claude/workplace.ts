@@ -47,7 +47,8 @@ export function isTrusted(claude: string, folder: string): boolean {
     const saved = readJson(`${claude}.json`);
     const known = isFields(saved) && isFields(saved.projects) ? saved.projects : {};
     for (let current = folder; ; current = dirname(current)) {
-        const entry = known[current];
+        // On Windows Claude Code writes its folders with slashes.
+        const entry = known[current] ?? known[current.replaceAll('\\', '/')];
         if (isFields(entry) && entry.hasTrustDialogAccepted === true) return true;
         if (current === dirname(current)) return false;
     }
@@ -70,14 +71,15 @@ export function skillArgs(workspace: string, { claude, data }: Places): string[]
     if (targetOf(link) !== skills) {
         rmSync(link, { force: true });
         writeJson(join(plugin, '.claude-plugin/plugin.json'), { name: APP_NAME.toLowerCase(), version: '1.0.0', description: 'Skills from the start folder' });
-        symlinkSync(skills, link);
+        // Windows only allows this kind of link without special rights, the others don't look at it.
+        symlinkSync(skills, link, 'junction');
     }
     return ['--plugin-dir', plugin];
 }
 
 function targetOf(link: string): string | undefined {
     try {
-        return readlinkSync(link);
+        return readlinkSync(link).replace(/\\$/, '');
     } catch {
         return undefined;
     }

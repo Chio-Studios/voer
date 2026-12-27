@@ -1,3 +1,4 @@
+import { hasMainKey } from '../lib/keys.ts';
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import type { GitHubLabel, IssueDraft } from '../../shared/github.ts';
 import { attempt } from '../lib/actions.ts';
@@ -74,7 +75,7 @@ export function IssueModal() {
         close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' || !event.metaKey) return;
+        if (event.key !== 'Enter' || !hasMainKey(event)) return;
         event.preventDefault();
         void send();
     };

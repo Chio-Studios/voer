@@ -11,8 +11,13 @@ import { t } from '../../texts/index.ts';
 
 const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
 
-const works = (command: string, args: string[]) => run(command, args, { timeout: 10_000 }).then(firstLine, () => undefined);
-const succeeds = (command: string, args: string[]) => run(command, args, { timeout: 10_000 }).then(() => true, () => false);
+function start(command: string, more: string[]): Promise<string> {
+    const { file, args } = platform.programs.start(command, more);
+    return run(file, args, { timeout: 10_000 });
+}
+
+const works = (command: string, args: string[]) => start(command, args).then(firstLine, () => undefined);
+const succeeds = (command: string, args: string[]) => start(command, args).then(() => true, () => false);
 
 async function checkTool({ id, title, isNeeded, why, command }: { id: string; title: string; isNeeded: boolean; why: string; command: string }): Promise<SetupCheck> {
     const path = findTool(id);

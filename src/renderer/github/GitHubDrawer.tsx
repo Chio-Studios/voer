@@ -1,3 +1,4 @@
+import { keys } from '../lib/keys.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeGitHub } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
@@ -74,7 +75,7 @@ export function GitHubDrawer() {
                 {chosen === '' && <Select aria-label={t.project.show} value={taskFilter} options={taskFilters().map(([value, label]) => ({ value, label }))} onChange={(next) => setOptions({ taskFilter: next })} />}
                 {chosen !== ACTIONS && <Select aria-label={t.project.sort} value={board && order === 'updated' ? 'important' : order} options={taskOrders().filter(([value]) => !board || value !== 'updated').map(([value, label]) => ({ value, label: board && value === 'important' ? t.project.asOnGithub : label }))} onChange={(next) => setOptions({ taskOrder: next })} />}
                 {hasOwn && (
-                    <Button icon="plus" variant="primary" title="⌘N" onClick={() => setState({ overlay: 'issue' })}>
+                    <Button icon="plus" variant="primary" title={keys('⌘N')} onClick={() => setState({ overlay: 'issue' })}>
                         {t.project.newIssue}
                     </Button>
                 )}

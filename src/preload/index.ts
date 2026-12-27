@@ -23,6 +23,7 @@ moveStorage();
 
 const bridge: Bridge = {
     system: systemOf(process.platform),
+    build: process.platform === 'win32' ? Number(process.getSystemVersion().split('.')[2]) || 0 : 0,
     request: (name, ...args) => ipcRenderer.invoke(name, ...args),
     on: (name, listener) => {
         const forward = (_event: unknown, payload: Parameters<typeof listener>[0]) => listener(payload);

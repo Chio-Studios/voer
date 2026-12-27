@@ -1,11 +1,13 @@
 import { GERMAN, type Language, type Speech } from '../shared/speech.ts';
 import { de } from './de/index.ts';
 import { en } from './en/index.ts';
+import { windowsTable } from './windows.ts';
+import { system } from '../shared/platform.ts';
 
 /** German sets the shape, a text missing elsewhere breaks the typecheck. */
 type Texts = typeof de;
 
-const TABLES: Record<Language, Texts> = { de, en };
+const TABLES: Record<Language, Texts> = system() === 'windows' ? { de: windowsTable(de, 'de'), en: windowsTable(en, 'en') } : { de, en };
 let speech: Speech = GERMAN;
 
 export function setSpeech(next: Speech): void {

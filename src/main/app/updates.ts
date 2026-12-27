@@ -10,6 +10,7 @@ import { Commands } from '../widgets/commands.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 import { run } from '../lib/run.ts';
 import { isFields } from '../lib/fields.ts';
+import { features } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 
 const BUILD = 'pnpm typecheck && pnpm test && pnpm app';
@@ -95,7 +96,7 @@ export class Updates {
 
     /** Only the installed app without a source folder gets its versions from GitHub. */
     private get isFromGitHub(): boolean {
-        return this.options.role === 'app' && !this.options.app.source;
+        return features().updates && this.options.role === 'app' && !this.options.app.source;
     }
 
     private set(part: Partial<UpdateState>): void {

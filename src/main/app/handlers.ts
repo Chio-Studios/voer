@@ -31,6 +31,7 @@ import { checkSetup, makeFolders } from './setup.ts';
 import { HOME } from './store.ts';
 import { capturePreview, saveImage, simulatorPicture, thumbnail } from './shots.ts';
 import type { Windows } from './windows.ts';
+import { features } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 
 type Handlers = { [K in RequestName]: (...args: Parameters<Requests[K]>) => ReturnType<Requests[K]> | Promise<ReturnType<Requests[K]>> };
@@ -158,7 +159,9 @@ function createHandlers({ hub, windows, notices, camera, focus, desk }: HandlerP
         doc: (path) => readFileSync(known.doc(path), 'utf8'),
         openInEditor: async (path, line) => {
             const full = resolve(path);
-            if (!full.startsWith(hub.snapshot().home + sep)) throw new Error(t.app.onlyFilesInYourOwn);
+            const { home, projects } = hub.snapshot();
+            const places = [home, ...(features().drives ? projects.map((project) => project.path) : [])];
+            if (!places.some((place) => full === place || full.startsWith(place + sep))) throw new Error(t.app.onlyFilesInYourOwn);
             await platform.editors.open(hub.store.settings.editor, full, line).catch(() => shell.showItemInFolder(full));
         },
         about: () => readAbout(app.getAppPath(), app.getVersion()),

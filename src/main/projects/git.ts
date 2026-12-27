@@ -6,6 +6,7 @@ import { run } from '../lib/run.ts';
 import { nameOfRepo } from './layout.ts';
 import { countBranches } from './branches.ts';
 import { isTouched, type SessionWork } from '../claude/session-work.ts';
+import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
 const SAFE = ['-c', 'core.quotepath=off', '-c', 'core.fsmonitor=false'];
@@ -38,7 +39,8 @@ const WORKTREE = /^gitdir: (.+)\/\.git\/worktrees\/[^/]+\s*$/;
 export function worktreeOf(path: string): string | undefined {
     const file = join(path, '.git');
     if (!existsSync(file) || !statSync(file).isFile()) return undefined;
-    return WORKTREE.exec(readFileSync(file, 'utf8'))?.[1];
+    const main = WORKTREE.exec(readFileSync(file, 'utf8'))?.[1];
+    return main && platform.files.native(main);
 }
 
 export function projectName(path: string): { name: string; group: string } {

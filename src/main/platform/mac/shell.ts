@@ -12,6 +12,7 @@ export const programs: Platform['programs'] = {
     usual: ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', join(homedir(), '.local/bin'), join(homedir(), '.docker/bin'), '/Applications/Docker.app/Contents/Resources/bin'],
     fileNames: (name) => [name],
     isFullPath: (path) => path.startsWith('/'),
+    start: (file, args) => ({ file, args }),
     loginPath: async () => {
         const output = await run(loginShell(), ['-lic', `printf '\\n${MARK}%s\\n' "$PATH"`], { timeout: 10_000 }).catch(() => '');
         return output.split('\n').findLast((line) => line.startsWith(MARK))?.slice(MARK.length) ?? '';

@@ -7,6 +7,7 @@ import type { OpenTerminal } from '../../shared/types.ts';
 import { APP_NAME } from '../../shared/product.ts';
 import { projectName } from '../projects/git.ts';
 import { platform } from '../platform/index.ts';
+import { system } from '../../shared/platform.ts';
 import { plainOutput } from './background.ts';
 import type { LiveSession } from './live-sessions.ts';
 import { locale, SpokenError, t } from '../../texts/index.ts';
@@ -48,6 +49,12 @@ const ESCAPE_TAKES = 1200;
 const START_TAKES = 12_000;
 const PASTE_START = '\x1b[200~';
 const PASTE_END = '\x1b[201~';
+
+/**
+ * Without this, node-pty starts a helper with our own program as Node when a terminal closes. The finished app does not allow that
+ * and would open a second time instead.
+ */
+const CONSOLE = () => (system() === 'windows' ? { useConptyDll: true } : {});
 
 function environment(): Record<string, string> {
     const own = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !/^(CLAUDE|ELECTRON|npm_|PNPM_|VITE_|NODE_ENV|NODE_OPTIONS|INIT_CWD)/.test(entry[0]));
@@ -149,7 +156,7 @@ export class Terminals {
         const { kind, cwd, sessionId } = entry.info;
         const claude = sessionId && this.hasTranscript(sessionId) ? ['--resume', sessionId] : ['--session-id', sessionId ?? randomUUID()];
         const { file, args } = kind === 'claude' ? platform.shell.claude([...claude, ...this.claudeArgs(id)]) : platform.shell.open();
-        const pty = spawn(file, args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), cols, rows, env: environment() });
+        const pty = spawn(file, args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), cols, rows, env: environment(), ...CONSOLE() });
         entry.pty = pty;
         entry.output = '';
         entry.isReady = false;
@@ -200,7 +207,13 @@ export class Terminals {
     }
 
     resize(id: string, cols: number, rows: number): void {
-        if (cols > 1 && rows > 1) this.entries.get(id)?.pty?.resize(cols, rows);
+        const pty = this.entries.get(id)?.pty;
+        if (cols < 2 || rows < 2 || !pty) return;
+        try {
+            pty.resize(cols, rows);
+        } catch {
+            // On Windows a program that has just ended refuses, its end is reported right after.
+        }
     }
 
     insert(id: string, text: string): boolean {

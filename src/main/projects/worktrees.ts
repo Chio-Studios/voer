@@ -1,9 +1,10 @@
 import { appendFileSync, copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { GitHubTask } from '../../shared/github.ts';
 import { projectName, repoOf, worktreeOf } from './git.ts';
 import { WORKTREES, worktreesBeside } from './layout.ts';
 import { worktreesOf } from './projects.ts';
+import { platform } from '../platform/index.ts';
 import { run } from '../lib/run.ts';
 import { SpokenError, t } from '../../texts/index.ts';
 
@@ -64,7 +65,7 @@ interface Listed {
 export function parseWorktrees(output: string): Listed[] {
     return output.split('\n\n').flatMap((block) => {
         const path = /^worktree (.+)$/m.exec(block)?.[1];
-        return path ? [{ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? '' }] : [];
+        return path ? [{ path: platform.files.native(path), branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? '' }] : [];
     });
 }
 
@@ -77,9 +78,9 @@ async function hideWorktrees(folder: string, workspace: string): Promise<void> {
     const outer = repoOf(dirname(hidden));
     if (!outer || (await succeeds(outer, 'check-ignore', '-q', join(hidden, 'x')))) return;
     const file = (await run('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: outer })).trim();
-    const path = file.startsWith(sep) ? file : join(outer, file);
+    const path = isAbsolute(file) ? file : join(outer, file);
     mkdirSync(dirname(path), { recursive: true });
-    appendFileSync(path, `\n/${relative(outer, hidden).replace(/[\\*?[\]]/g, '\\$&')}/\n`);
+    appendFileSync(path, `\n/${relative(outer, hidden).split(sep).join('/').replace(/[\\*?[\]]/g, '\\$&')}/\n`);
 }
 
 /** Where a new branch starts from. If the branch is further along on the server than here, the server counts. */

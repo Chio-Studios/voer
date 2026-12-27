@@ -104,7 +104,7 @@ function programsOf({ repo, gitFolder, common }: Place): Setting[] {
     const before = known.get(gitFolder);
     // An included file can change without this one changing.
     if (before?.text === text && !/include/i.test(text)) return before.found;
-    const listed = execFileSync('git', ['config', '--list', '--show-scope', '--includes', '-z'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, maxBuffer: 16 * CONFIG_LIMIT, env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(repo) } });
+    const listed = execFileSync('git', ['config', '--list', '--show-scope', '--includes', '-z'], { windowsHide: true, cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, maxBuffer: 16 * CONFIG_LIMIT, env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(repo) } });
     const parts = listed.split('\0');
     const found = parts.flatMap((scope, index): Setting[] => {
         if (index % 2 === 1 || (scope !== 'local' && scope !== 'worktree')) return [];

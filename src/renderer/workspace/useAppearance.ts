@@ -1,3 +1,5 @@
+import { system } from '../../shared/platform.ts';
+import { hasMainKey } from '../lib/keys.ts';
 import { useEffect } from 'react';
 import { api } from '../lib/api.ts';
 import { getState, useStore } from '../lib/store.ts';
@@ -26,7 +28,8 @@ export function useAppearance(): void {
     useEffect(() => setTerminalSize(terminalSize), [terminalSize]);
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (!event.metaKey || !event.altKey) return;
+            // On Windows Ctrl and Alt together are AltGr, which writes characters.
+            if (!hasMainKey(event) || !(system() === 'windows' ? event.shiftKey && !event.altKey : event.altKey)) return;
             const change = LARGER.has(event.code) ? STEP : SMALLER.has(event.code) ? -STEP : 0;
             if (!change) return;
             event.preventDefault();

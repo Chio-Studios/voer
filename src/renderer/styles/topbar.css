@@ -19,6 +19,10 @@
     border-bottom-color: var(--border);
     font-size: 13px;
 }
+:root[data-system='windows'] .topbar {
+    /* The buttons of Windows are on the right. */
+    padding-inline: 10px calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + 10px);
+}
 .bar-set,
 .tab,
 .topbar .veil {

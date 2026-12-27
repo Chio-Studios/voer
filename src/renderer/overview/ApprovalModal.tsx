@@ -1,3 +1,4 @@
+import { hasMainKey } from '../lib/keys.ts';
 import { useState } from 'react';
 import { closesIssue, issueName, keepsIssuesOpen, type Approval } from '../../shared/approvals.ts';
 import { attempt, showView } from '../lib/actions.ts';
@@ -42,7 +43,7 @@ function ReturnForm({ approval, onDone }: { approval: Approval; onDone: () => vo
                 void send();
             }}
             onKeyDown={(event) => {
-                if (event.key !== 'Enter' || !event.metaKey) return;
+                if (event.key !== 'Enter' || !hasMainKey(event)) return;
                 event.preventDefault();
                 void send();
             }}

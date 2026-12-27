@@ -15,13 +15,16 @@ import { bringForward } from './app/front.ts';
 import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
 import { devUrl, Windows } from './app/windows.ts';
 import { FocusSession } from './focus/focus-session.ts';
+import { introduceApp } from './app/frame.ts';
 import { Hub } from './hub/Hub.ts';
 import { platform } from './platform/index.ts';
 import { APP_NAME, PRODUCT } from '../shared/product.ts';
+import { system } from '../shared/platform.ts';
 import { t } from '../texts/index.ts';
 
 // Straight from the source folder it has settings of its own and runs next to the installed app.
 app.setName(app.isPackaged ? APP_NAME : `${APP_NAME} Dev`);
+introduceApp();
 app.setPath('userData', process.env.VOER_DATA || join(app.getPath('appData'), app.name));
 
 loadMoves(app.getPath('userData'), app.getPath('home'));
@@ -47,7 +50,9 @@ function mayClose(window: BrowserWindow, busy: number): boolean {
     return answer === 1;
 }
 
-function menu(): Menu {
+/** On Windows a menu would take Ctrl+C, Ctrl+W and others away from the terminal. Text fields know the usual keys without one. */
+function menu(): Menu | null {
+    if (system() === 'windows' && !devUrl) return null;
     return Menu.buildFromTemplate([
         { role: 'appMenu', label: PRODUCT },
         { role: 'editMenu' },

@@ -202,6 +202,7 @@ export const settings: typeof Form = {
     languageNote: 'Automatic means: the same as on this Mac.',
     setUpProduct: (product: string) => `Set up ${product}`,
     startProduct: (product: string) => `Start ${product}`,
+    noUpdatesHereYet: 'New versions do not come by themselves on Windows yet. Quit the app and replace its folder with the new one, your settings are somewhere else and stay.',
     windowKeys: '⌘1 to ⌘9',
     ownerRepo: 'owner/repo',
     claudeTested: (version: string) => `Claude Code ${version}, tested`,

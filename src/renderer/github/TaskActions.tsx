@@ -1,3 +1,4 @@
+import { hasMainKey } from '../lib/keys.ts';
 import { useEffect, useState } from 'react';
 import type { BoardPlace, GitHubTask, IssueState, TaskComment } from '../../shared/github.ts';
 import { attempt } from '../lib/actions.ts';
@@ -84,7 +85,7 @@ export function CommentForm({ task, onComment }: { task: GitHubTask; onComment: 
                 void send();
             }}
             onKeyDown={(event) => {
-                if (event.key !== 'Enter' || !event.metaKey) return;
+                if (event.key !== 'Enter' || !hasMainKey(event)) return;
                 event.preventDefault();
                 void send();
             }}

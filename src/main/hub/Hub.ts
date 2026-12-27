@@ -56,6 +56,7 @@ import { Approvals } from '../approvals/Approvals.ts';
 import type { Watch } from '../../shared/watches.ts';
 import { WatchList } from '../watches/WatchList.ts';
 import { Watches } from '../watches/Watches.ts';
+import { features } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 
 /** Encrypted, remembered keys. As an interface, because they only work in Electron. */
@@ -227,7 +228,11 @@ export class Hub {
             startSession: (project, prompt, isSent, isExtra) => this.master.start(project, prompt, isSent, isExtra),
             projectOf: (terminalId) => this.boundProject(terminalId),
             createWorktree: (terminalId, wish) => this.worktrees.create(terminalId, wish),
-            worktreeEvent: (terminalId, event, input) => this.worktrees.answer(terminalId, event, input),
+            worktreeEvent: async (terminalId, event, input) => {
+                if (event !== 'Status') return this.worktrees.answer(terminalId, event, input);
+                this.statusFiles.save(input);
+                return '';
+            },
             tellMaster: (terminalId, hint) => this.tellMaster(terminalId, hint),
             showSimulator: (terminalId, name, note) => this.pages.showSimulator(terminalId, name, note),
             showPreview: (terminalId, page) => this.pages.show(terminalId, page),
@@ -293,7 +298,7 @@ export class Hub {
             await this.refreshProjects();
             void this.github.start();
         });
-        this.repeat('simulators', SIMULATORS_EVERY, () => this.refreshSimulators());
+        if (features().simulator) this.repeat('simulators', SIMULATORS_EVERY, () => this.refreshSimulators());
         this.repeat('notes', NOTES_EVERY, async () => {
             this.refreshNotes();
             this.problems.set('skills', awaitsTrust(this.store.settings.workspace, CLAUDE) ? [{ ...explainPart('skills'), detail: this.store.settings.workspace }] : []);

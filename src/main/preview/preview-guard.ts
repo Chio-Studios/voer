@@ -1,3 +1,4 @@
+import { system } from '../../shared/platform.ts';
 import { session, shell, type BrowserWindow, type Session } from 'electron';
 import { isPreviewArea } from '../../shared/preview-area.ts';
 import { isPressedByClaude, trackPreview } from './preview-page.ts';
@@ -42,7 +43,8 @@ export function guard(window: BrowserWindow, appUrl: string): void {
         });
         contents.on('before-input-event', (event, input) => {
             if (isPressedByClaude(contents.id)) return;
-            const isShortcut = input.meta && !input.shift && !input.alt && !input.control && APP_KEYS.test(input.key);
+            const isMain = system() === 'windows' ? input.control && !input.meta : input.meta && !input.control;
+            const isShortcut = isMain && !input.shift && !input.alt && APP_KEYS.test(input.key);
             if (input.type !== 'keyDown' || !(isShortcut || (input.key === 'Escape' && !isInUse))) return;
             event.preventDefault();
             window.webContents.focus();

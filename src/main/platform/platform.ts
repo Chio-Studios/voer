@@ -54,6 +54,8 @@ export interface Platform {
         isFullPath: (path: string) => boolean;
         /** The PATH as the person has it in a terminal. */
         loginPath: () => Promise<string>;
+        /** How to start a program that `findTool` has found. */
+        start: (path: string, args: string[]) => Start;
     };
     shell: {
         /** For the person to type in. */
