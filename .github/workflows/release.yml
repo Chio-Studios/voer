@@ -102,9 +102,66 @@ jobs:
           path: release.noindex/upload
           retention-days: 7
 
+  # The same for Windows: everything that runs code of other packages, without any secret.
+  windows:
+    if: github.repository == 'Chio-Studios/voer'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: The tag belongs to the version and is on main
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - shell: bash
+        run: npm install -g "$(node -p "require('./package.json').packageManager")"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm app:windows
+      - run: node scripts/make-setup.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: release.noindex/upload-windows
+          retention-days: 1
+
+  # Windows has no signature of ours, so the archive for updates gets a seal that only the app checks. Only a script of this repo runs here.
+  seal:
+    if: github.repository == 'Chio-Studios/voer'
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: upload-windows
+      - name: Seal
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: node scripts/seal-update.mjs upload-windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upload-windows
+          path: upload-windows
+          retention-days: 7
+
   draft:
     if: github.repository == 'Chio-Studios/voer'
-    needs: sign
+    needs: [sign, seal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -114,11 +171,16 @@ jobs:
         with:
           name: upload
           path: upload
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upload-windows
+          path: upload
       - name: Draft with the files, published by hand
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cd upload
-          sha256sum --check SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Vör ${GITHUB_REF_NAME#v}" --notes-file NOTES.md ./*.dmg ./*.zip SHA256SUMS.txt
+          cat SHA256SUMS-windows.txt >> SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Vör ${GITHUB_REF_NAME#v}" --notes-file NOTES.md ./*.dmg ./*.exe ./*.zip ./*.sig SHA256SUMS.txt

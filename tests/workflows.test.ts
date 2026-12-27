@@ -21,11 +21,17 @@ test('Workflows: foreign actions pinned to a commit, nothing runs with rights fo
 test('Workflows: secrets only in the part with the environment “release”, nothing is installed there', () => {
     const release = workflows.find(({ name }) => name === 'release.yml')?.text ?? '';
     const jobs = release.slice(release.indexOf('\njobs:')).split(/\n(?= {2}\w+:\n)/).slice(1);
-    assert.equal(jobs.length, 3);
+    assert.deepEqual(jobs.map((job) => /^ {2}(\w+):/.exec(job)?.[1]), ['build', 'sign', 'windows', 'seal', 'draft']);
     for (const job of jobs) {
         const hasSecrets = /secrets\./.test(job);
         assert.equal(hasSecrets, /environment: release/.test(job));
         if (hasSecrets) assert.doesNotMatch(job, /pnpm|npm |npx|corepack|: write/);
     }
     assert.match(release, /tags: \['v\*'\]/);
+    const job = (name: string) => jobs.find((entry) => entry.startsWith(`  ${name}:`)) ?? '';
+    // Each part only sees its own keys, and nothing is published before both have worked.
+    assert.doesNotMatch(job('seal'), /MAC_|APPLE_/);
+    assert.doesNotMatch(job('sign'), /UPDATE_SIGNING_KEY/);
+    assert.match(job('draft'), /needs: \[sign, seal\]/);
+    assert.match(job('draft'), /--draft/);
 });
