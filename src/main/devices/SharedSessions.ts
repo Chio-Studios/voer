@@ -116,6 +116,14 @@ export class SharedSessions {
         this.devices = devices;
         this.access = access;
         const topic: DeviceTopic = {
+            actions: {
+                // The latest state once, for the master of the other device.
+                read: async (_link, body) => {
+                    const id = textOf(body.session);
+                    const detail = sessionsToShare(this.access.state()).some((session) => session.id === id) ? await this.access.detail(id) : null;
+                    return detail ? detailToShare({ ...detail, messages: detail.messages.slice(-12), steps: [] }) : {};
+                },
+            },
             events: {
                 sessions: (link, body) => this.take(link, body.list),
                 follow: (link, body) => this.follow(link, body.sessions),
@@ -196,7 +204,9 @@ export class SharedSessions {
         if (followed.get(id) === mark) return;
         followed.set(id, mark);
         const detail = await this.access.detail(id).catch(() => null);
-        if (detail && this.followed.get(link)?.has(id)) link.tell('detail', { session: id, ...detailToShare(detail) });
+        // A session that was just started has nothing to read yet.
+        if (!detail) return void this.followed.get(link)?.set(id, '');
+        if (this.followed.get(link)?.has(id)) link.tell('detail', { session: id, ...detailToShare(detail) });
     }
 
     private take(link: Link, value: unknown): void {

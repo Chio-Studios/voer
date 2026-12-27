@@ -87,7 +87,7 @@ export function MapView() {
     const hasCards = hasWidgets && options.layout === 'map';
     const hasColumns = hasWidgets && !hasCards;
     const isWide = outerWidth >= BOTH_SIDES;
-    const { sessions, remotes, terminals, projects, notes, github, settings, statuses, builds, services, approvals } = data;
+    const { sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals } = data;
     const hideEnded = !options.ended;
     const hideNotes = !options.notes && !(options.layout === 'table' && options.table === 'note');
     const keep = hideEnded && view ? nodeOf(view) : '';
@@ -97,7 +97,7 @@ export function MapView() {
     const now = useNow(30_000);
     const workplaces = useStore((state) => state.workplaces);
     const resumeKey = useMemo(() => [...resumable(workplaces, sessions, projects)].join('\n'), [workplaces, sessions, projects]);
-    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.taskFilter, showsUpdates: options.showsUpdates } }), [sessions, remotes, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey]);
+    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.taskFilter, showsUpdates: options.showsUpdates } }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey]);
 
     useEffect(() => {
         if (!box.current || !cards.current || !labels.current || !pills.current || !back.current || !front.current) return;

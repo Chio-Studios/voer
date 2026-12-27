@@ -16,6 +16,10 @@ export interface Device {
     lastSeenAt: number;
     /** Where it was reached last. */
     address: string;
+    /** It may give tasks to Claude on this computer. */
+    mayWork: boolean;
+    /** What it has told about itself, missing before the first connection. */
+    facts?: DeviceFacts;
 }
 
 /** `open`: waits for the other device. `connecting`: on the way there. `compare`: both show the code. `waiting`: confirmed here, not yet over there. */
@@ -68,3 +72,42 @@ export interface RemoteSession extends SharedSession {
 }
 
 export const remoteKey = (deviceId: string, sessionId: string) => `${deviceId}/${sessionId}`;
+
+export interface SharedProject {
+    path: string;
+    name: string;
+    github: string;
+    branch: string;
+    isUnreal: boolean;
+}
+
+export interface DeviceFacts {
+    /** Installed versions of the Unreal Engine. */
+    unreal: string[];
+    hasSimulator: boolean;
+    projects: SharedProject[];
+    /** This computer may give tasks to Claude over there. */
+    mayWork: boolean;
+}
+
+/** Why a device has not taken a task. `unsure`: the connection broke before the answer came. */
+export type OrderRefusal = 'forbidden' | 'empty' | 'gone' | 'asks' | 'outside' | 'typing' | 'open' | 'project' | 'failed' | 'unsure' | 'away';
+export interface OrderAnswer {
+    refusal?: OrderRefusal;
+    /** The session it went to, or the one that is already open there. */
+    session?: string;
+    title?: string;
+}
+
+/** A task that came from another device, whether it was carried out or not. */
+export interface Order {
+    id: string;
+    at: number;
+    deviceId: string;
+    deviceName: string;
+    kind: 'send' | 'start';
+    session?: string;
+    title: string;
+    text: string;
+    refusal?: OrderRefusal;
+}

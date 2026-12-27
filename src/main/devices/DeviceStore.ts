@@ -15,6 +15,8 @@ export interface PairedDevice extends Introduction {
     /** As the person has typed it, perhaps a name that survives a new address. */
     typed?: Place;
     lastSeenAt: number;
+    /** May give tasks to Claude here. Only a click on this computer turns it on. */
+    mayWork?: boolean;
     /** Unpaired over there, so there is no point in trying again. */
     isEnded?: boolean;
 }
@@ -43,7 +45,7 @@ function readDevice(value: unknown): PairedDevice[] {
     const introduction = readIntroduction(value);
     if (!introduction) return [];
     const { typed } = value;
-    return [{ ...introduction, id: textOf(value.id), address: textOf(value.address), lastSeenAt: Number(value.lastSeenAt) || 0, ...(isFields(typed) && isPort(typed.port) && textOf(typed.host) ? { typed: { host: textOf(typed.host), port: typed.port } } : {}), ...(value.isEnded === true ? { isEnded: true } : {}) }];
+    return [{ ...introduction, id: textOf(value.id), address: textOf(value.address), lastSeenAt: Number(value.lastSeenAt) || 0, ...(isFields(typed) && isPort(typed.port) && textOf(typed.host) ? { typed: { host: textOf(typed.host), port: typed.port } } : {}), ...(value.mayWork === true ? { mayWork: true } : {}), ...(value.isEnded === true ? { isEnded: true } : {}) }];
 }
 
 /** Switch, own name and paired devices. The key is in a file of its own and encrypted. */

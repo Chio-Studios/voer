@@ -5,7 +5,7 @@ What is new in each version. The section of a version becomes the text of its re
 ## Next
 
 - **Your own devices:** two computers in the same local network can be paired in the settings under “Devices”. They stay connected, find each other again after sleep or a restart, and you can test both directions. Off until you turn it on
-- **Sessions of the other device:** they are on the map with its name, and you can read along live. Without a connection they turn gray and keep their last state
+- **Sessions of the other device:** they are on the map with its name, and you can read along live. You can also send them a prompt, start new ones there and let the master hand out tasks by what each device can do, once you allow it on that device. Without a connection they turn gray and keep their last state
 
 ## 0.1.0
 

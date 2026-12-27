@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { Device, DevicesState, DeviceTest } from '../../shared/devices.ts';
+import type { Device, DevicesState, DeviceTest, Order } from '../../shared/devices.ts';
 import { system } from '../../shared/platform.ts';
 import { attempt } from '../lib/actions.ts';
 import { api, errorText } from '../lib/api.ts';
 import { when } from '../lib/format.ts';
+import { useStore } from '../lib/store.ts';
 import { useDevices } from '../lib/useLive.ts';
 import { Button } from '../ui/Button.tsx';
 import { ConfirmButton } from '../ui/ConfirmButton.tsx';
@@ -15,6 +16,46 @@ const DOTS = { connected: 'ready', away: '', ended: 'asks', differs: 'asks' } as
 function stateText({ state, lastSeenAt }: Device): string {
     if (state === 'away' && lastSeenAt) return `${t.devices.away}, ${t.devices.lastSeen(when(lastSeenAt))}`;
     return t.devices[state];
+}
+
+function factsText({ facts }: Device): string {
+    if (!facts) return '';
+    return [facts.unreal.length > 0 && t.devices.unreal(facts.unreal.join(', ')), facts.hasSimulator && t.devices.simulator, t.devices.projectCount(facts.projects.length), facts.mayWork && t.devices.acceptsHere].filter(Boolean).join(', ');
+}
+
+/** What Claude Code calls it when it no longer asks before it does something. */
+const NO_QUESTIONS = ['--dangerously-skip-permissions', 'bypassPermissions'];
+
+function WorkSwitch({ device }: { device: Device }) {
+    const asksNothing = useStore((state) => state.data.settings.claudeArgs.some((entry) => NO_QUESTIONS.some((flag) => entry.includes(flag))));
+    return <Switch title={t.devices.mayWork(device.name)} note={asksNothing ? `${t.devices.mayWorkNote} ${t.devices.mayWorkNoQuestions}` : t.devices.mayWorkNote} isOn={device.mayWork} onChange={(isAllowed) => void attempt(() => api.request('allowDevice', device.id, isAllowed))} />;
+}
+
+const SHOWN_ORDERS = 30;
+
+function OrderRow({ order }: { order: Order }) {
+    const heading = order.kind === 'start' ? t.devices.orderStarted(order.deviceName, order.title) : t.devices.orderCame(order.deviceName, order.title);
+    return (
+        <li>
+            <b>{order.refusal && order.refusal !== 'open' ? t.devices.orderRefused(order.deviceName) : heading}</b> <time>{when(order.at)}</time>
+            <p>{order.text}</p>
+        </li>
+    );
+}
+
+function OrderRows() {
+    const orders = useStore((state) => state.data.orders);
+    return (
+        <Field title={t.devices.orders} note={orders.length === 0 ? t.devices.noOrders : undefined} isWide>
+            {orders.length > 0 && (
+                <ul className="order-rows">
+                    {orders.slice(0, SHOWN_ORDERS).map((order) => (
+                        <OrderRow key={order.id} order={order} />
+                    ))}
+                </ul>
+            )}
+        </Field>
+    );
 }
 
 function resultText({ thereMs, backMs, events, expected }: DeviceTest): string {
@@ -41,12 +82,14 @@ function DeviceRow({ device, isTwin }: { device: Device; isTwin: boolean }) {
                     {isTwin && ` (${device.id.slice(0, 6)})`}
                 </b>
                 <p>{stateText(device)}</p>
+                <p>{factsText(device)}</p>
                 <p role="status">{isConnected && result}</p>
             </div>
             <Button icon="swap" disabled={!isConnected || isTesting} onClick={() => void test()}>
                 {t.devices.test}
             </Button>
             <ConfirmButton icon="trash" label={t.devices.unpair} question={t.devices.unpairSure} onConfirm={() => void attempt(() => api.request('unpairDevice', device.id))} />
+            {device.state !== 'ended' && <WorkSwitch device={device} />}
         </li>
     );
 }
@@ -145,7 +188,12 @@ export function DevicesSection() {
                     {pairing ? <PairingProgress pairing={pairing} addresses={addresses} /> : <PairingStart end={pairingEnd} address={address} onAddress={setAddress} />}
                 </>
             )}
-            {(isOn || devices.length > 0) && <DeviceRows devices={devices} />}
+            {(isOn || devices.length > 0) && (
+                <>
+                    <DeviceRows devices={devices} />
+                    <OrderRows />
+                </>
+            )}
         </>
     );
 }

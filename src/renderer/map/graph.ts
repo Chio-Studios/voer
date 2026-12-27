@@ -129,6 +129,12 @@ function workerChips(worker: SessionSummary, now: number): CardContent['chips'] 
     return worker.state === 'ended' ? [{ name: t.map.finished, color: 'var(--green)' }] : [];
 }
 
+/** Shows for a day that another device has worked in this session. */
+function outsideChips(orders: Snapshot['orders'], sessionId: string): CardContent['chips'] {
+    const last = orders.find((order) => order.session === sessionId && !order.refusal);
+    return last && Date.now() - last.at < DAY ? [{ name: t.devices.from(last.deviceName), color: 'var(--blue)' }] : [];
+}
+
 function sessionNode(session: SessionSummary, data: Snapshot, project: string | undefined, now: number): MapNode {
     const most = Math.max(...session.mix, 1);
     const top = session.topTools[0]?.[1] ?? 1;
@@ -154,7 +160,7 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
             title: session.title,
             claim: session.state === 'busy' || session.state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.task ?? projects.join(', '),
-            chips: session.lead ? workerChips(session, now) : teamChips(workers, now),
+            chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...teamChips(workers, now)],
             ...(status && session.state !== 'ended' ? { context: status.contextUsed / 100 } : {}),
             chart: 'mix',
             barsTitle: t.map.toolMix,

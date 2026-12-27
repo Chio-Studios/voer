@@ -16,6 +16,10 @@ import { readPlan, swap, systemSteps, type SwapPlan } from './app/swap.ts';
 import { devUrl, Windows } from './app/windows.ts';
 import { Devices } from './devices/Devices.ts';
 import { DeviceStore } from './devices/DeviceStore.ts';
+import { isUnrealProject, unrealVersions } from './devices/abilities.ts';
+import { MasterDevices } from './devices/MasterDevices.ts';
+import { OrderLog } from './devices/order-log.ts';
+import { Orders } from './devices/Orders.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
 import { deviceVault } from './devices/vault.ts';
 import { FocusSession } from './focus/focus-session.ts';
@@ -82,6 +86,7 @@ function start(): void {
     ipcMain.on('moves', (event) => (event.returnValue = windows.isOwnPage(event) ? knownMoves() : []));
     const notices = new Notices(windows);
     let shared: SharedSessions | undefined;
+    let orders: Orders | undefined;
     const hub: Hub = new Hub(
         data,
         {
@@ -91,6 +96,7 @@ function start(): void {
                 if (part.speech) Menu.setApplicationMenu(menu());
                 if (part.sessions) notices.countWaiting(part.sessions);
                 if (part.sessions || part.statuses || part.projects) shared?.changed();
+                if (part.projects || part.simulators) orders?.changed();
             },
             onDetail: (detail) => windows.emit('detail', detail),
             onData: (id, output) => windows.emit('terminalData', { id, data: output }),
@@ -120,13 +126,35 @@ function start(): void {
     const devices = new Devices({ store: new DeviceStore(data, deviceVault), onChange: (state) => {
         windows.emit('devices', state);
         shared?.publish();
+        orders?.changed();
     } });
     shared = new SharedSessions(devices, {
         state: () => hub.snapshot(),
         detail: (sessionId) => hub.transcripts.watch(sessionId),
-        onRemotes: (remotes) => hub.setRemotes(remotes),
+        onRemotes: (remotes) => hub.setShared({ remotes }),
         onDetail: (detail) => windows.emit('detail', detail),
     });
+    const log = new OrderLog(join(data, 'devices/orders.json'), (entries) => hub.setShared({ orders: entries }));
+    hub.setShared({ orders: log.entries });
+    const unreal = unrealVersions();
+    const unrealProjects = new Map<string, boolean>();
+    const isUnreal = (path: string) => {
+        const known = unrealProjects.get(path) ?? isUnrealProject(path);
+        unrealProjects.set(path, known);
+        return known;
+    };
+    orders = new Orders(devices, log, {
+        sessions: () => hub.snapshot().sessions,
+        terminals: () => hub.terminals.list(),
+        projects: () => hub.snapshot().projects,
+        touchedAt: (terminalId) => hub.terminals.touchedAt(terminalId),
+        deliver: (terminal, text, isSent) => hub.deliverFromOutside(terminal, text, isSent),
+        start: (project, text, isSent) => hub.startFromOutside(project, text, isSent),
+        abilities: () => ({ unreal, hasSimulator: hub.snapshot().simulators.length > 0 }),
+        isUnreal,
+        onOrder: (order) => notices.order(order),
+    });
+    hub.elsewhere = new MasterDevices(devices, shared, orders);
     powerMonitor.on('resume', () => devices.wake());
     const camera = new Camera();
     const focus = new FocusSession(join(data, 'focus'));
@@ -168,7 +196,7 @@ function start(): void {
                 app.quit();
             });
     });
-    connect({ hub, windows, notices, camera, focus, desk, devices, shared });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();

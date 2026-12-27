@@ -26,6 +26,7 @@ import { unreadableSessions } from '../claude/live-sessions.ts';
 import { Hints } from '../claude/hints.ts';
 import { platform } from '../platform/index.ts';
 import { Master } from '../claude/master.ts';
+import type { MasterDevices } from '../devices/MasterDevices.ts';
 import { Relays } from '../claude/relay.ts';
 import { Team } from '../claude/team.ts';
 import { awaitsTrust, isInProject, projectSettings, skillArgs } from '../claude/workplace.ts';
@@ -91,9 +92,12 @@ const NOTES_EVERY = 60_000;
 const SYSTEM_EVERY = 4000;
 const NO_GITHUB: GitHubState = { login: '', own: [], pulls: [], issues: [], boards: [], deploys: [], updatedAt: 0, warnings: [], error: '' };
 const SIMULATORS_EVERY = 6000;
+/** Size of a terminal nobody has open. */
+const UNSEEN_COLUMNS = 150;
+const UNSEEN_ROWS = 45;
 
 function startSnapshot(settings: Settings, speech: Speech): Snapshot {
-    return { sessions: [], remotes: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
+    return { sessions: [], remotes: [], orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
 }
 
 export function hasTranscript(folder: string, sessionId: string): boolean {
@@ -113,6 +117,8 @@ export class Hub {
     private readonly mcp: McpServer;
     readonly preview = new PreviewControl({ onChange: (previews) => this.publish({ previews }), explainMissing: (terminalId) => this.pages.explainMissing(terminalId) });
     private readonly master: Master;
+    /** The person's other devices, for the tools of the master. */
+    elsewhere: MasterDevices | undefined;
     readonly team = new Team({ sessions: () => this.stand.current.sessions, terminals: () => this.terminals.list(), deliver: (terminalId, text, isSent) => this.terminals.deliver(terminalId, text, isSent) });
     readonly relays = new Relays({
         sessions: () => this.stand.current.sessions,
@@ -222,10 +228,10 @@ export class Hub {
         this.mcp = new McpServer(folder, {
             ownerName: () => this.ownerName,
             isMaster: (terminalId) => this.terminals.master()?.id === terminalId,
-            listSessions: () => this.master.list(),
-            readSession: (session) => this.master.read(session),
-            sendToSession: (session, prompt, isSent) => this.master.send(session, prompt, isSent),
-            startSession: (project, prompt, isSent, isExtra) => this.master.start(project, prompt, isSent, isExtra),
+            listSessions: () => [this.master.list(), this.elsewhere?.list()].filter(Boolean).join('\n\n'),
+            readSession: (session, device) => (device ? this.otherDevices.read(device, session) : this.master.read(session)),
+            sendToSession: (session, prompt, isSent, device) => (device ? this.otherDevices.send(device, session, prompt, isSent) : this.master.send(session, prompt, isSent)),
+            startSession: (project, prompt, isSent, isExtra, device) => (device ? this.otherDevices.start(device, project, prompt, isSent, isExtra) : this.master.start(project, prompt, isSent, isExtra)),
             projectOf: (terminalId) => this.boundProject(terminalId),
             createWorktree: (terminalId, wish) => this.worktrees.create(terminalId, wish),
             worktreeEvent: async (terminalId, event, input) => {
@@ -314,8 +320,26 @@ export class Hub {
         return new Pads(padFolder(this.store.settings.knowledgeRoots, CLAUDE, this.folder));
     }
 
-    setRemotes(remotes: Snapshot['remotes']): void {
-        this.publish({ remotes });
+    private get otherDevices(): MasterDevices {
+        if (!this.elsewhere) throw new Error('There are no other devices.');
+        return this.elsewhere;
+    }
+
+    /** Text from another device. A paused session starts for it, without anyone having to look at it. */
+    deliverFromOutside({ id, running }: OpenTerminal, text: string, isSent: boolean): void {
+        this.terminals.deliver(id, text, isSent);
+        if (!running) this.terminals.start(id, UNSEEN_COLUMNS, UNSEEN_ROWS);
+    }
+
+    startFromOutside(project: string, draft: string, isDraftSent: boolean): OpenTerminal {
+        const terminal = this.terminals.create('claude', project, { project, draft, isDraftSent });
+        this.terminals.start(terminal.id, UNSEEN_COLUMNS, UNSEEN_ROWS);
+        return terminal;
+    }
+
+    /** What the connection to the other devices contributes. */
+    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders'>>): void {
+        this.publish(part);
     }
 
     snapshot(): Snapshot {

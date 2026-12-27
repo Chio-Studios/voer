@@ -127,6 +127,28 @@ try {
     const isLive = await one.until(`document.querySelector('.remote-view .chat')?.textContent.includes('Written just now')`, 9000);
     check(`reading along live, ${((Date.now() - since) / 1000).toFixed(1)} s behind`, isLive);
 
+    const strip = `document.querySelector('.remote-view .strip')?.textContent ?? ''`;
+    check('writing is off until the other device allows it', (await one.run(`!document.querySelector('.remote-write')`)) && /Aufträge annehmen/.test(await one.run(strip)), await one.run(strip));
+    const direct = await one.run(`workspace.request('sendRemote', document.querySelector('.card.remote').dataset.id, 'Not allowed')`);
+    check('and the other device refuses it itself', direct.refusal === 'forbidden', direct);
+    await two.run(`document.querySelector('.device-rows .field [role="switch"]').click()`);
+    await one.until(`!!document.querySelector('.remote-write')`);
+    await one.picture('5d-writing');
+    const said = await one.run(`workspace.request('sendRemote', '${await one.run(`document.querySelector('.card.remote').dataset.id`)}', '!echo from the other device')`);
+    const window = await two.run(`workspace.request('snapshot').then((data) => data.terminals.find((terminal) => terminal.sessionId === '${session.id}').id)`);
+    const typed = `workspace.request('consoleOutput', 'terminal', '${window}')`;
+    const isThere = await two.until(`${typed}.then((text) => text.includes('From “Studio”: !echo from the other device'))`, 15_000);
+    check('once allowed, a task starts the paused session and is a message, not a command', !said.refusal && isThere, [said, await two.run(typed)]);
+    const facts = (await one.state()).devices[0].facts;
+    const project = facts.projects.find(({ name }) => name === 'weather-station');
+    const begun = await one.run(`workspace.request('startRemote', '${(await one.state()).devices[0].id}', ${JSON.stringify(project.path)}, 'Look around')`);
+    check('a new session starts in a project over there', !begun.refusal && (await two.until(`workspace.request('snapshot').then((data) => data.terminals.some((terminal) => terminal.sessionId === '${begun.session}' && terminal.running))`)), begun);
+    const orders = await two.run(`workspace.request('snapshot').then((data) => data.orders.map(({ kind, refusal }) => kind + (refusal ?? '')))`);
+    check('everything that came is listed there, also what was refused', JSON.stringify(orders) === JSON.stringify(['start', 'send', 'sendforbidden']), orders);
+    await two.until(`document.querySelectorAll('.order-rows li').length === 3`, 3000);
+    await two.run(`document.querySelector('.order-rows').scrollIntoView({ block: 'end' })`);
+    await two.picture('5e-orders');
+
     // The one that was called crashes, then the one that has called.
     for (const [gone, other] of [[one, two], [two, one]]) {
         await gone.kill('SIGKILL');

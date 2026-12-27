@@ -12,7 +12,7 @@ import type { Approval } from './approvals.ts';
 import type { PushRule } from './push.ts';
 import type { Relay } from './relay.ts';
 import type { Watch } from './watches.ts';
-import type { RemoteSession } from './devices.ts';
+import type { Order, RemoteSession } from './devices.ts';
 import type { BranchCount } from './project.ts';
 
 /** `asks`: Claude is waiting for an answer. `done`: finished and not looked at yet. `ready`: open and quiet. */
@@ -380,6 +380,8 @@ export interface Snapshot {
     sessions: SessionSummary[];
     /** Open sessions of the person's other devices. */
     remotes: RemoteSession[];
+    /** What other devices wanted done here, the latest first. */
+    orders: Order[];
     terminals: OpenTerminal[];
     projects: Project[];
     services: Service[];

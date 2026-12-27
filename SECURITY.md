@@ -12,6 +12,6 @@ Only the latest version gets fixes. The app tells you when there is a new one.
 - Sessions in a project can only write there with the tools of Claude Code. Commands in the terminal are not covered by that lock.
 - Vör runs the Claude Code you installed, with your rights. What Claude may do is decided by Claude Code and by you.
 - Repos that bring programs of their own in their Git settings are only read without them, until you trust the repo.
-- Other devices only connect if you turn it on and confirm the same code on both. After that only the key of that device counts. Vör listens in the local network only, and a device you have not paired gets no name and no version, only a closed connection.
+- Other devices only connect if you turn it on and confirm the same code on both. After that only the key of that device counts. Vör listens in the local network only, and a device you have not paired gets no name and no version, only a closed connection. Paired devices can read your open sessions. They can only give tasks to Claude after you turn that on for each of them, and that means they can run commands on this computer through Claude. What Claude asks can only be answered here.
 - New versions are only installed if they are signed by us and notarized by Apple.
 - Whoever already controls your user account on the Mac can also control Vör.

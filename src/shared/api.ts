@@ -3,7 +3,7 @@ import type { AboutInfo } from './about.ts';
 import type { AwaySpan, SpanWork } from './away.ts';
 import type { DayPlan, DayReview } from './day.ts';
 import type { MailState, UpdateState } from './desk.ts';
-import type { DevicesState, DeviceTest } from './devices.ts';
+import type { DevicesState, DeviceTest, OrderAnswer } from './devices.ts';
 import type { BoardColumn, BoardPlace, BoardWish, GitHubDetail, GitHubIssue, GitHubLabel, GitHubTask, IssueDraft, IssueState, TaskComment } from './github.ts';
 import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
@@ -224,6 +224,11 @@ export interface Requests {
     unpairDevice: (id: string) => void;
     /** The sessions of other devices that are visible, by their keys. What is new in them comes with the event `detail`. */
     watchRemote: (keys: string[]) => void;
+    /** Whether this device may give tasks to Claude here. */
+    allowDevice: (id: string, isAllowed: boolean) => void;
+    /** Sends a prompt to a session of another device. That device decides. */
+    sendRemote: (key: string, text: string) => OrderAnswer;
+    startRemote: (deviceId: string, project: string, text: string) => OrderAnswer;
 }
 
 export type RequestName = keyof Requests;

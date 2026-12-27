@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { TLSSocket } from 'node:tls';
-import type { Device, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
+import type { Device, DeviceFacts, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
 import { system } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
@@ -70,6 +70,8 @@ export class Devices {
     private problem: DevicesState['problem'] = null;
     private switching: Promise<void> = Promise.resolve();
     private readonly ticks = new Map<string, number>();
+    /** What the others have told about themselves, kept while they are away. */
+    readonly facts = new Map<string, DeviceFacts>();
     private readonly topics: DeviceTopic[] = [];
     private readonly actions: DeviceActions = {
         echo: () => ({}),
@@ -103,6 +105,22 @@ export class Devices {
         return this.store.find(id)?.name ?? '';
     }
 
+    mayWork(id: string): boolean {
+        return this.store.find(id)?.mayWork === true;
+    }
+
+    allow(id: string, isAllowed: boolean): void {
+        const device = this.store.find(id);
+        if (!device) return;
+        this.store.put({ ...device, mayWork: isAllowed });
+        this.publish();
+    }
+
+    keepFacts(id: string, facts: DeviceFacts): void {
+        this.facts.set(id, facts);
+        this.publish();
+    }
+
     state(): DevicesState {
         const { store, listener, pairing, pairingEnd, problem } = this;
         return {
@@ -116,9 +134,9 @@ export class Devices {
         };
     }
 
-    private describe({ id, name, system, lastSeenAt, address, port, isEnded }: PairedDevice): Device {
+    private describe({ id, name, system, lastSeenAt, address, port, isEnded, mayWork }: PairedDevice): Device {
         const state = this.links.has(id) ? 'connected' : isEnded ? 'ended' : this.different.has(id) ? 'differs' : 'away';
-        return { id, name, system, state, lastSeenAt, address: address && placeText({ host: address, port }) };
+        return { id, name, system, state, lastSeenAt, address: address && placeText({ host: address, port }), mayWork: mayWork === true, ...(this.facts.has(id) ? { facts: this.facts.get(id) } : {}) };
     }
 
     start(): Promise<void> {
@@ -462,6 +480,7 @@ export class Devices {
         link?.close('unpaired');
         for (const other of [...this.all]) if (other.id === id) other.close();
         this.links.delete(id);
+        this.facts.delete(id);
         for (const topic of this.topics) topic.onForget?.(id);
         this.publish();
     }

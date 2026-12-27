@@ -37,6 +37,7 @@ export const sessions = {
     thisClaudeWindowIsNo: 'Dieses Claude-Fenster ist nicht mehr offen.',
     claudeCodeIsNotAccepting: 'Claude Code nimmt hier gerade keine Eingabe an.',
     fromTheMaster: (title: string, text: string) => `Vom ${title}: ${text}`,
+    fromDevice: (device: string, text: string) => `Von „${device}“: ${text}`,
     noOutputFileFromClaude: 'Keine Ausgabedatei von Claude Code',
     thisShellIsNoLonger: 'Diese Shell läuft nicht mehr.',
     newSession: 'Neue Session',

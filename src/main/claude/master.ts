@@ -107,7 +107,7 @@ export class Master {
         const byId = open.find((session) => session.id === wanted);
         const byTitle = open.filter((session) => session.title.toLowerCase() === wanted);
         const [found] = byId ? [byId] : byTitle;
-        if (!found) throw new Error('This session is not open. list_sessions names all of them with their id.');
+        if (!found) throw new Error('This session is not open on this computer. list_sessions names all of them with their id. For one on another device also pass device.');
         if (!byId && byTitle.length > 1) throw new Error('Several sessions have this name, use the id from list_sessions.');
         return found;
     }

@@ -18,6 +18,30 @@
     align-self: start;
     margin-top: 6px;
 }
+.device-rows .field {
+    grid-column: 2 / -1;
+    padding: 4px 0;
+    border-bottom: 0;
+}
+.order-rows {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.order-rows time {
+    margin-left: 8px;
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.order-rows p {
+    max-height: 5.6em;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 .device-rows p:empty,
 .pairing + p:empty {
     display: none;
@@ -63,6 +87,24 @@
 }
 .remote-view[data-away] .panel {
     filter: grayscale(1);
+}
+/* Below the line with the state, so that both always stay visible. */
+.remote-write {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: end;
+}
+.remote-write textarea {
+    flex: 1;
+    min-width: 0;
+    resize: vertical;
+}
+.remote-view .strip {
+    flex-wrap: wrap;
+}
+.remote-view .strip > span {
+    flex-basis: calc(100% - 30px);
 }
 .remote-view .steps button:disabled {
     opacity: 1;
