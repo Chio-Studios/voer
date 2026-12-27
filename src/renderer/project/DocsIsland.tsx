@@ -1,3 +1,4 @@
+import { separatorOf } from '../../shared/paths.ts';
 import { useState } from 'react';
 import type { ProjectDisk } from '../../shared/project.ts';
 import type { Project } from '../../shared/types.ts';
@@ -43,7 +44,7 @@ export function DocsIsland({ project, docs }: { project: Project; docs: ProjectD
     const notes = useStore((state) => state.data.notes);
     const [isAll, setAll] = useState(false);
     const name = project.name.toLowerCase();
-    const own = name.length < SHORTEST_NAME ? [] : notes.filter((note) => note.id.toLowerCase().includes(`/${name}`));
+    const own = name.length < SHORTEST_NAME ? [] : notes.filter((note) => note.id.toLowerCase().includes(`${separatorOf(note.id)}${name}`));
     if (docs.length + own.length === 0) return null;
 
     const files = docs.map(({ name: file, path }): Doc => ({ id: path, title: file, hint: path, open: () => showView({ kind: 'doc', id: path }) }));

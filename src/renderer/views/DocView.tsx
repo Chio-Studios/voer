@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import { useEffect, useState } from 'react';
 import { attempt, showView } from '../lib/actions.ts';
 import { api, errorText } from '../lib/api.ts';
@@ -20,7 +21,7 @@ export function DocView({ path, isBeside = false }: { path: string; isBeside?: b
     const home = useStore((state) => state.data.home);
     const [content, setContent] = useState<string>();
     const [error, setError] = useState('');
-    const name = path.split('/').at(-1) ?? path;
+    const name = lastPart(path);
 
     useEffect(() => {
         let isCurrent = true;

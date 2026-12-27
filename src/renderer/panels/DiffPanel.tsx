@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DiffFile, DiffOverview, DiffScope } from '../../shared/types.ts';
 import { api, errorText } from '../lib/api.ts';
@@ -120,7 +121,7 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
     const files = overview?.files ?? [];
     const project = projects.find((entry) => entry.path === repo);
     const amounts: Partial<Record<DiffScope, number>> = { working: project?.changed ?? 0, unpushed: project?.ahead ?? 0 };
-    const nameOf = (path: string) => projects.find((project) => project.path === path)?.name ?? path.split('/').at(-1) ?? path;
+    const nameOf = (path: string) => projects.find((project) => project.path === path)?.name ?? lastPart(path);
 
     const toggleSeen = (file: DiffFile) => {
         const next = new Set(seen);

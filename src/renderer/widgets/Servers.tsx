@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import { useEffect, useMemo, useState } from 'react';
 import type { Service } from '../../shared/types.ts';
 import { attempt, showView } from '../lib/actions.ts';
@@ -82,7 +83,7 @@ export function Servers() {
                     </summary>
                     <ul>
                         {others.map((service) => (
-                            <Row key={service.port} mark={<code>:{service.port}</code>} title={service.cwd.split('/').at(-1) ?? service.command} note={service.title} hint={service.cwd} {...(service.isPage ? { onClick: () => openUrl(`http://localhost:${service.port}/`) } : {})} />
+                            <Row key={service.port} mark={<code>:{service.port}</code>} title={lastPart(service.cwd) || service.command} note={service.title} hint={service.cwd} {...(service.isPage ? { onClick: () => openUrl(`http://localhost:${service.port}/`) } : {})} />
                         ))}
                     </ul>
                 </details>

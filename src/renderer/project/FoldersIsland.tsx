@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import { useMemo, useState } from 'react';
 import type { ProjectDisk } from '../../shared/project.ts';
 import type { Project } from '../../shared/types.ts';
@@ -43,7 +44,7 @@ function FolderRow({ project, isMain, keep, isUnsaved, size, isShown, onDropped 
             menu: {
                 x,
                 y,
-                title: isMain ? t.project.mainFolder : (path.split('/').at(-1) ?? path),
+                title: isMain ? t.project.mainFolder : lastPart(path),
                 items: [
                     ...(isShown ? [] : [{ label: t.project.viewLarge, run: () => showView({ kind: 'project', id: path }) }]),
                     { label: t.project.startClaude, run: () => void start('claude', path) },
@@ -56,7 +57,7 @@ function FolderRow({ project, isMain, keep, isUnsaved, size, isShown, onDropped 
     return (
         <li>
             <i className={`dot ${session?.state ?? ''}`} data-tone={open ? 'open' : isDone ? 'done' : undefined} />
-            <b title={path}>{isMain ? t.project.mainFolder : path.split('/').at(-1)}</b>
+            <b title={path}>{isMain ? t.project.mainFolder : lastPart(path)}</b>
             <small>{size ? gigabytes(size) : ''}</small>
             <span className="row-tools">
                 {isDone && <ConfirmButton icon="trash" label={t.project.cleanUp} onConfirm={() => void drop()} />}

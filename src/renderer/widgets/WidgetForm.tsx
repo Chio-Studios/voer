@@ -1,3 +1,5 @@
+import { features } from '../../shared/platform.ts';
+import { lastPart } from '../../shared/paths.ts';
 import { useState } from 'react';
 import type { WidgetEntry } from '../../shared/widgets.ts';
 import { attempt } from '../lib/actions.ts';
@@ -45,7 +47,7 @@ function FormField({ field, value, onChange }: { field: FieldDef; value: unknown
                 <ul>
                     {paths.map((path) => (
                         <li key={path} title={path}>
-                            <span>{path.split('/').at(-1)}</span>
+                            <span>{lastPart(path)}</span>
                             <Button icon="trash" onClick={() => onChange(paths.filter((entry) => entry !== path))}>
                                 {t.widgets.remove}
                             </Button>
@@ -75,7 +77,7 @@ export function WidgetForm({ entry, onDone }: { entry: WidgetEntry; onDone: () =
     const [draft, setDraft] = useState(entry);
     const [secrets, setSecrets] = useState<Record<string, string>>({});
     const kind = KINDS[entry.kind];
-    const fields = kind.fields ?? [];
+    const fields = (kind.fields ?? []).filter(({ type }) => type !== 'macFocus' || features().systemFocus);
     const isReady = fields.every((field) => !field.isNeeded || !isEmpty(draft.config[field.key]));
     const change = (key: string, value: unknown) => setDraft({ ...draft, config: { ...draft.config, [key]: value } });
     const save = async () => {

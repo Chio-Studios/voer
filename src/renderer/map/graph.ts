@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import type { GitHubIssue, GitHubPull, GitHubTask } from '../../shared/github.ts';
 import type { SessionState, SessionSummary, Snapshot } from '../../shared/types.ts';
 import { count, duration, shortPath, when } from '../lib/format.ts';
@@ -359,7 +360,7 @@ function taskEdges(node: MapNode, { projects, github }: Snapshot): Edge[] {
 
 /** Notes that carry a project in their file name belong to it. */
 function noteProject(noteId: string, projects: Snapshot['projects']): string | undefined {
-    const file = noteId.split('/').at(-1)?.toLowerCase() ?? '';
+    const file = lastPart(noteId).toLowerCase();
     return projects.find((project) => project.name.length > 3 && (file === `${project.name.toLowerCase()}.md` || file.startsWith(`${project.name.toLowerCase()}-`)))?.path;
 }
 

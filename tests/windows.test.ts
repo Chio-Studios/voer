@@ -10,6 +10,8 @@ import { findClaude, programs } from '../src/main/platform/windows/shell.ts';
 import { isClaude, serverKind } from '../src/main/projects/services.ts';
 import { shellCommand } from '../src/main/system/processes.ts';
 import { appKey, keys } from '../src/renderer/lib/keys.ts';
+import { docTarget } from '../src/renderer/lib/doc-link.ts';
+import { lastPart } from '../src/shared/paths.ts';
 import { pretendSystem } from '../src/shared/platform.ts';
 import { de } from '../src/texts/de/index.ts';
 import { forWindows, windowsTable } from '../src/texts/windows.ts';
@@ -115,4 +117,11 @@ test('Texts: on Windows none names a Mac or its keys', () => {
             if (typeof value === 'string') assert.doesNotMatch(value, /⌘|⌥|\bMac\b|macOS/, `${area}.${name}`);
         }
     }
+});
+
+test('Windows: names and links from paths, a Mac path with a backslash stays one name', () => {
+    assert.equal(lastPart('C:\\code\\shop'), 'shop');
+    assert.equal(lastPart('C:/code/shop'), 'shop');
+    assert.equal(lastPart('/code/a\\b'), 'a\\b');
+    assert.equal(docTarget('C:\\shop\\docs\\info.md', '../README.md#x'), 'C:\\shop\\README.md');
 });

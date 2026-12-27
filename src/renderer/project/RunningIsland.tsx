@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import { useEffect, useState } from 'react';
 import { attempt, showView } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
@@ -37,7 +38,7 @@ export function RunningIsland({ path, places, onPreview }: { path: string; place
                             <code>:{service.port}</code>
                             <span>
                                 {service.title || service.command}
-                                {service.repo !== path && `, ${service.repo.split('/').at(-1)}`}
+                                {service.repo !== path && `, ${lastPart(service.repo)}`}
                             </span>
                             {service.isPage && (
                                 <Button icon="preview" variant="primary" onClick={() => onPreview(`http://localhost:${service.port}/`)}>

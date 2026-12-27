@@ -1,3 +1,4 @@
+import { lastPart } from '../../shared/paths.ts';
 import { hasMainKey } from '../lib/keys.ts';
 import { useState } from 'react';
 import { closesIssue, issueName, keepsIssuesOpen, type Approval } from '../../shared/approvals.ts';
@@ -74,7 +75,7 @@ function ApprovalCard({ approval }: { approval: Approval }) {
     const { projects, settings } = useStore((current) => current.data);
     const [isReturning, setReturning] = useState(() => Boolean(drafts.get(id)));
     const [isBusy, setBusy] = useState(false);
-    const name = projects.find((entry) => entry.path === project)?.name ?? project.split('/').at(-1);
+    const name = projects.find((entry) => entry.path === project)?.name ?? lastPart(project);
     const closes = closesIssue(approval, settings);
     const pass = async (closing: boolean) => {
         setBusy(true);
@@ -165,7 +166,7 @@ export function ApprovalModal() {
                     <ul className="scroll">
                         {groups.flatMap((group) => [
                             <li key={group.project} className="approval-group">
-                                <h3>{projects.find((entry) => entry.path === group.project)?.name ?? group.project.split('/').at(-1)}</h3>
+                                <h3>{projects.find((entry) => entry.path === group.project)?.name ?? lastPart(group.project)}</h3>
                                 {group.open.length > 1 && <PassAll group={group} />}
                             </li>,
                             ...group.open.map((approval) => <ApprovalCard key={approval.id} approval={approval} />),
