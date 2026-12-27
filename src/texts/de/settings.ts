@@ -195,6 +195,8 @@ export const settings = {
     musicAndPreview: 'Musik und Vorschau',
     radioStationsAndPages: 'Deine Radiosender und Seiten in der Vorschau sehen dich wie in einem Browser, aber erst, wenn du sie öffnest.',
     remove: 'Entfernen',
+    removeAll: 'Alle entfernen',
+    memoryOfClaude: (amount: number) => `Gedächtnis von Claude, ${amount} Ordner`,
     folder: 'Ordner',
     language: 'Sprache',
     languageNote: 'Automatisch heißt: wie auf diesem Mac.',

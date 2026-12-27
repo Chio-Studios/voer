@@ -15,7 +15,7 @@ import { isClaude, serverKind } from '../src/main/projects/services.ts';
 import { shellCommand } from '../src/main/system/processes.ts';
 import { appKey, keys } from '../src/renderer/lib/keys.ts';
 import { docTarget } from '../src/renderer/lib/doc-link.ts';
-import { lastPart } from '../src/shared/paths.ts';
+import { isClaudeMemory, lastPart } from '../src/shared/paths.ts';
 import { pretendSystem } from '../src/shared/platform.ts';
 import { de } from '../src/texts/de/index.ts';
 import { forWindows, windowsTable } from '../src/texts/windows.ts';
@@ -170,4 +170,8 @@ test('Problems: the command to install GitHub CLI fits the system', () => {
     assert.match(windows.setup.install.github, /^winget .*gh auth login$/);
     const { fix } = explainGitHub('spawn gh ENOENT');
     assert.equal(fix?.kind === 'command' && fix.command, 'brew install gh && gh auth login --scopes project');
+});
+
+test('Folders: the memory of Claude is recognized on both systems', () => {
+    assert.deepEqual(['C:\\kim\\.claude\\projects\\C--code\\memory', '/U/kim/.claude/projects/-code/memory', '/U/kim/projects/x/memory', '/U/kim/notes'].map(isClaudeMemory), [true, true, false, false]);
 });

@@ -8,3 +8,9 @@ export const lastPart = (path: string): string => partsOf(path).at(-1) ?? path;
 
 /** The sign between folders in this path. */
 export const separatorOf = (path: string): '/' | '\\' => (isFromWindows(path) ? '\\' : '/');
+
+/** `~/.claude/projects/<project>/memory`, Claude Code makes one for every place it was started in. */
+export function isClaudeMemory(folder: string): boolean {
+    const [claude, projects, , memory] = partsOf(folder).slice(-4);
+    return claude === '.claude' && projects === 'projects' && memory === 'memory';
+}

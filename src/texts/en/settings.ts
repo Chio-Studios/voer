@@ -197,6 +197,8 @@ export const settings: typeof Form = {
     musicAndPreview: 'Music and preview',
     radioStationsAndPages: 'Your radio stations and pages in the preview see you as they would in a browser, but only once you open them.',
     remove: 'Remove',
+    removeAll: 'Remove all',
+    memoryOfClaude: (amount: number) => `Memory of Claude, ${amount} folders`,
     folder: 'Folder',
     language: 'Language',
     languageNote: 'Automatic means: the same as on this Mac.',
