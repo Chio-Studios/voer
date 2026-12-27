@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { UpdateState } from '../src/shared/desk.ts';
 import { checkApp, Downloads, readRelease } from '../src/main/app/downloads.ts';
+import { updateLabel } from '../src/renderer/settings/update-label.ts';
 import { Updates } from '../src/main/app/updates.ts';
 
 let folder = '';
@@ -152,4 +153,28 @@ test('Course: look, load, ready, and only in the installed app without a source 
     for (let round = 0; round < 50 && asked.length === count; round++) await new Promise((done) => setTimeout(done, 20));
     assert.ok(asked.length > count);
     for (const entry of [updates, borrowed, again]) entry.stop();
+});
+
+test('Top bar: commits in the source folder, the build and the new version', () => {
+    const state = (more: Partial<UpdateState>): UpdateState => ({ role: 'app', version: '1.0.0', source: '/s', commits: [], changed: 0, phase: 'idle', output: '', checkedAt: 0, progress: 0, ...more });
+    const labels = [{}, { changed: 2 }, { commits: ['a'] }, { commits: ['a', 'b'] }, { commits: ['a'], phase: 'building' }, { commits: ['a'], phase: 'failed' }, { commits: ['a'], phase: 'testing' }, { commits: ['a'], phase: 'waiting' }, { commits: ['a'], role: 'test' }, { phase: 'failed', source: '', release: { version: '2.0.0', notes: '', url: '' } }] as Partial<UpdateState>[];
+    assert.deepEqual(labels.map((more) => updateLabel(state(more))), ['', '', '1 neuer Commit', '2 neue Commits', 'Prüft und baut', 'Bau fehlgeschlagen', 'Neue Version', 'Wartet auf Sessions', '', 'Neue Version']);
+});
+
+test('Source folder: a new commit is announced without anyone opening the settings', async (context) => {
+    const source = join(folder, 'quelle');
+    mkdirSync(source);
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: source, encoding: 'utf8' });
+    git('init', '-q');
+    git('commit', '-qm', 'erster', '--allow-empty');
+    const commit = git('rev-parse', 'HEAD').trim();
+    const seen: string[][] = [];
+    context.mock.timers.enable({ apis: ['setInterval'] });
+    const updates = new Updates({ app: { bundle: '/Applications/Voer.app', source, commit, version: '1.0.0', isDebuggable: false }, role: 'app', version: '1.0.0', data: join(folder, 'quelle-daten'), sessions: '', mayAsk: () => false, onChange: ({ commits }) => seen.push(commits) });
+    updates.watch();
+    git('commit', '-qm', 'zweiter', '--allow-empty');
+    context.mock.timers.tick(60_000);
+    for (let round = 0; round < 100 && seen.length === 0; round++) await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual(seen, [['zweiter']]);
+    updates.stop();
 });

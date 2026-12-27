@@ -1,14 +1,15 @@
 import { useUpdate } from '../lib/useLive.ts';
 import { Button } from '../ui/Button.tsx';
+import { updateLabel } from './update-label.ts';
 import { openSettings } from './open.ts';
 import { t } from '../../texts/index.ts';
 
-/** In the top bar as long as there is something to do or to know about a new version. */
+/** In the top bar as long as there is something to do or to know about a new version. A click only shows it, nothing starts from here. */
 export function UpdateHint() {
     const update = useUpdate();
     if (!update) return null;
-    const { phase, release, last } = update;
-    const label = last ? (last.isDone ? t.settings.whatIsNew : t.settings.updateFailed) : phase === 'waiting' ? t.settings.waitsForSessions : phase === 'downloading' ? t.settings.percent(Math.round(update.progress * 100)) : release || phase === 'built' ? t.settings.newVersion : '';
+    const { release } = update;
+    const label = updateLabel(update);
     if (!label) return null;
     return (
         <div className="bar-set">

@@ -21,6 +21,7 @@ const QUIET = { masterAutostart: false, masterRemote: false, sound: false, detac
 const LOOK_EVERY = 3600_000;
 const ASK_EVERY = 24 * 3600_000;
 const FIRST_LOOK = 20_000;
+const READ_EVERY = 60_000;
 /** macOS runs an app from a place of its own that nobody can write to, as long as it has not been moved from the downloads. */
 const BORROWED = /\/AppTranslocation\/|^\/Volumes\//;
 
@@ -104,8 +105,12 @@ export class Updates {
         this.options.onChange(this.state);
     }
 
-    /** Once a day, and only if the person has not switched it off. */
+    /** GitHub once a day, and only if the person has not switched it off. The source folder is on this computer and gets a look every minute. */
     watch(): void {
+        if (this.options.role === 'app' && this.options.app.source && this.timers.length === 0) {
+            this.timers = [setInterval(() => void this.readCommits(), READ_EVERY)];
+            this.timers[0]?.unref();
+        }
         if (!this.isFromGitHub || this.timers.length > 0) return;
         const look = () => {
             if (this.options.mayAsk() && Date.now() - this.state.checkedAt > ASK_EVERY) void this.look().catch(() => undefined);
@@ -153,6 +158,11 @@ export class Updates {
 
     stopDownload(): void {
         this.loading?.abort();
+    }
+
+    private async readCommits(): Promise<void> {
+        const [{ commits, changed }, now] = [this.state, await this.read()];
+        if (now.changed !== changed || now.commits.join('\n') !== commits.join('\n')) this.options.onChange(now);
     }
 
     async read(): Promise<UpdateState> {
