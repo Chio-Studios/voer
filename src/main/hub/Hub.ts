@@ -535,7 +535,7 @@ export class Hub {
     private async refreshSystem(): Promise<void> {
         const { sessions, services, projects } = this.stand.current;
         const names = new Map(projects.map((project) => [project.path, project.name]));
-        this.publish({ system: await this.systemReader.read({ live: this.sessions.live, sessions, services, projectName: (repo) => names.get(repo) ?? projectName(repo).name }) });
+        this.publish({ system: await this.systemReader.read(this.store.settings.workspace, { live: this.sessions.live, sessions, services, projectName: (repo) => names.get(repo) ?? projectName(repo).name }) });
     }
 
     private readServices(processes: Awaited<ReturnType<typeof readProcesses>>): Promise<Service[]> {

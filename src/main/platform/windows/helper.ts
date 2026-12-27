@@ -27,6 +27,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                 }
             }
             'listeners' { Get-NetTCPConnection -State Listen | ForEach-Object { [pscustomobject]@{ pid = $_.OwningProcess; port = $_.LocalPort } } }
+            'drives' { Get-CimInstance Win32_LogicalDisk -Filter 'DriveType = 3' -Property DeviceID, FreeSpace, Size | ForEach-Object { [pscustomobject]@{ name = $_.DeviceID; free = $_.FreeSpace; total = $_.Size } } }
             'path' { [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') }
         }
         $answer = ConvertTo-Json -Compress -InputObject @($found)
@@ -37,7 +38,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 }
 `;
 
-type Question = 'processes' | 'listeners' | 'path';
+type Question = 'processes' | 'listeners' | 'drives' | 'path';
 
 interface Waiting {
     resolve: (value: unknown[]) => void;

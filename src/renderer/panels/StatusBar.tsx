@@ -14,7 +14,7 @@ const FOLD_STAGES = 1;
 
 /** The bar below all parts: what is visible, how large the text is and the way back to the map. What belongs to the session is at the Claude window. */
 export function StatusBar({ isBeside, shared }: { isBeside: boolean; shared: SharedSide | undefined }) {
-    const diskFree = useStore((state) => state.data.system?.diskFree ?? 0);
+    const low = useStore((state) => state.data.system?.disks.find(({ free }) => free > 0 && free < LOW_DISK));
     const bar = useFold(FOLD_STAGES);
     const leave = isBeside ? (
         <Button icon="columns" onClick={() => setState({ beside: null })}>
@@ -29,9 +29,10 @@ export function StatusBar({ isBeside, shared }: { isBeside: boolean; shared: Sha
     return (
         <footer ref={bar} className="statusbar" aria-label={t.panels.partsAndView}>
             <div className="statusbar-side">
-                {diskFree > 0 && diskFree < LOW_DISK && (
+                {low && (
                     <Button icon="trash" className="behind" onClick={() => setState({ overlay: 'cleanup' })}>
-                        {t.panels.diskFree(gigabytes(diskFree))}
+                        {low.name && `${low.name} `}
+                        {t.panels.diskFree(gigabytes(low.free))}
                     </Button>
                 )}
                 <span className="wide-tools">

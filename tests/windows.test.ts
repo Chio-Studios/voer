@@ -4,6 +4,8 @@ import { after, test } from 'node:test';
 import { isFromSession } from '../src/main/claude/terminals.ts';
 import { answerToCommand } from '../src/main/claude/worktree-hooks.ts';
 import { claude } from '../src/main/platform/windows/claude.ts';
+import { readDisks } from '../src/main/platform/windows/disks.ts';
+import { diskLevel } from '../src/renderer/system/levels.ts';
 import { editorCommand, installedEditors, type Disk } from '../src/main/platform/windows/editors.ts';
 import { nativePath, windows } from '../src/main/platform/windows/index.ts';
 import { guessFolder, isServer, readList, readListeners, shortCommand } from '../src/main/platform/windows/processes.ts';
@@ -144,4 +146,11 @@ test('Windows: the person’s own settings for Claude Code reach it, those of a 
     assert.deepEqual(names.map(isFromSession), [false, false, true, true]);
     pretendSystem('mac');
     assert.deepEqual(names.map(isFromSession), [true, true, true, true]);
+});
+
+test('Windows: every fixed drive, first the one with the start folder', () => {
+    const answer = [{ name: 'C:', free: 6.9e9, total: 248e9 }, { name: 'd:', free: 120e9, total: 1000e9 }, { name: 'E:', free: 700e9, total: 1000e9 }, { name: 'F:', free: null, total: null }];
+    const disks = readDisks(answer, 'e:\\Projects');
+    assert.deepEqual(disks.map(({ name }) => name), ['E:', 'C:', 'D:']);
+    assert.deepEqual(disks.map((disk) => diskLevel(disk).isTight), [false, true, false]);
 });

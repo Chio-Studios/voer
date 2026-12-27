@@ -5,7 +5,7 @@ import { setState, useStore } from '../lib/store.ts';
 import { HoverMenu } from '../views/HoverMenu.tsx';
 import { CleanupList } from './CleanupList.tsx';
 import { SystemPanel } from './SystemPanel.tsx';
-import { levelsOf } from './levels.ts';
+import { diskLevel, levelsOf } from './levels.ts';
 import { Choice } from '../ui/Choice.tsx';
 import { t } from '../../texts/index.ts';
 
@@ -32,6 +32,7 @@ export function SystemMenu({ system }: { system: SystemLoad }) {
         if (isWanted) setPage('cleanup');
     }, [isWanted]);
     const { cpu, memory, disk } = levelsOf(system);
+    const [main, ...others] = system.disks;
     const leave = () => {
         setPage('load');
         if (isWanted) setState({ overlay: null });
@@ -39,14 +40,18 @@ export function SystemMenu({ system }: { system: SystemLoad }) {
     return (
         <HoverMenu
             className="system-menu"
-            name={t.overview.computerCpuRamFree(cpu.share, memory.share, gigabytes(system.diskFree))}
+            name={t.overview.computerCpuRamFree(cpu.share, memory.share, gigabytes(main.free))}
             isForced={isWanted}
             onClose={leave}
             label={
                 <>
                     <Level name="CPU" value={`${cpu.share} %`} isTight={cpu.isTight} />
                     <Level name="RAM" value={`${memory.share} %`} isTight={memory.isTight} />
-                    <Level name={t.overview.free} value={gigabytes(system.diskFree)} isTight={disk.isTight} />
+                    <Level name={main.name || t.overview.free} value={main.name ? t.overview.amountFree(gigabytes(main.free)) : gigabytes(main.free)} isTight={disk.isTight} />
+                    {/* Another drive only when it runs full, the one with the projects is always there. */}
+                    {others.filter((other) => diskLevel(other).isTight).map((other) => (
+                        <Level key={other.name} name={other.name} value={t.overview.amountFree(gigabytes(other.free))} isTight />
+                    ))}
                 </>
             }
         >

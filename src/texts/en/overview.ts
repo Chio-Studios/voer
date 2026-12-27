@@ -215,6 +215,8 @@ export const overview: typeof Form = {
     toCheck: (length: string | number) => `${length} to check`,
     sentBack: (length: string | number) => `${length} sent back`,
     free: 'Free',
+    drive: (letter: string) => `Drive ${letter}`,
+    amountFree: (gigabytes: string) => `${gigabytes} free`,
     padExample: '# Thoughts\n\n- Markdown works here, it saves by itself',
     last5Minutes: 'last 5 minutes',
     streamExample: 'https://… (MP3 or AAC)',

@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
+import type { Disk } from '../../shared/system.ts';
 import type { Editor } from '../../shared/setup.ts';
 import type { LeftoverSteps } from '../app/leftovers.ts';
 import type { Fields } from '../lib/fields.ts';
@@ -85,8 +86,8 @@ export interface Platform {
     };
     files: {
         sizeOf: (path: string) => Promise<number>;
-        /** Which disk to show, the first one that answers. */
-        disks: string[];
+        /** The disks to show, the one with this folder first. */
+        disks: (folder: string) => Promise<Disk[]>;
         /** Git and Claude Code don't always spell a path the way the system does. */
         native: (path: string) => string;
     };

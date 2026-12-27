@@ -7,14 +7,21 @@ export interface LoadGroup {
     memory: number;
 }
 
+export interface Disk {
+    /** The letter on Windows, `D:`. Empty if there is only one to show. */
+    name: string;
+    free: number;
+    total: number;
+}
+
 export interface SystemLoad {
     /** Percent across all cores. */
     cpu: number;
     memoryUsed: number;
     memoryTotal: number;
     swapUsed: number;
-    diskFree: number;
-    diskTotal: number;
+    /** Never empty. The first one is where the start folder is. */
+    disks: [Disk, ...Disk[]];
     groups: LoadGroup[];
 }
 

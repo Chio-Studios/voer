@@ -2,7 +2,7 @@ import type { SystemLoad } from '../../shared/system.ts';
 import { tint } from '../github/parts.tsx';
 import { gigabytes, memorySize } from '../lib/format.ts';
 import { linePoints, rememberLoad } from './history.ts';
-import { levelsOf } from './levels.ts';
+import { diskLevel, levelsOf } from './levels.ts';
 import { useSort } from '../widgets/sorting.ts';
 import { Quiet, SortBar } from '../widgets/Widget.tsx';
 import { t } from '../../texts/index.ts';
@@ -57,15 +57,17 @@ function History({ system }: { system: SystemLoad }) {
 
 export function SystemPanel({ system }: { system: SystemLoad }) {
     const [sort, setSort] = useSort('system', sorts());
-    const { memoryUsed, memoryTotal, swapUsed, diskFree, diskTotal, groups } = system;
-    const { cpu, memory, disk } = levelsOf(system);
+    const { memoryUsed, memoryTotal, swapUsed, disks, groups } = system;
+    const { cpu, memory } = levelsOf(system);
     const top = [...groups].sort((a, b) => b[sort] - a[sort]).slice(0, SHOWN);
     return (
         <>
             <ul>
                 <Load label="CPU" note={`${cpu.share} %`} {...cpu} />
                 <Load label="RAM" note={t.overview.of(memorySize(memoryUsed), memorySize(memoryTotal))} {...memory} />
-                <Load label={t.overview.diskSpace} note={t.overview.freeOf(gigabytes(diskFree), gigabytes(diskTotal))} {...disk} />
+                {disks.map((disk) => (
+                    <Load key={disk.name} label={disk.name ? t.overview.drive(disk.name) : t.overview.diskSpace} note={t.overview.freeOf(gigabytes(disk.free), gigabytes(disk.total))} {...diskLevel(disk)} />
+                ))}
             </ul>
             <History system={system} />
             {swapUsed > 1024 ** 3 && <Quiet>{memorySize(swapUsed)} {t.overview.swappedOutTheMacGets}</Quiet>}

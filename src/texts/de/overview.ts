@@ -213,6 +213,8 @@ export const overview = {
     toCheck: (length: string | number) => `${length} zu prüfen`,
     sentBack: (length: string | number) => `${length} zurückgegeben`,
     free: 'Frei',
+    drive: (letter: string) => `Laufwerk ${letter}`,
+    amountFree: (gigabytes: string) => `${gigabytes} frei`,
     padExample: '# Gedanken\n\n- Markdown geht hier, gespeichert wird von selbst',
     last5Minutes: 'letzte 5 Minuten',
     streamExample: 'https://… (MP3 oder AAC)',

@@ -1,5 +1,3 @@
-import type { StatsFs } from 'node:fs';
-import { statfs } from 'node:fs/promises';
 import { cpus, totalmem } from 'node:os';
 import type { LoadGroup, SystemLoad } from '../../shared/system.ts';
 import type { Service, SessionSummary } from '../../shared/types.ts';
@@ -62,22 +60,18 @@ export function groupLoad(processes: LoadProcess[], { live, sessions, services, 
     return [...new Set([...top('memory'), ...top('cpu')])].map((group) => ({ ...group, cpu: Math.round(group.cpu * 10) / 10 }));
 }
 
-async function readDisk(): Promise<StatsFs> {
-    const [first = '', ...others] = platform.files.disks;
-    return others.reduce((found, path) => found.catch(() => statfs(path)), statfs(first));
-}
-
 /** Load between two measurements; a single look would show the average since boot. */
 export class SystemReader {
     private last = this.times();
 
-    async read(known: Omit<Known, 'cores'>): Promise<SystemLoad> {
-        const [{ processes, memoryUsed, swapUsed }, disk] = await Promise.all([platform.processes.load(), readDisk()]);
+    async read(folder: string, known: Omit<Known, 'cores'>): Promise<SystemLoad> {
+        const [{ processes, memoryUsed, swapUsed }, [disk, ...others]] = await Promise.all([platform.processes.load(), platform.files.disks(folder)]);
+        if (!disk) throw new Error('No disk found');
         const now = this.times();
         const total = now.total - this.last.total;
         const cpu = total > 0 ? 100 * (1 - (now.idle - this.last.idle) / total) : 0;
         this.last = now;
-        return { cpu: Math.round(cpu), memoryUsed, memoryTotal: totalmem(), swapUsed, diskFree: disk.bavail * disk.bsize, diskTotal: disk.blocks * disk.bsize, groups: groupLoad(processes, { ...known, cores: cpus().length }) };
+        return { cpu: Math.round(cpu), memoryUsed, memoryTotal: totalmem(), swapUsed, disks: [disk, ...others], groups: groupLoad(processes, { ...known, cores: cpus().length }) };
     }
 
     private times(): { idle: number; total: number } {

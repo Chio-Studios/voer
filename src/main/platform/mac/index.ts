@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { statfs } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { APP_NAME } from '../../../shared/product.ts';
 import { run } from '../../lib/run.ts';
@@ -28,6 +29,11 @@ async function sizeOf(path: string): Promise<number> {
     return Number(/^\d+/.exec(output)?.[0] ?? 0) * 1024;
 }
 
+async function disks() {
+    const { bavail, blocks, bsize } = await statfs('/System/Volumes/Data').catch(() => statfs('/'));
+    return [{ name: '', free: bavail * bsize, total: blocks * bsize }];
+}
+
 function folderOf(executable: string): string {
     const outer = resolve(dirname(executable), '../..');
     return basename(outer) === `${APP_NAME}.app` ? outer : '';
@@ -37,7 +43,7 @@ export const mac: Platform = {
     programs,
     shell,
     processes: { list, load, listeners, folders, isServer: () => true, stop: () => undefined },
-    files: { sizeOf, disks: ['/System/Volumes/Data', '/'], native: (path) => path },
+    files: { sizeOf, disks, native: (path) => path },
     editors: { installed: () => installedEditors(), open: openEditor },
     claude,
     app: { folderOf, leftovers: (executable) => leftoverSteps(`${dirname(dirname(executable))}/`) },
