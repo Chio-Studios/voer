@@ -16,6 +16,7 @@ import { openSettings } from '../settings/open.ts';
 import { Button } from '../ui/Button.tsx';
 import { Modal, ModalHeader } from '../ui/Modal.tsx';
 import { Quiet, Row } from '../widgets/Widget.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const close = () => setState({ overlay: null });
@@ -95,7 +96,7 @@ function OpenPart() {
             <ul>
                 {toCheck > 0 && <Row mark={<i className="dot asks" />} title={t.overview.toApprove(toCheck)} note={t.overview.lookAtIt} onClick={() => setState({ overlay: 'approvals' })} />}
                 {waiting.map(({ key, title, reason, mark, view, pull }) => (
-                    <Row key={key} mark={<i className={`dot ${mark}`} />} title={title} note={reason} onClick={() => (view ? showView(view) : pull && openUrl(pull.url))} />
+                    <Row key={key} mark={<StateSign state={mark} />} title={title} note={reason} onClick={() => (view ? showView(view) : pull && openUrl(pull.url))} />
                 ))}
                 {unsaved.map((project) => (
                     <Row key={project.path} mark={<i className="dot" style={{ background: colorOf(project.path) }} />} title={project.name} note={unsavedNote(project)} onClick={() => showView({ kind: 'project', id: project.path })} />

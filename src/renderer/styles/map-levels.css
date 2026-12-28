@@ -118,7 +118,7 @@
     transition: color 0.3s, background-color 0.3s, border-color 0.3s;
 }
 .card[data-shift],
-.card[data-shift] :is(.glyph, .eyebrow, .title, .line-title, .line-pill) {
+.card[data-shift] :is(.eyebrow, .title, .line-title, .line-pill) {
     transition: color 0.4s, background-color 0.4s, border-color 0.4s, stroke 0.4s;
 }
 :root[data-unseen] :is(.card, .card *) {

@@ -1,7 +1,10 @@
 import { hostOf } from '../widgets/hosts.ts';
 import type { Bar, CardContent, MapNode } from './graph.ts';
 import { Counters, EdgeLight, glideBar } from './effects.ts';
-import { morph, Pace } from './morph.ts';
+import { sendWave, Steps } from '../lib/sign-life.ts';
+import { isState, SIGNS } from '../lib/sign-shapes.ts';
+import type { SessionState } from '../../shared/types.ts';
+import { morph, Pace, RESTLESS } from './morph.ts';
 import { isStill } from './still.ts';
 import { fitClaims, keepWholeLines } from './whole-lines.ts';
 import { t } from '../../texts/index.ts';
@@ -9,13 +12,7 @@ import { t } from '../../texts/index.ts';
 const SVG = 'http://www.w3.org/2000/svg';
 /** Glyphs based on “Continuous UI” (MIT), one per state and kind. */
 type Glyph = CardContent['glyph'] | 'device' | NonNullable<CardContent['rows']>[number]['icon'];
-const GLYPHS: Record<Glyph, string> = {
-    busy: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M6 4.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8',
-    asks: 'M6 1.2 10.8 6 6 10.8 1.2 6ZM6 3.6V8.4',
-    done: 'M6 1.2 10.8 6 6 10.8 1.2 6ZM4.2 6 5.6 7.4 8 4.8',
-    ready: 'M6 1.6 10.5 9.8H1.5Z',
-    paused: 'M4 2.5V9.5M8 2.5V9.5',
-    ended: 'M4.2 1.8H1.8V10.2H4.2M7.8 1.8H10.2V10.2H7.8M4.2 6H7.8',
+const GLYPHS: Record<Exclude<Glyph, SessionState>, string> = {
     device: 'M1.2 2h9.6v6.2H1.2ZM4 10.5h4M6 8.2v2.3',
     session: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
     project: 'M2.6 4.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2M9.4 4.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2M4.2 6H7.8',
@@ -35,15 +32,17 @@ function el(tag: string, className: string, ...children: (Node | string)[]): HTM
     return element;
 }
 
-function glyph(name: Glyph): SVGElement {
+function drawing(d: string): SVGElement {
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('viewBox', '0 0 12 12');
     svg.setAttribute('class', 'glyph');
     const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', GLYPHS[name]);
+    path.setAttribute('d', d);
     svg.append(path);
     return svg;
 }
+
+const glyph = (name: Glyph): Element => (isState(name) ? el('i', `sign ${name}`, drawing(SIGNS[name])) : drawing(GLYPHS[name]));
 
 function track(share: number, delay: number): HTMLElement {
     const fill = el('i', '');
@@ -218,7 +217,10 @@ export class Card {
     private need: number | undefined;
     private state: MapNode['state'];
     private readonly light = new EdgeLight();
+    private readonly steps = new Steps(() => this.wave());
     private shade: HTMLElement | undefined;
+    /** When the bar of tools changed last. */
+    private barAt = -Infinity;
     private stopFitting: (() => void) | undefined;
 
     constructor(node: MapNode) {
@@ -238,7 +240,17 @@ export class Card {
         this.element.style.setProperty('--mark', node.color ?? '');
         const key = JSON.stringify(node.content);
         if (key !== this.content) this.show(node, key);
-        if (hasOtherState && node.kind === 'session' && !this.isFresh && !this.element.hidden && !isStill()) this.light.run(this.element);
+        if (node.kind !== 'session') return;
+        if (hasOtherState && !this.isFresh && !this.element.hidden && !isStill()) {
+            this.wave();
+            this.light.run(this.element);
+        }
+        if (node.state === 'busy') this.steps.see(node.metrics.tools);
+        else this.steps.stop();
+    }
+
+    private wave(): void {
+        for (const sign of this.element.querySelectorAll(':scope > .body > .head > .sign, :scope > .line-view > .sign')) sendWave(sign);
     }
 
     get isFresh(): boolean {
@@ -247,6 +259,7 @@ export class Card {
 
     remove(): void {
         this.stopFitting?.();
+        this.steps.stop();
         this.dropShade();
         this.element.remove();
     }
@@ -275,16 +288,15 @@ export class Card {
     private renew(content: CardContent): void {
         const isAtOnce = this.element.hidden !== false || this.isFresh || isStill();
         const glide = isAtOnce ? undefined : glideBar(this.element);
-        const light = this.element.querySelector(':scope > .edge-light');
-        light?.remove();
         const { changed, counted, added } = morph(this.element, [el('i', 'glow'), line(content), body(content)]);
-        if (light) this.element.append(light);
         if (this.element.hidden === false) fitClaims(this.element.querySelectorAll(':scope > .body'));
         for (const part of counted) if (part instanceof HTMLElement) counters.run(part, isAtOnce);
         if (isAtOnce) return;
-        glide?.();
         const parts = new Set([...changed, ...added]);
         const restless = this.pace.restless(parts, performance.now());
+        // With every step it would glide without end.
+        const now = performance.now();
+        if (glide?.(now - this.barAt > RESTLESS)) this.barAt = now;
         for (const part of parts) if (!restless.has(part) && part.checkVisibility()) part.animate({ opacity: [0.2, 1] }, { duration: FADE, easing: 'ease-out' });
     }
 

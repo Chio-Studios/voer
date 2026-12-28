@@ -94,7 +94,7 @@ kbd {
 }
 @keyframes pulse {
     50% {
-        opacity: 0.25;
+        opacity: var(--low, 0.25);
     }
 }
 

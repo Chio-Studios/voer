@@ -47,13 +47,13 @@ function takeAttributes(old: Element, next: Element, changes: Changes): void {
         const value = next.getAttribute(name) ?? '';
         if (old.getAttribute(name) === value) continue;
         old.setAttribute(name, value);
-        if (name === 'd') changes.changed.push(old);
         if (name === 'data-count') changes.counted.push(old);
     }
 }
 
 function morphInto(parent: Element, after: Node[], changes: Changes): void {
-    const before = [...parent.childNodes];
+    // What is only passing by, such as a wave or a light, is not part of the content.
+    const before = [...parent.childNodes].filter((node) => isText(node) || !(node as Element).hasAttribute('data-passing'));
     const kept = partners(before, after);
     for (const old of before) if (!kept.includes(old)) parent.removeChild(old);
     after.forEach((next, index) => {
@@ -81,7 +81,7 @@ export function morph(parent: Element, after: Node[]): Changes {
 }
 
 /** If the same part changes again faster than this, it is there at once, otherwise a working session would never come to rest. */
-const RESTLESS = 1500;
+export const RESTLESS = 1500;
 
 /** Remembers when each part had another content last. */
 export class Pace {

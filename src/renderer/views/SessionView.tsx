@@ -19,6 +19,7 @@ import { useWidth } from '../workspace/useWidth.ts';
 import { useWorkspace } from '../workspace/useWorkspace.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Choice } from '../ui/Choice.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 /** From here on diff and preview have room next to each other, below that they share a column. */
@@ -75,7 +76,7 @@ function ClaudeWindow({ terminal, session, detail, repos, isActive, onOpenPort }
                 [
                     'claude',
                     <>
-                        {isShell ? <i className={`dot ${session?.state ?? ''}`} /> : <Icon name="chat" />}
+                        {isShell ? session ? <StateSign state={session.state} steps={session.toolCount} /> : <i className="dot" /> : <Icon name="chat" />}
                         {t.panels.claudeCode}
                     </>,
                 ],

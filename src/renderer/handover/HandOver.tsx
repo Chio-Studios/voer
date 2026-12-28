@@ -7,6 +7,7 @@ import { Button } from '../ui/Button.tsx';
 import { Modal, ModalHeader } from '../ui/Modal.tsx';
 import { Select } from '../ui/Select.tsx';
 import { byAlphabet } from '../../shared/words.ts';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const close = () => setState({ handover: null });
@@ -41,7 +42,7 @@ export function HandOver({ handover }: { handover: Handover }) {
                     {targets.map((tab) => (
                         <li key={tab.key}>
                             <Button className="team-row" disabled={!text.trim() || tab.state === 'asks'} onClick={() => void give(tab)}>
-                                <i className={`dot ${tab.state}`} />
+                                <StateSign state={tab.state} />
                                 <b>{tab.title}</b>
                                 <span>{tab.state === 'asks' ? t.project.isWaitingForYourAnswer : STATE_TEXT[tab.state]}</span>
                             </Button>

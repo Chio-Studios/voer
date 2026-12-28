@@ -7,6 +7,7 @@ import { when } from '../lib/format.ts';
 import { setState, useStore } from '../lib/store.ts';
 import { DeviceSign } from './DeviceSign.tsx';
 import { Picker, type PickerItem } from './Picker.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const MIN_QUERY = 3;
@@ -45,8 +46,8 @@ export function Finder({ isBeside = false }: { isBeside?: boolean }) {
     const items = useMemo((): PickerItem[] => {
         const isOpen = (state: string) => state !== 'ended';
         return [
-            ...[...sessions].sort((a, b) => Number(isOpen(b.state)) - Number(isOpen(a.state))).map((session) => ({ key: session.id, group: isOpen(session.state) ? t.panels.open2 : t.panels.earlierSessions, title: session.title, note: when(session.updatedAt), search: `${session.title} ${session.lastText} ${session.repos.join(' ')}`, icon: <i className={`dot ${session.state}`} />, choose: (isWanted: boolean) => open(viewOfSession(session), isWanted) })),
-            ...remotes.map((session) => ({ key: session.key, group: t.devices.otherDevices, title: session.title, note: <DeviceNote session={session} />, search: `${session.title} ${session.lastText} ${session.project} ${session.deviceName}`, icon: <i className={`dot ${session.isAway ? '' : session.state}`} />, choose: (isWanted: boolean) => open({ kind: 'remote', id: session.key }, isWanted) })),
+            ...[...sessions].sort((a, b) => Number(isOpen(b.state)) - Number(isOpen(a.state))).map((session) => ({ key: session.id, group: isOpen(session.state) ? t.panels.open2 : t.panels.earlierSessions, title: session.title, note: when(session.updatedAt), search: `${session.title} ${session.lastText} ${session.repos.join(' ')}`, icon: <StateSign state={session.state} />, choose: (isWanted: boolean) => open(viewOfSession(session), isWanted) })),
+            ...remotes.map((session) => ({ key: session.key, group: t.devices.otherDevices, title: session.title, note: <DeviceNote session={session} />, search: `${session.title} ${session.lastText} ${session.project} ${session.deviceName}`, icon: <StateSign state={session.isAway ? 'paused' : session.state} />, choose: (isWanted: boolean) => open({ kind: 'remote', id: session.key }, isWanted) })),
             ...projects.map((project) => ({ key: project.path, group: t.panels.projects, title: project.name, note: project.branch, search: `${project.name} ${project.path}`, choose: (isWanted: boolean) => open({ kind: 'project', id: project.path }, isWanted) })),
             ...notes.map((note) => ({ key: note.id, group: t.panels.knowledge, title: note.title, note: note.folder, search: `${note.title} ${note.folder} ${note.excerpt}`, choose: (isWanted: boolean) => open({ kind: 'note', id: note.id }, isWanted) })),
         ];

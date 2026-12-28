@@ -47,7 +47,7 @@ export interface CardContent {
     bars: Bar[];
     factors: Omit<Bar, 'short'>[];
     /** For a project: what is going on there, per row a glyph, the text and a number. */
-    rows?: { icon: 'session' | 'folder' | 'branch' | 'tool' | 'live'; text: string; amount: string }[];
+    rows?: { icon: SessionState | 'session' | 'folder' | 'branch' | 'tool' | 'live'; text: string; amount: string }[];
     /** The project can be opened the way it last was. */
     canResume?: boolean;
     /** Shown on very small cards instead of the details. */
@@ -263,7 +263,7 @@ function projectNodes(data: Snapshot, now: number, resumable: Set<string>): MapN
                 bars: project.commitDays.map((amount, index) => ({ short: '', name: dayName(now - (project.commitDays.length - 1 - index) * DAY), share: amount / most, text: String(amount) })),
                 factors: [],
                 rows: [
-                    ...open.slice(0, 3).map((session) => ({ icon: 'session' as const, text: session.title, amount: STATE_TEXT[session.state] })),
+                    ...open.slice(0, 3).map((session) => ({ icon: session.state, text: session.title, amount: STATE_TEXT[session.state] })),
                     ...(open.length > 3 ? [{ icon: 'session' as const, text: t.map.and(count(open.length - 3, t.map.moreSession, t.map.moreSessions)), amount: '' }] : []),
                     ...(worktrees.length > 0 ? [{ icon: 'folder' as const, text: t.map.worktrees, amount: String(worktrees.length) }] : []),
                     ...(project.branches && project.branches.total > 1 ? [{ icon: 'branch' as const, text: t.map.branches, amount: String(project.branches.total) }] : []),

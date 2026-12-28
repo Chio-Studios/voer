@@ -8,6 +8,7 @@ import { TeamList } from '../panels/TeamList.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Modal, ModalHeader } from '../ui/Modal.tsx';
 import { Quiet } from '../widgets/Widget.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const close = () => setState({ overlay: null });
@@ -30,7 +31,7 @@ export function TeamModal() {
                     {all.map((team) => (
                         <section key={team.lead.id} aria-label={team.lead.title}>
                             <header>
-                                <i className={`dot ${team.lead.state}`} />
+                                <StateSign state={team.lead.state} steps={team.lead.toolCount} />
                                 <h3>{team.lead.title}</h3>
                                 <span>{projects.find((project) => team.lead.repos.includes(project.path))?.name}</span>
                                 <Button icon="forward" onClick={() => showSession(team.lead.id)}>{t.project.toTheSession}</Button>

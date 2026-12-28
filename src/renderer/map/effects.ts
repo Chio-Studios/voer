@@ -1,6 +1,8 @@
 import { isStill } from './still.ts';
 
 const LAP = 950;
+/** The sign turns first, then the light sets off from its corner. */
+const AFTER_SIGN = 90;
 const COUNT = 650;
 const GLIDE = 320;
 
@@ -53,9 +55,9 @@ export class EdgeLight {
         if (!this.ring) {
             this.ring = document.createElement('i');
             this.ring.className = 'edge-light';
+            this.ring.dataset.passing = '';
             this.ring.append(document.createElement('i'));
         }
-        // The content of the card may have been put in order since.
         if (this.ring.parentElement !== card) card.append(this.ring);
         const { ring } = this;
         const beam = ring.firstElementChild;
@@ -63,8 +65,8 @@ export class EdgeLight {
         const opacity = isOn ? Number(getComputedStyle(ring).opacity) : 0;
         for (const old of [...ring.getAnimations(), ...beam.getAnimations()]) old.cancel();
         this.start = angle;
-        ring.animate({ opacity: [opacity, 1, 1, 0], offset: [0, 0.12, 0.72, 1] }, { duration: LAP, fill: 'forwards' });
-        const turn = beam.animate({ transform: [`rotate(${angle}deg)`, `rotate(${angle + 360}deg)`] }, { duration: LAP, easing: 'cubic-bezier(0.45, 0.1, 0.4, 1)', fill: 'forwards' });
+        ring.animate({ opacity: [opacity, 1, 1, 0], offset: [0, 0.12, 0.72, 1] }, { duration: LAP, delay: isOn ? 0 : AFTER_SIGN, fill: 'both' });
+        const turn = beam.animate({ transform: [`rotate(${angle}deg)`, `rotate(${angle + 360}deg)`] }, { duration: LAP, easing: 'cubic-bezier(0.45, 0.1, 0.4, 1)', delay: isOn ? 0 : AFTER_SIGN, fill: 'both' });
         this.turn = turn;
         turn.onfinish = () => {
             ring.remove();
@@ -95,16 +97,17 @@ function spotsOf(card: HTMLElement): Map<Element, Spot> {
     }));
 }
 
-/** Lets the parts of the bar glide to their new size. Call it before the change, and the answer after it. */
-export function glideBar(card: HTMLElement): () => void {
+/** Lets the parts of the bar glide to their new size. Call it before the change, and the answer after it, which says whether there was anything to do. */
+export function glideBar(card: HTMLElement): (isGliding: boolean) => boolean {
     const before = spotsOf(card);
-    return () => {
-        if (before.size === 0) return;
+    return (isGliding) => {
+        if (before.size === 0) return false;
         for (const part of before.keys()) for (const old of part.getAnimations()) old.cancel();
-        for (const [part, { left, width }] of spotsOf(card)) {
+        const changed = [...spotsOf(card)].flatMap(([part, now]) => {
             const old = before.get(part);
-            if (!old || width === 0 || Math.abs(old.left - left) + Math.abs(old.width - width) < 0.5) continue;
-            part.animate({ transform: [`translateX(${old.left - left}px) scaleX(${old.width / width})`, 'none'] }, { duration: GLIDE, easing: 'ease-out' });
-        }
+            return old && now.width > 0 && Math.abs(old.left - now.left) + Math.abs(old.width - now.width) >= 0.5 ? [{ part, old, now }] : [];
+        });
+        if (isGliding) for (const { part, old, now } of changed) part.animate({ transform: [`translateX(${old.left - now.left}px) scaleX(${old.width / now.width})`, 'none'] }, { duration: GLIDE, easing: 'ease-out' });
+        return changed.length > 0;
     };
 }
