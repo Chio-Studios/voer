@@ -14,7 +14,7 @@ import { createKnown } from '../src/main/app/known.ts';
 import { heldBack, trustRepos } from '../src/main/lib/git-guard.ts';
 import { run } from '../src/main/lib/run.ts';
 import { editorCommand, installedEditors } from '../src/main/platform/mac/editors.ts';
-import { countDays, diffOverview, filePatch, inside, parseStatus, projectName, readProject, repoOf } from '../src/main/projects/git.ts';
+import { countDays, diffOverview, filePatch, inside, parseStatus, projectName, readCommits, readProject, repoOf } from '../src/main/projects/git.ts';
 import { findRepositories } from '../src/main/projects/projects.ts';
 import { parseFolders, parseListeners } from '../src/main/platform/mac/processes.ts';
 import { isClaude, isDevServer, readServices, serverKind } from '../src/main/projects/services.ts';
@@ -325,4 +325,35 @@ test('Choosing a folder begins in what is entered, or as close to it as there is
     assert.equal(startPlace('', home, '/x'), '/x');
     assert.equal(startPlace('Desktop', home, undefined), undefined);
     rmSync(home, { recursive: true, force: true });
+});
+
+test('Commits: what is not pushed, otherwise the latest ones, merges are marked', async () => {
+    const [server, repo] = [join(folder, 'server.git'), join(folder, 'commits')];
+    mkdirSync(repo);
+    execFileSync('git', ['init', '-q', '--bare', server]);
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Kim | Ö', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: repo, stdio: 'pipe' });
+    git('init', '-q', '-b', 'main');
+    assert.deepEqual(await readCommits(repo, 50), { kind: 'alone', commits: [], total: 0 });
+    for (const subject of ['eins', 'zwei']) git('commit', '-qm', subject, '--allow-empty');
+    const subjects = async (amount = 50) => {
+        const { kind, commits, total } = await readCommits(repo, amount);
+        return [kind, commits.map((commit) => commit.subject), total];
+    };
+    assert.deepEqual(await subjects(), ['alone', ['zwei', 'eins'], 2]);
+    git('remote', 'add', 'origin', server);
+    git('push', '-qu', 'origin', 'main');
+    assert.deepEqual(await subjects(1), ['pushed', ['zwei'], 2]);
+    git('checkout', '-qb', 'seite');
+    writeFileSync(join(repo, 'neu.txt'), 'neu\n');
+    git('add', '.');
+    git('commit', '-qm', 'drei: mit "Zeichen" & <b>');
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--no-ff', '-m', 'Merge seite', 'seite');
+    assert.deepEqual(await subjects(), ['unpushed', ['Merge seite', 'drei: mit "Zeichen" & <b>'], 2]);
+    const [merge, plain] = (await readCommits(repo, 50)).commits;
+    assert.deepEqual([merge?.isMerge, plain?.isMerge, plain?.author], [true, false, 'Kim | Ö']);
+    assert.ok(Math.abs((plain?.at ?? 0) - Date.now()) < 60_000);
+    // The same commits as the diff of everything that is not pushed.
+    assert.match((await diffOverview(repo, 'unpushed')).title, /^2 /);
+    assert.deepEqual((await diffOverview(repo, `commit:${merge?.sha}`)).files.map(({ path }) => path), ['neu.txt']);
 });

@@ -7,6 +7,68 @@
     font-size: 12px;
     color: var(--fg2);
 }
+/* A commit opened from the list, with the way back in front of its title. */
+.from-list {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.from-list span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.commits {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+}
+.commits button {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    padding: 8px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+}
+.commits button:hover,
+.commits button[aria-current] {
+    background: var(--focus);
+}
+.commits b,
+.commits small span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.commits b {
+    font-weight: 600;
+    color: var(--fg);
+}
+.commits small {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    color: var(--fg3);
+}
+.commits small > :not(span) {
+    flex: none;
+}
+.commits code {
+    font: 11.5px var(--mono);
+    color: var(--fg2);
+}
+.commits em {
+    font: inherit;
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    color: var(--blue);
+}
 .files {
     flex: none;
     max-height: 26%;
@@ -46,6 +108,12 @@ input[type='checkbox'] {
 .diff-content {
     flex: 1;
     min-height: 0;
+}
+.diff-content[hidden] {
+    display: none;
+}
+.diff-content > .commits + button {
+    margin: 12px 14px;
 }
 .file > header {
     position: sticky;

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import type { DiffFile, DiffOverview, DiffScope, Project } from '../../shared/types.ts';
+import type { CommitList, DiffFile, DiffOverview, DiffScope, ListedCommit, Project } from '../../shared/types.ts';
 import { repoName } from '../github/github.ts';
 import { run } from '../lib/run.ts';
 import { nameOfRepo } from './layout.ts';
@@ -96,6 +96,12 @@ interface Compared {
     to?: string;
 }
 
+/** Up to where the server already has this branch. Empty if there is nothing to compare with. */
+async function pushedBase(repo: string): Promise<string> {
+    const upstream = (await lineOf(repo, 'rev-parse', '--verify', '--quiet', '@{upstream}')) || (await lineOf(repo, 'rev-parse', '--verify', '--quiet', 'origin/HEAD'));
+    return upstream && lineOf(repo, 'merge-base', upstream, 'HEAD');
+}
+
 async function compared(repo: string, scope: DiffScope, work?: SessionWork): Promise<Compared | undefined> {
     const head = await lineOf(repo, 'rev-parse', '--verify', '--quiet', 'HEAD');
     if (scope === 'working') return { title: t.git.notCommittedYet, from: head || EMPTY_TREE };
@@ -110,8 +116,7 @@ async function compared(repo: string, scope: DiffScope, work?: SessionWork): Pro
         if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error(t.git.unknownCommit);
         return { title: await lineOf(repo, 'log', '-1', '--format=%s', commit), from: (await lineOf(repo, 'rev-parse', '--verify', '--quiet', `${commit}^`)) || EMPTY_TREE, to: commit };
     }
-    const upstream = (await lineOf(repo, 'rev-parse', '--verify', '--quiet', '@{upstream}')) || (await lineOf(repo, 'rev-parse', '--verify', '--quiet', 'origin/HEAD'));
-    const base = upstream && (await lineOf(repo, 'merge-base', upstream, 'HEAD'));
+    const base = await pushedBase(repo);
     if (!base) return undefined;
     const count = Number(await lineOf(repo, 'rev-list', '--count', `${base}..HEAD`));
     return { title: count === 1 ? t.git.n1CommitNotPushed : t.git.commitsNotPushed(count), from: base, to: head };
@@ -167,6 +172,26 @@ export async function diffOverview(repo: string, scope: DiffScope, work?: Sessio
             return { path, status: 'untracked', added: content === undefined ? 0 : linesOf(content).length, removed: 0, binary: content === undefined };
         });
     return { repo, scope, title: range.title, files: [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].sort((a, b) => a.path.localeCompare(b.path)) };
+}
+
+const MOST_COMMITS = 1000;
+
+export function parseCommits(output: string): ListedCommit[] {
+    return output.split('\0').filter(Boolean).map((entry) => {
+        const [sha = '', author = '', time = '0', parents = '', ...subject] = entry.split('\x1f');
+        return { sha, author, at: Number(time) * 1000, isMerge: parents.trim().includes(' '), subject: subject.join('\x1f') };
+    });
+}
+
+/** What is not on the server yet, with the same start as the diff `unpushed`. If there is nothing, the latest commits of the branch. */
+export async function readCommits(repo: string, amount: number): Promise<CommitList> {
+    if (!(await lineOf(repo, 'rev-parse', '--verify', '--quiet', 'HEAD'))) return { kind: 'alone', commits: [], total: 0 };
+    const base = await pushedBase(repo);
+    const unpushed = base ? Number(await lineOf(repo, 'rev-list', '--count', `${base}..HEAD`)) : 0;
+    const range = unpushed > 0 ? `${base}..HEAD` : 'HEAD';
+    const limit = Math.max(1, Math.min(MOST_COMMITS, Math.trunc(amount) || 1));
+    const [output, all] = await Promise.all([git(repo, 'log', '-z', `-${limit}`, '--format=%H%x1f%an%x1f%ct%x1f%P%x1f%s', range), unpushed || lineOf(repo, 'rev-list', '--count', 'HEAD').then(Number)]);
+    return { kind: unpushed > 0 ? 'unpushed' : base ? 'pushed' : 'alone', commits: parseCommits(output), total: Math.min(all, MOST_COMMITS) };
 }
 
 export async function filePatch(repo: string, scope: DiffScope, path: string, work?: SessionWork): Promise<string> {

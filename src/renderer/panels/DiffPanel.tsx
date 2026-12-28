@@ -4,8 +4,10 @@ import type { DiffFile, DiffOverview, DiffScope } from '../../shared/types.ts';
 import { api, errorText } from '../lib/api.ts';
 import { reviewText, type ReviewComment } from '../lib/diff.ts';
 import { count } from '../lib/format.ts';
+import { Loading } from '../lib/Loading.tsx';
 import { notice, useStore } from '../lib/store.ts';
 import { CodeSelection } from './CodeSelection.tsx';
+import { COMMITS_AT_ONCE, CommitList } from './CommitList.tsx';
 import { FileDiff } from './FileDiff.tsx';
 import { Empty, Panel } from './Panel.tsx';
 import { Button, CloseButton } from '../ui/Button.tsx';
@@ -54,6 +56,9 @@ async function firstFilled(repos: string[], sessionId: string | undefined): Prom
     return api.request('diff', first, 'working');
 }
 
+/** The list of commits is not a diff, so it is only a choice here. */
+type Tab = DiffScope | 'commits';
+
 interface Choices {
     repo?: string;
     scope?: DiffScope;
@@ -100,6 +105,8 @@ function useDiff(repos: string[], sessionId: string | undefined, isActive: boole
 
 const startWith = ([repo]: string[], commit: string | undefined): Choices => (repo && commit ? { repo, scope: `commit:${commit}` } : {});
 
+const NOT_LISTED = { isOpen: false, sha: '', amount: COMMITS_AT_ONCE };
+
 const versionOf = (file: DiffFile) => `${file.path}:${file.status}:${file.added}:${file.removed}`;
 
 function DiffFacts({ files }: { files: DiffFile[] }) {
@@ -113,15 +120,31 @@ function DiffFacts({ files }: { files: DiffFile[] }) {
 export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert, onClose }: DiffPanelProps) {
     const projects = useStore((state) => state.data.projects);
     const { overview, error, choose } = useDiff(repos, sessionId, isActive, commit);
-    const scopes: [DiffScope, string][] = [...(sessionId ? allScopes() : projectScopes()), ...(commit ? [[`commit:${commit}`, t.panels.selectedCommit] satisfies [DiffScope, string]] : [])];
+    const tabs: [Tab, string][] = [...(sessionId ? allScopes() : projectScopes()), ['commits', t.panels.commitList], ...(commit ? [[`commit:${commit}`, t.panels.selectedCommit] satisfies [Tab, string]] : [])];
+    /** `list`: the commits are shown. Otherwise the one opened from there, empty without one. */
+    const [listed, setListed] = useState<{ isOpen: boolean; sha: string; amount: number }>(NOT_LISTED);
+    useEffect(() => setListed(NOT_LISTED), [sessionId, repos[0], commit]);
     const repo = overview?.repo ?? repos[0];
     const [seen, setSeen] = useState(() => new Set<string>());
     const [comments, setComments] = useState<ReviewComment[]>([]);
     const content = useRef<HTMLDivElement>(null);
-    const files = overview?.files ?? [];
+    const isFromList = !listed.isOpen && listed.sha !== '';
+    // Until the chosen commit is there, the diff from before would stand below its way back.
+    const isLoadingCommit = isFromList && overview?.scope !== `commit:${listed.sha}` && !error;
+    const files = listed.isOpen || isLoadingCommit ? [] : (overview?.files ?? []);
     const project = projects.find((entry) => entry.path === repo);
-    const amounts: Partial<Record<DiffScope, number>> = { working: project?.changed ?? 0, unpushed: project?.ahead ?? 0 };
+    const amounts: Partial<Record<Tab, number>> = { working: project?.changed ?? 0, unpushed: project?.ahead ?? 0 };
     const nameOf = (path: string) => projects.find((project) => project.path === path)?.name ?? lastPart(path);
+
+    const chooseTab = (tab: Tab) => {
+        setListed(tab === 'commits' ? { ...NOT_LISTED, isOpen: true } : NOT_LISTED);
+        if (tab !== 'commits') choose({ scope: tab });
+    };
+    /** A commit only exists in its own repo, so another one begins with its list again. */
+    const chooseRepo = (path: string) => {
+        if (isFromList) setListed({ ...NOT_LISTED, isOpen: true });
+        choose({ repo: path, ...(isFromList ? { scope: 'commit' } : {}) });
+    };
 
     const toggleSeen = (file: DiffFile) => {
         const next = new Set(seen);
@@ -142,20 +165,33 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
     };
 
     return (
-        <Panel title={t.panels.diff} {...(onClose ? { tools: <CloseButton className="panel-icon" aria-label={t.panels.closeDiff} onClick={onClose} /> } : { kind: 'diff' as const })} className="diff" fact={overview && <DiffFacts files={files} />} bar={overview && <Choice label={t.panels.whatIsCompared} value={overview.scope} options={scopes.map(([key, name]) => [key, name, amounts[key]])} onChange={(scope) => choose({ scope })} />}>
+        <Panel title={t.panels.diff} {...(onClose ? { tools: <CloseButton className="panel-icon" aria-label={t.panels.closeDiff} onClick={onClose} /> } : { kind: 'diff' as const })} className="diff" fact={overview && !listed.isOpen && !isLoadingCommit && <DiffFacts files={files} />} bar={overview && <Choice label={t.panels.whatIsCompared} value={listed.isOpen || isFromList ? 'commits' : overview.scope} options={tabs.map(([key, name]) => [key, name, amounts[key]])} onChange={chooseTab} />}>
             {repos.length > 1 && (
                 <div className="repos">
                     {repos.map((path) => (
-                        <Button key={path} aria-pressed={path === repo} title={path} onClick={() => choose({ repo: path })}>
+                        <Button key={path} aria-pressed={path === repo} title={path} onClick={() => chooseRepo(path)}>
                             {nameOf(path)}
                         </Button>
                     ))}
                 </div>
             )}
             {!repo && <Empty>{t.panels.thisSessionHasNotWorked}</Empty>}
-            {error && <Empty>{error}</Empty>}
-            {overview && (overview.scope.startsWith('commit') || overview.scope === 'unpushed') && <div className="diff-title">{overview.title}</div>}
-            {overview && files.length === 0 && <Empty>{overview.scope === 'session' ? t.panels.thisSessionHasNotChanged : t.panels.nothingChanged}</Empty>}
+            {repo && listed.isOpen && <CommitList key={repo} repo={repo} isActive={isActive} amount={listed.amount} opened={listed.sha} onMore={() => setListed({ ...listed, amount: listed.amount + COMMITS_AT_ONCE })} onShow={(sha) => {
+                setListed({ ...listed, isOpen: false, sha });
+                choose({ scope: `commit:${sha}` });
+            }} />}
+            {isFromList && (
+                <div className="diff-title from-list">
+                    <Button icon="back" onClick={() => setListed({ ...listed, isOpen: true })}>
+                        {t.panels.allCommits}
+                    </Button>
+                    <span>{!isLoadingCommit && overview?.title}</span>
+                </div>
+            )}
+            {isLoadingCommit && <Loading />}
+            {error && !listed.isOpen && <Empty>{error}</Empty>}
+            {overview && !listed.isOpen && !isFromList && (overview.scope.startsWith('commit') || overview.scope === 'unpushed') && <div className="diff-title">{overview.title}</div>}
+            {overview && !listed.isOpen && !isLoadingCommit && files.length === 0 && <Empty>{overview.scope === 'session' ? t.panels.thisSessionHasNotChanged : t.panels.nothingChanged}</Empty>}
             {files.length > 1 && (
                 <ul className="files scroll">
                     {files.map((file) => (
@@ -172,7 +208,7 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
                     ))}
                 </ul>
             )}
-            <div ref={content} className="diff-content scroll">
+            <div ref={content} className="diff-content scroll" hidden={listed.isOpen}>
                 <CodeSelection repo={repo ?? ''} onSend={onSend} onInsert={onInsert}>
                     {overview &&
                         repo &&

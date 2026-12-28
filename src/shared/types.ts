@@ -155,6 +155,22 @@ export interface DiffOverview {
     files: DiffFile[];
 }
 
+export interface ListedCommit {
+    sha: string;
+    subject: string;
+    author: string;
+    at: number;
+    isMerge: boolean;
+}
+
+export interface CommitList {
+    /** `unpushed`: only what is not on the server. `pushed`: everything is there. `alone`: there is no state on the server to compare with. */
+    kind: 'unpushed' | 'pushed' | 'alone';
+    commits: ListedCommit[];
+    /** How many there are altogether. */
+    total: number;
+}
+
 export interface Service {
     port: number;
     pid: number;

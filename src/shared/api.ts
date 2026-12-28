@@ -12,7 +12,7 @@ import type { ScreenSize, SimulatorApp, SimulatorInput } from './simulator.ts';
 import type { CleanupItem } from './system.ts';
 import type { BlockResult, DockerState, EvdinaData, StatusPage, Weather } from './widgets.ts';
 import type { WatchTarget } from './watches.ts';
-import type { DayProject, DiffOverview, DiffScope, OpenTerminal, PadFile, SearchHit, SessionDetail, Settings, ShownPage, Skill, Snapshot, StepDetail, View, WorkerReport } from './types.ts';
+import type { CommitList, DayProject, DiffOverview, DiffScope, OpenTerminal, PadFile, SearchHit, SessionDetail, Settings, ShownPage, Skill, Snapshot, StepDetail, View, WorkerReport } from './types.ts';
 
 /** Calls from the interface to the main process, one channel per name. */
 export interface Requests {
@@ -128,6 +128,8 @@ export interface Requests {
     stepDetail: (sessionId: string, stepId: string) => StepDetail;
     shot: (sessionId: string, stepId: string, index: number) => string;
     diff: (repo: string, scope: DiffScope, sessionId?: string) => DiffOverview;
+    /** Commits of the branch, the newest first. */
+    commits: (repo: string, amount: number) => CommitList;
     patch: (repo: string, scope: DiffScope, path: string, sessionId?: string) => string;
     /** Saves a pasted image as a file and returns its path. */
     saveImage: (data: ArrayBuffer, type: string) => string;

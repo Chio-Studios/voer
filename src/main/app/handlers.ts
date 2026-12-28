@@ -23,7 +23,7 @@ import { previewPage } from '../preview/preview-page.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
 import { folderSize, readProjectDisk } from '../projects/project-disk.ts';
 import { readPushCommits } from '../projects/push.ts';
-import { diffOverview, filePatch } from '../projects/git.ts';
+import { diffOverview, filePatch, readCommits } from '../projects/git.ts';
 import { actDocker, openDocker, readDocker } from '../system/docker.ts';
 import { blockSecret } from '../widgets/widget-sources.ts';
 import { licenseFolder, readAbout } from './about.ts';
@@ -147,6 +147,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         stepDetail: (sessionId, stepId) => hub.transcripts.step(sessionId, stepId),
         shot: (sessionId, stepId, index) => hub.transcripts.shot(sessionId, stepId, index),
         diff: async (repo, scope, sessionId) => diffOverview(known.repo(repo), scope, await workOf(scope, sessionId)),
+        commits: (repo, amount) => readCommits(known.repo(repo), amount),
         patch: async (repo, scope, path, sessionId) => filePatch(known.repo(repo), scope, path, await workOf(scope, sessionId)),
         saveImage,
         shellOutput: (pid) => hub.shellOutput(pid),
