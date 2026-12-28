@@ -6,6 +6,7 @@ What is new in each version. The section of a version becomes the text of its re
 
 - **GitHub is calm now:** ⌘G shows what needs you first, with the reason, and below it one line per issue and PR, folded by project. Details open beside the list, ↑ and ↓ go through it
 - **GitHub window like the master:** drag its width, open it on the left or right, or pin it. It always lies opposite the master, so both fit at the same time
+- **Large text in your own widgets:** the “Text” block has several lines, buttons for large, medium, small, bold and lists, and a preview. It also understands Markdown
 - **Map:** the GitHub column only shows what needs you, everything else is behind “View all”
 
 ## 0.2.1

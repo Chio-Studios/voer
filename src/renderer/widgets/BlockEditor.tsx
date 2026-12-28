@@ -1,5 +1,6 @@
 import { readBlocks, type Block, type BlockType } from '../../shared/widgets.ts';
 import { BLOCKS, newBlock } from './kinds.ts';
+import { TextEditor } from './TextEditor.tsx';
 import { ProjectSelect } from './ProjectSelect.tsx';
 import { Button } from '../ui/Button.tsx';
 import { t } from '../../texts/index.ts';
@@ -18,7 +19,7 @@ function Text({ label, value, placeholder, onChange }: { label: string; value: s
 /** Puts together a custom widget from blocks. Keys are separate, they go to the main process encrypted. */
 export function BlockEditor({ value, secrets, onChange, onSecret }: { value: unknown; secrets: Record<string, string>; onChange: (blocks: Block[]) => void; onSecret: (blockId: string, secret: string) => void }) {
     const blocks = readBlocks(value);
-    const patch = (id: string, change: Partial<Record<string, string | number>>) => onChange(blocks.map((block) => (block.id === id ? ({ ...block, ...change } as Block) : block)));
+    const patch = (id: string, change: Partial<Record<string, string | number | boolean>>) => onChange(blocks.map((block) => (block.id === id ? ({ ...block, ...change } as Block) : block)));
     const move = (index: number, by: number) => {
         const next = [...blocks];
         const [moved] = next.splice(index, 1);
@@ -30,7 +31,7 @@ export function BlockEditor({ value, secrets, onChange, onSecret }: { value: unk
             {blocks.map((block, index) => (
                 <fieldset key={block.id}>
                     <legend>{BLOCKS[block.type].name}</legend>
-                    <Text label={block.type === 'text' ? t.widgets.text : t.widgets.name} value={block.label} onChange={(label) => patch(block.id, { label })} />
+                    {block.type === 'text' ? <TextEditor block={block} onChange={(label) => patch(block.id, { label, isMarkdown: true })} /> : <Text label={t.widgets.name} value={block.label} onChange={(label) => patch(block.id, { label })} />}
                     {'url' in block && <Text label={t.widgets.address} value={block.url} placeholder={t.widgets.apiExample} onChange={(url) => patch(block.id, { url })} />}
                     {'path' in block && <Text label={t.widgets.placeInTheAnswer} value={block.path} placeholder={t.widgets.pathExample} onChange={(path) => patch(block.id, { path })} />}
                     {block.type === 'value' && <Text label={t.widgets.unit} value={block.unit} placeholder="€" onChange={(unit) => patch(block.id, { unit })} />}
