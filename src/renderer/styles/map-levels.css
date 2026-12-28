@@ -411,3 +411,37 @@
         left: 18px;
     }
 }
+
+/* Whatever stands at the top of a card gets shorter instead of running over its edge. */
+.card :is(.eyebrow, .team-note) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.card .head .tag {
+    flex: none;
+}
+.card .team-note {
+    flex: 0 1 auto;
+    color: var(--tint);
+}
+.card .head .team-note {
+    /* The state itself is short and stays whole as long as possible. */
+    flex-shrink: 20;
+}
+.card .line-view .team-note {
+    display: none;
+    max-width: 55%;
+    font: 11px var(--mono);
+}
+@container card (min-width: 300px) {
+    .card .line-view .team-note {
+        display: block;
+    }
+}
+/* Here the labels say it. */
+@container card (min-width: 150px) and (min-height: 100px) {
+    .card .head .team-note {
+        display: none;
+    }
+}
