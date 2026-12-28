@@ -8,6 +8,7 @@ import { connect } from './app/handlers.ts';
 import { applyMoves, currentPath, knownMoves, loadMoves } from './app/moves.ts';
 import { endLeftovers } from './app/leftovers.ts';
 import { Notices } from './app/notices.ts';
+import { noteQuit, openQuitLog } from './app/quit-log.ts';
 import { noteRunning, noteStaying, quitWish, waitForEnd } from './app/quit-request.ts';
 import { QUIT_NOW } from './platform/windows/release.ts';
 import { Secrets } from './app/secrets.ts';
@@ -183,6 +184,7 @@ function start(): void {
     };
     app.on('second-instance', (_event, argv) => {
         const wish = system() === 'windows' ? quitWish(argv) : undefined;
+        noteQuit(`second start: ${wish ?? 'no wish'}`);
         if (wish === QUIT_NOW) isEnding = true;
         // With a working session the app asks, so its window has to be visible.
         if (wish === undefined || (!isEnding && hub.sessions.busyCount() > 0)) comeForward();
@@ -190,20 +192,30 @@ function start(): void {
     });
     app.on('activate', comeForward);
     const finish = async () => {
+        noteQuit('finish');
         if (focus.needsRelease) await focus.release();
         const steps = platform.app.leftovers(app.getPath('exe'));
         // Looked up before, because whoever loses its parent afterwards is harder to find.
         await steps.look().catch(() => []);
+        noteQuit('desk');
         desk.stop();
+        noteQuit('devices');
         // Not waited for, the keychain may still be asking the person something.
         void devices.stop();
+        noteQuit('hub');
         hub.stop();
+        noteQuit('leftovers');
         await endLeftovers(steps);
+        noteQuit('finished');
     };
     let isFinishing = false;
     let isFinished = false;
     // macOS shows an app as open as long as anything it started is alive. So it goes last.
+    app.on('before-quit', () => noteQuit('before quit'));
+    app.on('quit', () => noteQuit('quit'));
+    process.on('exit', () => noteQuit('exit'));
     app.on('will-quit', (event) => {
+        noteQuit('will quit');
         if (isFinished) return;
         event.preventDefault();
         if (isFinishing) return;
@@ -219,7 +231,10 @@ function start(): void {
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();
-    if (system() === 'windows') noteRunning(data);
+    if (system() === 'windows') {
+        noteRunning(data);
+        openQuitLog(data);
+    }
     windows.arrange(hub.store.settings);
     if (hub.store.settings.isSetUp) void hub.start();
     // Nothing goes online before the setup is finished.

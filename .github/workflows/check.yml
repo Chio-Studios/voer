@@ -50,6 +50,7 @@ jobs:
       - run: pnpm typecheck
       - run: node --test tests/windows.test.ts tests/windows-terminal.test.ts
       - run: pnpm build
+      - run: node scripts/check-quit.mjs
       - run: node scripts/make-windows.mjs --debuggable
       - run: node scripts/make-setup.mjs
       - run: node scripts/check-windows.mjs
