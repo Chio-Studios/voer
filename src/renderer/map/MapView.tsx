@@ -1,5 +1,5 @@
 import { appKey } from '../lib/keys.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { handControl } from '../hands/HandControl.ts';
 import { api } from '../lib/api.ts';
 import { resumable } from '../workplace/places.ts';
@@ -54,15 +54,16 @@ function placeWindow(area: HTMLElement, stage: Stage | undefined): void {
     if (!stage) return;
     const { share } = stage;
     const [width, height] = [main.clientWidth, main.clientHeight];
-    const pull = smoothstep((share - CARD_AT) / (1 - CARD_AT));
+    const isAlone = stage.isAlone === true;
+    const pull = isAlone ? 0 : smoothstep((share - CARD_AT) / (1 - CARD_AT));
     // A card may stick out at the edge, a window moves into view while growing.
-    const hold = smoothstep((share - CARD_AT) / 0.1);
+    const hold = isAlone ? 1 : smoothstep((share - CARD_AT) / 0.1);
     const within = (at: number, room: number) => at + (Math.max(0, Math.min(room * (1 - share), at)) - at) * hold;
     const left = within(stage.x + (width / 2 - stage.x) * pull - (width * share) / 2, width);
     const top = within(stage.y + (height / 2 - stage.y) * pull - (height * share) / 2, height);
     const place = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
     main.style.setProperty('--stage', `${place} scale(${share.toFixed(4)})`);
-    main.style.setProperty('--stage-opacity', smoothstep((share - CARD_AT) / 0.07).toFixed(3));
+    main.style.setProperty('--stage-opacity', (stage.opacity ?? smoothstep((share - CARD_AT) / 0.07)).toFixed(3));
     // Pages keep their text size and only get more room, like the cards. Below a readable width they shrink as a whole.
     const room = Math.min(width, Math.max(width * share, LEAST_PAGE));
     const scale = (width * share) / room;
@@ -158,7 +159,8 @@ export function MapView() {
         return () => cancelAnimationFrame(timer);
     }, [themeSet, settings.fewColors]);
 
-    useEffect(() => {
+    // Before the window is seen for the first time, otherwise it would flash up in full size.
+    useLayoutEffect(() => {
         if (view) engine.current?.hold(nodeOf(view));
         else engine.current?.release();
         if (box.current && !view) placeWindow(box.current, undefined);

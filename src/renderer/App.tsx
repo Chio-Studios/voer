@@ -62,7 +62,7 @@ function useRecentViews(view: View | null, beside: View | null): View[] {
 function PlaceLayer({ view, half }: { view: View; half: 'left' | 'right' | undefined }) {
     const isBeside = half === 'right';
     return (
-        <div className="layer" data-half={half} data-flows={half ? undefined : true}>
+        <div className="layer" data-half={half} data-flows={half || view.kind === 'remote' ? undefined : true}>
             {view.kind === 'project' && <ProjectView key={view.id} path={view.id} isBeside={isBeside} />}
             {view.kind === 'note' && <NoteView id={view.id} isBeside={isBeside} />}
             {view.kind === 'doc' && <DocView key={view.id} path={view.id} isBeside={isBeside} />}

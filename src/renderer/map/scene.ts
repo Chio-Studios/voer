@@ -43,6 +43,10 @@ export interface Stage {
     isMoving: boolean;
     /** Rests and is large enough to work in it. */
     isLive: boolean;
+    /** Without it the size alone decides. */
+    opacity?: number;
+    /** It does not come from a card that is zoomed in, so it moves in a straight line. */
+    isAlone?: boolean;
 }
 
 export interface Item extends Body, Mover {
