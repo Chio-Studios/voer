@@ -39,6 +39,8 @@ export interface CardContent {
     meta: string;
     /** Small colored details, for example labels or what is still open. */
     chips: { name: string; color: string }[];
+    /** What the workers of a session are doing, most urgent first. Only shown where there is no room for `chips`. */
+    team?: CardContent['chips'];
     /** How full the context of an open session is, 0 to 1. */
     context?: number;
     /** `mix` splits a whole into fixed kinds, `days` is a history. */
@@ -123,8 +125,6 @@ const plain = (text: string) => text.replace(/[*`#]/g, '').trim();
 /** The square root makes small shares visible too, the number next to it stays the real one. */
 const share = (value: number, most: number) => (most > 0 ? Math.sqrt(value / most) : 0);
 
-const leadText = (session: SessionSummary, workers: SessionSummary[], now: number) => [STATE_TEXT[session.state], ...teamChips(workers, now).map(({ name }) => name)].join(', ');
-
 function alertOf(session: SessionSummary, workers: SessionSummary[], now: number): Pick<MapNode, 'alert'> {
     if ([session, ...workers].some((entry) => isStuck(entry, now))) return { alert: 'stuck' };
     return session.lead && session.state === 'ended' ? { alert: 'finished' } : {};
@@ -149,6 +149,7 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
     const nameOf = (path: string) => data.projects.find((entry) => entry.path === path)?.name ?? '';
     const projects = session.repos.map(nameOf).filter(Boolean);
     const workers = workersOf(data.sessions, session.id);
+    const team = teamChips(workers, now);
     const isLeadOpen = data.sessions.some((entry) => entry.id === session.lead && entry.state !== 'ended');
     return {
         id: session.id,
@@ -161,12 +162,13 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
         ...(project ? { project } : {}),
         content: {
             glyph: session.state,
-            eyebrow: session.lead ? t.map.worker(workerText(session, now)) : leadText(session, workers, now),
+            eyebrow: session.lead ? t.map.worker(workerText(session, now)) : STATE_TEXT[session.state],
+            ...(team.length > 0 ? { team } : {}),
             tag: when(session.updatedAt),
             title: session.title,
             claim: session.state === 'busy' || session.state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.task ?? projects.join(', '),
-            chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...teamChips(workers, now)],
+            chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...team],
             ...(status && session.state !== 'ended' ? { context: status.contextUsed / 100 } : {}),
             chart: 'mix',
             barsTitle: t.map.toolMix,

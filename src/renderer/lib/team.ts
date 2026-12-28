@@ -50,8 +50,10 @@ export function teamChips(workers: SessionSummary[], now: number): { name: strin
     const stuck = workers.filter((worker) => isStuck(worker, now)).length;
     const busy = workers.filter((worker) => worker.state === 'busy').length - stuck;
     const finished = workers.filter((worker) => worker.state === 'ended').length;
+    const waiting = workers.length - stuck - busy - finished;
     return [
         ...(stuck > 0 ? [{ name: t.lib.workersSilent(stuck), color: 'var(--alert)' }] : []),
+        ...(waiting > 0 ? [{ name: t.lib.workersWaiting(waiting), color: 'var(--project-orange)' }] : []),
         ...(busy > 0 ? [{ name: t.lib.workersBusy(busy), color: 'var(--accent)' }] : []),
         ...(finished > 0 ? [{ name: t.lib.workersFinished(finished), color: 'var(--green)' }] : []),
     ];

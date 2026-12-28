@@ -565,6 +565,21 @@ test('Team: silent after ten minutes, share of the usage, notes at the lead', ()
     assert.deepEqual(team.workers.map((worker) => workerText(worker, now)), ['arbeitet', 'still seit 11 min', 'fertig']);
     assert.deepEqual(team.workers.map((worker) => usageInTeam(worker, team)), [30, 10, 10]);
     assert.deepEqual(teamChips(team.workers, now).map(({ name }) => name), ['1 Worker still', '1 Worker arbeitet', '1 Worker fertig']);
+    assert.deepEqual(teamChips([...team.workers, entry('w', 'ready', 1, 1, 'lead'), entry('f', 'asks', 1, 1, 'lead')], now).map(({ name }) => name), ['1 Worker still', '2 Worker warten', '1 Worker arbeitet', '1 Worker fertig']);
+});
+
+test('Card of a session with workers: the state once, the workers as labels, most urgent first', () => {
+    const data = sampleData();
+    const [own] = data.sessions;
+    assert.ok(own);
+    const now = 100 * 60_000;
+    const worker = (id: string, state: SessionSummary['state'], minutes: number) => ({ ...own, id, state, lead: own.id, updatedAt: now - minutes * 60_000 });
+    const lead = { ...own, state: 'busy' as const, updatedAt: now };
+    const { content } = buildGraph({ ...data, orders: [], sessions: [lead, worker('a', 'busy', 1), worker('b', 'busy', 11), worker('c', 'asks', 1)] }, now).byId.get(own.id) ?? {};
+    assert.equal(content?.eyebrow, 'arbeitet');
+    assert.deepEqual(content?.chips.map(({ name }) => name), ['1 Worker still', '1 Worker wartet', '1 Worker arbeitet']);
+    assert.deepEqual(content?.team, content?.chips);
+    assert.equal(buildGraph({ ...data, orders: [], sessions: [lead] }, now).byId.get(own.id)?.content.team, undefined);
 });
 
 test('Map: workers are right behind their session', () => {

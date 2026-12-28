@@ -25,6 +25,7 @@ What is new in each version. The section of a version becomes the text of its re
 - **Signs that live:** every state has its own form and color, the same on cards, in lists and in the search, and one turns softly into the other. While a session works, a small wave leaves its sign with each step, in between it only breathes
 - **A card becomes its session:** the card you open grows into the window, title and sign wander along, and it shrinks back to its place when you leave. Also from the table, with the keys and out of the search. You can type at once, and turn back at any moment
 - **Only sessions look like cards:** projects are folders in their color, issues and pull requests are tickets with the reason below the title, and knowledge is a note with a folded corner. If you like it calmer, choose “Calm list” in the settings under “Look”: no boxes, only rows
+- **Workers said once:** at the top of a session there is only its state, its workers are labels below. Workers that wait for you or for a task have a label too now, and where there is no room for labels, one short line starts with the most urgent
 
 ## 0.2.0
 
