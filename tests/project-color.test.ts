@@ -141,3 +141,15 @@ test('Color of a project: the file counts before the settings, these before auto
     assert.equal(projectColor(data, '/w'), undefined);
     assert.equal(projectColor(data, '/x'), undefined);
 });
+
+test('Color of a project: the list of ignored files is never a way out of the project', { skip: process.platform === 'win32' }, async () => {
+    const repo = project('linked');
+    const list = join(repo, '.git/info/exclude');
+    const foreign = join(folder, 'foreign.txt');
+    writeFileSync(foreign, 'mine\n');
+    rmSync(list, { force: true });
+    symlinkSync(foreign, list);
+    assert.equal(await writeProjectColor(repo, 'violet'), false);
+    assert.equal(readFileSync(foreign, 'utf8'), 'mine\n');
+    assert.equal(existsSync(fileOf(repo)), false);
+});
