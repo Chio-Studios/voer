@@ -87,9 +87,10 @@ test('App: source folder only if it exists here', () => {
     for (const path of [join(source, 'scripts'), code]) mkdirSync(path, { recursive: true });
     const exe = join(folder, 'apps/Voer.app/Contents/MacOS/Voer');
     writeFileSync(join(code, 'package.json'), JSON.stringify({ source, commit: 'abc1234' }));
-    assert.deepEqual(readAppInfo(exe, code), { bundle: join(folder, 'apps/Voer.app'), source: '', commit: 'abc1234', version: '', isDebuggable: false });
+    assert.deepEqual(readAppInfo(exe, code), { bundle: join(folder, 'apps/Voer.app'), source: '', isSourceGone: true, commit: 'abc1234', version: '', isDebuggable: false });
     writeFileSync(join(source, 'scripts/make-app.mjs'), '');
     assert.equal(readAppInfo(exe, code).source, source);
+    assert.equal('isSourceGone' in readAppInfo(exe, code), false);
     assert.equal(readAppInfo('/x/Electron.app/Contents/MacOS/Electron', source).bundle, '');
 });
 

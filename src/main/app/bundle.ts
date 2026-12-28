@@ -8,6 +8,8 @@ export interface AppInfo {
     /** The folder of the finished app, on the Mac `Voer.app`. Empty if it runs straight from the source folder. */
     bundle: string;
     source: string;
+    /** It was built from a source folder that is no longer there. */
+    isSourceGone?: boolean;
     commit: string;
     version: string;
     /** Only builds for checks may be controlled from outside. */
@@ -20,5 +22,6 @@ export function readAppInfo(executable: string, appPath: string, now: (path: str
     const saved = readJson(join(appPath, 'package.json'));
     const words = (key: string) => (isFields(saved) && typeof saved[key] === 'string' ? saved[key] : '');
     const source = bundle ? now(words('source')) : appPath;
-    return { bundle, source: existsSync(join(source, 'scripts/make-app.mjs')) ? source : '', commit: words('commit'), version: words('version'), isDebuggable: !bundle || (isFields(saved) && saved.isDebuggable === true) };
+    const isThere = existsSync(join(source, 'scripts/make-app.mjs'));
+    return { bundle, source: isThere ? source : '', ...(source && !isThere ? { isSourceGone: true } : {}), commit: words('commit'), version: words('version'), isDebuggable: !bundle || (isFields(saved) && saved.isDebuggable === true) };
 }

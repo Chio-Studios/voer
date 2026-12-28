@@ -64,6 +64,9 @@ test('New version: only newer ones, only finished ones, only from our own repo',
     assert.ok(read({}));
     for (const more of [{ draft: true }, { prerelease: true }, { tag_name: 'v1.2' }, { tag_name: 'v1.2.0-beta' }, { assets: [] }]) assert.equal(read(more), undefined);
     assert.equal(read({}, 'x64'), undefined);
+    const looking = new Downloads({ version: '1.0.0', folder, github: { api: origin, files: origin }, arch: 'x64', isOnlyLooking: true });
+    assert.equal((await looking.find())?.version, '1.2.0');
+    assert.equal(looking.recall(answerFor('1.2.0', { draft: true })), undefined);
     const foreign = answerFor('1.2.0').assets.map((asset) => ({ ...asset, browser_download_url: asset.browser_download_url.replace('Chio-Studios', 'fremd') }));
     assert.equal(read({ assets: foreign }), undefined);
     assert.equal(read({ html_url: 'https://fremd.example.com/' })?.url, `${origin}/Chio-Studios/voer/releases/latest`);
@@ -138,7 +141,6 @@ test('Course: look, load, ready, and only in the installed app without a source 
     await updates.download();
     const failed = await updates.read();
     assert.deepEqual([failed.phase, /unvollständig/.test(failed.output)], ['failed', true]);
-    await assert.rejects(make('/quelle').look());
     const borrowed = make('', '/private/var/folders/x/AppTranslocation/1/d/Voer.app');
     await borrowed.look();
     await assert.rejects(borrowed.download(), /Programme/);
@@ -157,8 +159,34 @@ test('Course: look, load, ready, and only in the installed app without a source 
     for (const entry of [updates, borrowed, again]) entry.stop();
 });
 
+test('Built here: says that GitHub has a newer version, but does not load it, and only asks if it may', async (context) => {
+    publish('1.2.0');
+    const source = join(folder, 'selbst');
+    mkdirSync(source);
+    writeFileSync(join(source, 'package.json'), JSON.stringify({ version: '1.1.0' }));
+    const told: string[] = [];
+    let mayAsk = false;
+    const make = (role: 'app' | 'test' = 'app') => new Updates({ app: { bundle: '/Applications/Voer.app', source, commit: '', version: '1.0.0', isDebuggable: false }, role, version: '1.0.0', data: join(folder, 'selbst-daten'), sessions: '', mayAsk: () => mayAsk, onChange: () => undefined, onRelease: ({ version }) => told.push(version), downloads: downloads('1.0.0', 'selbst-neu') });
+    const updates = make();
+    const count = asked.length;
+    context.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    updates.watch();
+    context.mock.timers.tick(3600_000);
+    assert.equal(asked.length, count);
+    mayAsk = true;
+    context.mock.timers.tick(3600_000);
+    context.mock.timers.reset();
+    for (let round = 0; round < 100 && told.length === 0; round++) await new Promise((done) => setTimeout(done, 20));
+    const { release, sourceVersion, version } = await updates.read();
+    assert.deepEqual([told, release?.version, sourceVersion, version], [['1.2.0'], '1.2.0', '1.1.0', '1.0.0']);
+    await assert.rejects(updates.download());
+    assert.equal((await make().read()).release?.version, '1.2.0');
+    await assert.rejects(make('test').look());
+    updates.stop();
+});
+
 test('Top bar: commits in the source folder, the build and the new version', () => {
-    const state = (more: Partial<UpdateState>): UpdateState => ({ role: 'app', version: '1.0.0', source: '/s', commits: [], changed: 0, phase: 'idle', output: '', checkedAt: 0, progress: 0, ...more });
+    const state = (more: Partial<UpdateState>): UpdateState => ({ role: 'app', version: '1.0.0', source: '/s', place: '/a', sourceVersion: '1.0.0', commits: [], changed: 0, phase: 'idle', output: '', checkedAt: 0, progress: 0, ...more });
     const labels = [{}, { changed: 2 }, { commits: ['a'] }, { commits: ['a', 'b'] }, { commits: ['a'], phase: 'building' }, { commits: ['a'], phase: 'failed' }, { commits: ['a'], phase: 'testing' }, { commits: ['a'], phase: 'waiting' }, { commits: ['a'], role: 'test' }, { phase: 'failed', source: '', release: { version: '2.0.0', notes: '', url: '' } }] as Partial<UpdateState>[];
     assert.deepEqual(labels.map((more) => updateLabel(state(more))), ['', '', '1 neuer Commit', '2 neue Commits', 'Prüft und baut', 'Bau fehlgeschlagen', 'Neue Version', 'Wartet auf Sessions', '', 'Neue Version']);
 });

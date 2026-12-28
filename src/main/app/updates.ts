@@ -67,9 +67,9 @@ export class Updates {
 
     constructor(options: UpdateOptions) {
         this.options = options;
-        this.downloads = options.downloads ?? new Downloads({ version: options.version, folder: join(options.data, DOWNLOADED) });
+        this.downloads = options.downloads ?? new Downloads({ version: options.version, folder: join(options.data, DOWNLOADED), isOnlyLooking: options.app.source !== '' });
         const last = readOutcome(options.data);
-        this.state = { role: options.role, version: options.version, source: options.app.source, commits: [], changed: 0, phase: 'idle', output: '', checkedAt: 0, progress: 0, ...(last ? { last } : {}) };
+        this.state = { role: options.role, version: options.version, source: options.app.source, place: options.app.bundle, sourceVersion: '', commits: [], changed: 0, phase: 'idle', output: '', checkedAt: 0, progress: 0, ...(options.app.isSourceGone ? { isSourceGone: true } : {}), ...(last ? { last } : {}) };
         this.recall();
         this.commands = new Commands(([build]) => {
             if (!build) return;
@@ -88,7 +88,7 @@ export class Updates {
     /** Once a day means once a day, however often the app starts. What was found then is still there. */
     private recall(): void {
         const saved = readJson(this.memory);
-        if (!this.isFromGitHub || !isFields(saved)) return;
+        if (this.options.role !== 'app' || !isFields(saved)) return;
         if (typeof saved.checkedAt === 'number' && saved.checkedAt <= Date.now()) this.state.checkedAt = saved.checkedAt;
         this.found = this.downloads.recall(saved.answer);
         if (this.found) this.state.release = publicPart(this.found);
@@ -99,7 +99,7 @@ export class Updates {
         return join(this.options.app.source, `release.noindex/${APP_NAME}.app`);
     }
 
-    /** Only the installed app without a source folder gets its versions from GitHub. */
+    /** Only the installed app without a source folder loads its versions from GitHub. One that was built here only says that there is a newer one. */
     private get isFromGitHub(): boolean {
         return this.options.role === 'app' && !this.options.app.source;
     }
@@ -111,20 +111,16 @@ export class Updates {
 
     /** GitHub once a day, and only if the person has not switched it off. The source folder is on this computer and gets a look every minute. */
     watch(): void {
-        if (this.options.role === 'app' && this.options.app.source && this.timers.length === 0) {
-            this.timers = [setInterval(() => void this.readCommits(), READ_EVERY)];
-            this.timers[0]?.unref();
-        }
-        if (!this.isFromGitHub || this.timers.length > 0) return;
+        if (this.options.role !== 'app' || this.timers.length > 0) return;
         const look = () => {
             if (this.options.mayAsk() && Date.now() - this.state.checkedAt > ASK_EVERY) void this.look().catch(() => undefined);
         };
-        this.timers = [setInterval(look, LOOK_EVERY), setTimeout(look, FIRST_LOOK)];
+        this.timers = [setInterval(look, LOOK_EVERY), setTimeout(look, FIRST_LOOK), ...(this.options.app.source ? [setInterval(() => void this.readCommits(), READ_EVERY)] : [])];
         for (const timer of this.timers) timer.unref();
     }
 
     async look(): Promise<void> {
-        if (!this.isFromGitHub) throw new Error(t.app.updatesOnlyInTheInstalledApp);
+        if (this.options.role !== 'app') throw new Error(t.app.updatesOnlyInTheInstalledApp);
         const found = await this.downloads.find();
         if (this.state.phase === 'idle' || this.state.phase === 'failed') this.found = found;
         const { release: _before, ...state } = this.state;
@@ -165,8 +161,8 @@ export class Updates {
     }
 
     private async readCommits(): Promise<void> {
-        const [{ commits, changed }, now] = [this.state, await this.read()];
-        if (now.changed !== changed || now.commits.join('\n') !== commits.join('\n')) this.options.onChange(now);
+        const [{ commits, changed, sourceVersion }, now] = [this.state, await this.read()];
+        if (now.changed !== changed || now.sourceVersion !== sourceVersion || now.commits.join('\n') !== commits.join('\n')) this.options.onChange(now);
     }
 
     async read(): Promise<UpdateState> {
@@ -178,7 +174,8 @@ export class Updates {
             run('git', ['status', '--porcelain'], { cwd: source }).catch(() => ''),
         ]);
         const lines = (text: string) => text.split('\n').filter(Boolean);
-        this.state = { ...this.state, commits: lines(log), changed: lines(status).length };
+        const about = readJson(join(source, 'package.json'));
+        this.state = { ...this.state, commits: lines(log), changed: lines(status).length, sourceVersion: isFields(about) && typeof about.version === 'string' ? about.version : '' };
         return this.state;
     }
 
