@@ -1,3 +1,4 @@
+import { StateSign } from '../ui/StateSign.tsx';
 import { useEffect, useRef } from 'react';
 import type { RemoteSession } from '../../shared/devices.ts';
 import { replaceView } from '../lib/actions.ts';
@@ -46,7 +47,7 @@ export function RemoteView({ id, isBeside = false }: { id: string; isBeside?: bo
     const wasOperated = useRef(false);
     const isOperated = mayOperate && session?.window !== undefined && (!isAway || wasOperated.current);
     wasOperated.current = isOperated;
-    const dot = session && !isAway && <i className={`dot ${session.state}`} />;
+    const dot = session && !isAway && <StateSign state={session.state} steps={session.toolCount} />;
     const line = session ? stateLine(session, device?.lastSeenAt ?? session.updatedAt, isOperated) : wasSeen.current ? t.devices.gone : t.devices.starting;
     if (isOperated && session?.window) {
         return (
