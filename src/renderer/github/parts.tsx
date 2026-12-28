@@ -21,6 +21,9 @@ export function Tag({ color, title, children }: { color: string; title?: string;
     );
 }
 
+/** Fields of a roadmap such as priority stand before the labels, nothing twice. */
+export const withTags = (tags: GitHubLabel[], labels: GitHubLabel[]): GitHubLabel[] => [...tags, ...labels.filter(({ name }) => !tags.some((tag) => tag.name === name))];
+
 /** Of “area:server” only “server” is shown, the full name is in the tooltip. */
 export function Labels({ labels }: { labels: GitHubLabel[] }) {
     return labels.map(({ name, color }) => (

@@ -10,8 +10,9 @@ import type { View } from '../lib/store.ts';
 import { checksText, projectOf, pullNote, shortRepo } from '../lib/github-text.ts';
 import { needsYou, openTabs, STATE_TEXT } from '../lib/tabs.ts';
 import { isStuck, teamChips, workersOf, workerText } from '../lib/team.ts';
-import { pullReason } from '../lib/waiting.ts';
+import { isReadyToMerge, pullReason } from '../lib/waiting.ts';
 import { filterTasks, isPull, isQuietUpdate, sortTasks, type TaskFilter, type TaskOrder } from '../lib/task-order.ts';
+import { NO_PLACES, type Places, type Seat } from './places.ts';
 import { byAlphabet, dateFormat } from '../../shared/words.ts';
 import { t } from '../../texts/index.ts';
 
@@ -36,8 +37,12 @@ export interface CardContent {
     title: string;
     claim: string;
     meta: string;
+    /** `meta` is the name of the project the card has its color from. */
+    isProject?: boolean;
     /** Small colored details, for example labels or what is still open. */
     chips: { name: string; color: string }[];
+    /** What the workers of a session are doing, most urgent first. Only shown where there is no room for `chips`. */
+    team?: CardContent['chips'];
     /** How full the context of an open session is, 0 to 1. */
     context?: number;
     /** `mix` splits a whole into fixed kinds, `days` is a history. */
@@ -46,7 +51,7 @@ export interface CardContent {
     bars: Bar[];
     factors: Omit<Bar, 'short'>[];
     /** For a project: what is going on there, per row a glyph, the text and a number. */
-    rows?: { icon: 'session' | 'folder' | 'branch' | 'tool' | 'live'; text: string; amount: string }[];
+    rows?: { icon: SessionState | 'session' | 'folder' | 'branch' | 'tool' | 'live'; text: string; amount: string }[];
     /** The project can be opened the way it last was. */
     canResume?: boolean;
     /** Shown on very small cards instead of the details. */
@@ -77,6 +82,8 @@ export interface MapNode {
     isActive?: boolean;
     /** How much height a widget needs compared with the others. */
     weight?: number;
+    /** What it is waiting for is good news, such as a PR that can be merged. */
+    isGood?: boolean;
     /** Height in pixels that the content of a widget needs. */
     need?: number;
     /** Color of the project, if it has one. */
@@ -101,6 +108,7 @@ export interface Graph {
     neighbors: Map<string, Set<string>>;
     /** All open issues and PRs, including those hidden on the map. */
     openTasks: number;
+    places: Places;
 }
 
 export const mixNames = (): [short: string, name: string][] => [
@@ -118,8 +126,6 @@ const STATE_RANK: Record<SessionState, number> = { asks: 6, done: 5, busy: 4, re
 const plain = (text: string) => text.replace(/[*`#]/g, '').trim();
 /** The square root makes small shares visible too, the number next to it stays the real one. */
 const share = (value: number, most: number) => (most > 0 ? Math.sqrt(value / most) : 0);
-
-const leadText = (session: SessionSummary, workers: SessionSummary[], now: number) => [STATE_TEXT[session.state], ...teamChips(workers, now).map(({ name }) => name)].join(', ');
 
 function alertOf(session: SessionSummary, workers: SessionSummary[], now: number): Pick<MapNode, 'alert'> {
     if ([session, ...workers].some((entry) => isStuck(entry, now))) return { alert: 'stuck' };
@@ -143,8 +149,10 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
     const status = data.statuses.find((entry) => entry.sessionId === session.id);
     const span = Math.max(0, session.updatedAt - session.startedAt);
     const nameOf = (path: string) => data.projects.find((entry) => entry.path === path)?.name ?? '';
-    const projects = session.repos.map(nameOf).filter(Boolean);
+    // The one that gives the card its color comes first.
+    const projects = [...new Set([...(project ? [project] : []), ...session.repos])].map(nameOf).filter(Boolean);
     const workers = workersOf(data.sessions, session.id);
+    const team = teamChips(workers, now);
     const isLeadOpen = data.sessions.some((entry) => entry.id === session.lead && entry.state !== 'ended');
     return {
         id: session.id,
@@ -157,12 +165,14 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
         ...(project ? { project } : {}),
         content: {
             glyph: session.state,
-            eyebrow: session.lead ? t.map.worker(workerText(session, now)) : leadText(session, workers, now),
+            eyebrow: session.lead ? t.map.worker(workerText(session, now)) : STATE_TEXT[session.state],
+            ...(team.length > 0 ? { team } : {}),
             tag: when(session.updatedAt),
             title: session.title,
             claim: session.state === 'busy' || session.state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.task ?? projects.join(', '),
-            chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...teamChips(workers, now)],
+            ...(!session.task && project ? { isProject: true } : {}),
+            chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...team],
             ...(status && session.state !== 'ended' ? { context: status.contextUsed / 100 } : {}),
             chart: 'mix',
             barsTitle: t.map.toolMix,
@@ -200,6 +210,7 @@ function remoteNode(session: RemoteSession, projects: Snapshot['projects']): Map
             title: session.title,
             claim: state === 'busy' || state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.project,
+            ...(project ? { isProject: true } : {}),
             chips: session.workers > 0 ? [{ name: t.devices.workers(session.workers), color: 'var(--accent)' }] : [],
             ...(session.context === undefined ? {} : { context: session.context / 100 }),
             chart: 'mix',
@@ -261,7 +272,7 @@ function projectNodes(data: Snapshot, now: number, resumable: Set<string>): MapN
                 bars: project.commitDays.map((amount, index) => ({ short: '', name: dayName(now - (project.commitDays.length - 1 - index) * DAY), share: amount / most, text: String(amount) })),
                 factors: [],
                 rows: [
-                    ...open.slice(0, 3).map((session) => ({ icon: 'session' as const, text: session.title, amount: STATE_TEXT[session.state] })),
+                    ...open.slice(0, 3).map((session) => ({ icon: session.state, text: session.title, amount: STATE_TEXT[session.state] })),
                     ...(open.length > 3 ? [{ icon: 'session' as const, text: t.map.and(count(open.length - 3, t.map.moreSession, t.map.moreSessions)), amount: '' }] : []),
                     ...(worktrees.length > 0 ? [{ icon: 'folder' as const, text: t.map.worktrees, amount: String(worktrees.length) }] : []),
                     ...(project.branches && project.branches.total > 1 ? [{ icon: 'branch' as const, text: t.map.branches, amount: String(project.branches.total) }] : []),
@@ -348,7 +359,7 @@ const ALL_TASKS: TaskChoice = { order: 'important', filter: 'all', showsUpdates:
 
 /** Open PRs and issues in the chosen order. A PR that needs something from you has the same color as a waiting session. */
 function taskNodes({ github, projects }: Snapshot, now: number, { order, filter, showsUpdates }: TaskChoice): MapNode[] {
-    const make = (entry: GitHubPull | GitHubIssue, kind: GitHubTask['kind'], more: { reason: string; note: string; tag: string; state?: SessionState }): MapNode => {
+    const make = (entry: GitHubPull | GitHubIssue, kind: GitHubTask['kind'], more: { reason: string; note: string; tag: string; state?: SessionState; isGood?: boolean }): MapNode => {
         const project = projectOf(projects, entry.repo)?.path;
         const place = `${shortRepo(entry.repo)} #${entry.number}`;
         return {
@@ -358,8 +369,9 @@ function taskNodes({ github, projects }: Snapshot, now: number, { order, filter,
             view: { kind: 'task', id: entry.url },
             task: { kind, repo: entry.repo, number: entry.number, title: entry.title, url: entry.url },
             ...(more.state ? { state: more.state } : {}),
+            ...(more.isGood ? { isGood: true } : {}),
             ...(project ? { project } : {}),
-            content: { glyph: kind, eyebrow: `${kind === 'pull' ? 'PR' : t.map.issue} #${entry.number}`, tag: more.tag || when(entry.updatedAt, now), title: entry.title, claim: more.reason || more.note, meta: shortRepo(entry.repo), chips: chipsOf(entry), chart: 'mix', barsTitle: '', bars: [], factors: [], foot: t.map.last(place, when(entry.updatedAt, now)) },
+            content: { glyph: kind, eyebrow: `${kind === 'pull' ? 'PR' : t.map.issue} #${entry.number}`, tag: more.tag || when(entry.updatedAt, now), title: entry.title, claim: more.isGood ? t.map.readyToMerge : more.reason || more.note, meta: shortRepo(entry.repo), chips: chipsOf(entry), chart: 'mix', barsTitle: '', bars: [], factors: [], foot: t.map.last(place, when(entry.updatedAt, now)) },
             metrics: { recent: entry.updatedAt, state: (more.state ? 2e14 : kind === 'pull' ? 1e14 : 0) + entry.updatedAt, tools: 0, messages: 0, duration: 0, name: 0 },
             scores: { recent: when(entry.updatedAt, now), state: more.reason || (kind === 'pull' ? t.map.prOpen : entry.isMine ? t.map.yours : t.map.open), tools: '', messages: '', duration: '', name: '' },
             search: `github #${entry.number} ${entry.title} ${entry.repo} ${more.note}`.toLowerCase(),
@@ -367,7 +379,7 @@ function taskNodes({ github, projects }: Snapshot, now: number, { order, filter,
     };
     const ofPull = (pull: GitHubPull) => {
         const reason = pullReason(pull);
-        return make(pull, 'pull', { reason, note: pullNote(pull), tag: pull.isDraft ? t.map.draft : checksText(pull.checks), ...(reason ? { state: pull.checks === 'failed' ? 'asks' : 'done' } : {}) });
+        return make(pull, 'pull', { reason, note: pullNote(pull), tag: pull.isDraft ? t.map.draft : checksText(pull.checks), ...(reason ? { state: pull.checks === 'failed' ? 'asks' : 'done', isGood: isReadyToMerge(pull) } : {}) });
     };
     const ofIssue = (issue: GitHubIssue) => make(issue, 'issue', { reason: '', note: count(issue.comments, t.map.comment, t.map.comments), tag: issue.isMine ? t.map.yours : '' });
     const shown = filterTasks([...github.pulls, ...github.issues], filter).filter((entry) => showsUpdates || !isQuietUpdate(entry));
@@ -419,8 +431,18 @@ export function isBlank({ projectsAt, projects, sessions, terminals }: Pick<Snap
     return projectsAt > 0 && projects.length === 0 && sessions.every((session) => session.state === 'ended' || session.id === master);
 }
 
+/** Everything on the map that has a place as a session: own ones, those of other devices, and plain terminals. */
+export function seatsOf({ sessions, remotes, terminals }: Pick<Snapshot, 'sessions' | 'remotes' | 'terminals'>): Seat[] {
+    const open = new Set(sessions.filter(({ state }) => state !== 'ended').map(({ id }) => id));
+    return [
+        ...sessions.map(({ id, state, lead, startedAt, updatedAt, terminalId, previous }) => ({ id, state, startedAt, updatedAt, ...(terminalId ? { window: terminalId } : {}), ...(previous ? { previous } : {}), isOpen: state !== 'ended' || (lead !== undefined && open.has(lead)) })),
+        ...remotes.map(({ key, state, startedAt, updatedAt, deviceId, isAway, window }) => ({ id: key, state, startedAt, updatedAt, ...(window ? { window: `${deviceId}/${window.id}` } : {}), isOpen: state !== 'ended', device: { id: deviceId, isAway } })),
+        ...terminals.filter(({ kind }) => kind === 'shell').map(({ id }) => ({ id, state: 'ready' as const, startedAt: Number.MAX_SAFE_INTEGER, updatedAt: 0, isOpen: true })),
+    ];
+}
+
 /** `hideEnded` leaves out ended sessions, except `keep`, which is currently open. */
-export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false, keep = '', hideTasks = false, hideNotes = false, tools = [] as Tool[], resumable = new Set<string>(), taskChoice = ALL_TASKS } = {}): Graph {
+export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false, keep = '', hideTasks = false, hideNotes = false, tools = [] as Tool[], resumable = new Set<string>(), taskChoice = ALL_TASKS, places = NO_PLACES } = {}): Graph {
     const { workspace } = data.settings;
     const known = new Set(data.projects.map((project) => project.path));
     const terminals = new Map(data.terminals.map((terminal) => [terminal.sessionId, terminal.project]));
@@ -461,7 +483,7 @@ export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false
         if (color && node.kind !== 'tool') node.color = color;
     }
     [...nodes].sort((a, b) => byAlphabet(b.content.title, a.content.title)).forEach((node, index) => (node.metrics.name = index));
-    return { nodes, byId, edges: valid, neighbors, openTasks: hideTasks ? 0 : data.github.pulls.length + data.github.issues.length };
+    return { nodes, byId, edges: valid, neighbors, openTasks: hideTasks ? 0 : data.github.pulls.length + data.github.issues.length, places };
 }
 
 /** Largest value first; open sessions win a tie. */

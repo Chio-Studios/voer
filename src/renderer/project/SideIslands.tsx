@@ -10,6 +10,7 @@ import { pullReason } from '../lib/waiting.ts';
 import { isUrgent } from '../overview/facts.ts';
 import { Island } from '../panels/Island.tsx';
 import { Button } from '../ui/Button.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const FEW_TASKS = 6;
@@ -30,7 +31,7 @@ export function SessionsIsland({ places }: { places: string[] }) {
                     return (
                         <li key={session.id}>
                             <Button onClick={() => showSession(session.id)}>
-                                <i className={`dot ${session.state}`} />
+                                <StateSign state={session.state} steps={session.toolCount} />
                                 <span>{session.title}</span>
                                 <small>
                                     {session.state === 'ended' ? when(session.updatedAt) : STATE_TEXT[session.state]}

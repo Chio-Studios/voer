@@ -94,7 +94,7 @@ kbd {
 }
 @keyframes pulse {
     50% {
-        opacity: 0.25;
+        opacity: var(--low, 0.25);
     }
 }
 
@@ -271,6 +271,12 @@ button[data-icon] > .glyph,
 }
 .gap {
     flex: 1;
+}
+/* Nobody sees the window, so nothing in it has to move. */
+:root[data-unseen] *,
+:root[data-unseen] *::before,
+:root[data-unseen] *::after {
+    animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {
     * {

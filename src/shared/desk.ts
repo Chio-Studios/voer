@@ -15,6 +15,12 @@ export interface UpdateState {
     version: string;
     /** Source folder on this Mac, empty if there is none. Without one new versions come from GitHub. */
     source: string;
+    /** Built from a source folder that is no longer there, so new versions come from GitHub. */
+    isSourceGone?: boolean;
+    /** Where the running app is, for example `~/Applications/Voer.app` in full. */
+    place: string;
+    /** Version the source folder is at, it may be newer than the running app. */
+    sourceVersion: string;
     /** Commits since the state of the running app, the newest first. */
     commits: string[];
     /** Changed files that are not in any commit yet. */

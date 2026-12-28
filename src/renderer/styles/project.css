@@ -300,3 +300,15 @@
 .doc-list small {
     color: var(--fg3);
 }
+
+.project-color {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+}
+.project-color > .dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}

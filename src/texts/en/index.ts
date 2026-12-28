@@ -11,7 +11,8 @@ import { panels } from './panels.ts';
 import { project } from './project.ts';
 import { sessions } from './sessions.ts';
 import { settings } from './settings.ts';
+import { shares } from './shares.ts';
 import { watches } from './watches.ts';
 import { widgets } from './widgets.ts';
 
-export const en: typeof de = { app, computer, devices, format, git, lib, map, overview, panels, project, sessions, settings, watches, widgets };
+export const en: typeof de = { app, computer, devices, format, git, lib, map, overview, panels, project, sessions, settings, shares, watches, widgets };

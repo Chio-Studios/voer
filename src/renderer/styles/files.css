@@ -1,0 +1,157 @@
+.modal.files-between {
+    width: min(980px, 95vw);
+    min-height: min(560px, 80vh);
+}
+.files-between > header h2 {
+    font-size: 20px;
+}
+.files-between > header > button:last-child {
+    margin-left: auto;
+}
+.files-between > .scroll {
+    flex: 1;
+    padding: 6px 20px 20px;
+    border-top: 1px solid var(--border);
+}
+.route {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0;
+}
+.route strong {
+    margin-left: auto;
+    font-size: 16px;
+    color: var(--accent);
+}
+.plan-rows,
+.tray-rows,
+.withheld ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.plan-rows li,
+.plan-rows label,
+.tray-head,
+.tray-decision {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.plan-rows li {
+    padding: 7px 0;
+    border-top: 1px solid var(--border);
+}
+.plan-rows label,
+.tray-head > div {
+    flex: 1;
+    min-width: 0;
+}
+.plan-rows code,
+.tray-head b {
+    overflow-wrap: anywhere;
+}
+.tray-rows > li {
+    padding: 12px 0;
+}
+.tray-rows > li + li {
+    border-top: 1px solid var(--border);
+}
+.tray-head p {
+    color: var(--fg3);
+    overflow-wrap: anywhere;
+}
+.tray-head time {
+    font: 11px var(--mono);
+    color: var(--fg3);
+}
+.files-between em {
+    flex: none;
+    font-size: 12px;
+    font-style: normal;
+    color: var(--fg3);
+}
+.files-between em[data-state='new'] {
+    color: var(--green);
+}
+.files-between em[data-state='different'],
+.files-between em.steers {
+    color: var(--alert);
+}
+.tray-patch {
+    max-height: 46vh;
+    margin-top: 10px;
+    border: 1px solid var(--border);
+}
+.tray-decision {
+    padding-top: 12px;
+}
+.tray-decision > span {
+    flex: 1;
+    color: var(--fg3);
+}
+.withheld {
+    padding: 10px 0;
+    color: var(--fg2);
+}
+.withheld summary {
+    cursor: pointer;
+}
+.withheld li {
+    padding: 3px 0 3px 16px;
+}
+.withheld small,
+.share-list small {
+    color: var(--fg3);
+}
+.share-form {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+}
+.share-form label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.share-private {
+    display: grid;
+    gap: 6px;
+}
+.share-form .share-private b {
+    font-weight: 500;
+    color: var(--alert);
+}
+.share-excludes input {
+    flex: 1;
+}
+.share-list li {
+    flex-wrap: wrap;
+}
+.files-between p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--fg3);
+}
+.files-between .field-control {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.files-between select {
+    min-width: 220px;
+    padding: 7px 10px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+}
+.files-between .hint {
+    padding: 10px 0;
+}

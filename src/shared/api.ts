@@ -1,13 +1,17 @@
+import type { ProjectColor } from './project-color.ts';
 import type { System } from './platform.ts';
 import type { AboutInfo } from './about.ts';
 import type { AwaySpan, SpanWork } from './away.ts';
 import type { DayPlan, DayReview } from './day.ts';
 import type { MailState, UpdateState } from './desk.ts';
-import type { DevicesState, DeviceTest, OrderAnswer } from './devices.ts';
+import type { DevicesState, DeviceTest, OrderAnswer, WindowInfo } from './devices.ts';
 import type { BoardColumn, BoardPlace, BoardWish, GitHubDetail, GitHubIssue, GitHubLabel, GitHubTask, IssueDraft, IssueState, TaskComment } from './github.ts';
 import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
 import type { SetupCheck } from './setup.ts';
+import type { FolderCheck, Offer, Share, SharesState, TransferPlan, TransferResult, TransferWish, TrayView } from './shares.ts';
+import type { DiffImage, ImageSide } from './diff-image.ts';
+import type { TerminalSize } from './terminal.ts';
 import type { ScreenSize, SimulatorApp, SimulatorInput } from './simulator.ts';
 import type { CleanupItem } from './system.ts';
 import type { BlockResult, DockerState, EvdinaData, StatusPage, Weather } from './widgets.ts';
@@ -131,6 +135,8 @@ export interface Requests {
     /** Commits of the branch, the newest first. */
     commits: (repo: string, amount: number) => CommitList;
     patch: (repo: string, scope: DiffScope, path: string, sessionId?: string) => string;
+    /** One side of a picture in the diff, `null` if there is none on this side. */
+    diffImage: (repo: string, scope: DiffScope, path: string, side: ImageSide, sessionId?: string) => DiffImage | null;
     /** Saves a pasted image as a file and returns its path. */
     saveImage: (data: ArrayBuffer, type: string) => string;
     note: (path: string) => string;
@@ -165,6 +171,8 @@ export interface Requests {
     /** For the window the page belongs to; the detached preview switches there for it. */
     openInPreview: (url: string, view: View) => void;
     saveSettings: (patch: Partial<Settings>) => Settings;
+    /** Empty makes it automatic again. A worktree changes the color of its main project. */
+    setProjectColor: (path: string, color: ProjectColor | '') => void;
     /** A picture of the preview, on request only a crop. */
     capturePreview: (webContentsId: number, area?: { x: number; y: number; width: number; height: number }) => string;
     /** Keeps the image stream running and has to come every few seconds. The first time with the last image as the answer. */
@@ -232,6 +240,43 @@ export interface Requests {
     /** Sends a prompt to a session of another device. That device decides. */
     sendRemote: (key: string, text: string) => OrderAnswer;
     startRemote: (deviceId: string, project: string, text: string) => OrderAnswer;
+    /** Whether this device may operate this computer. Off ends it at once. */
+    allowOperating: (id: string, isAllowed: boolean) => void;
+    /** A terminal of another device is no longer visible here. */
+    leaveTerminal: (terminalId: string) => void;
+    /** So much of a terminal on another device is on the screen, only then more comes. */
+    terminalDrawn: (terminalId: string, got: number) => void;
+    /** What Claude has done in a window of another device; `window` is its device and its id. */
+    remoteInfo: (window: string) => WindowInfo;
+    remoteDiff: (window: string, repo: string, scope: DiffScope) => DiffOverview;
+    remotePatch: (window: string, repo: string, scope: DiffScope, path: string) => string;
+    remoteImage: (window: string, repo: string, scope: DiffScope, path: string, side: ImageSide) => DiffImage | null;
+    remoteCommits: (window: string, repo: string, amount: number) => CommitList;
+    remoteStep: (window: string, stepId: string) => StepDetail;
+    /** Folders each device may use, what waits and what went where. */
+    sharesState: () => SharesState;
+    /** What is in a folder and what of it is private, before it is shared. */
+    checkShare: (folder: string) => FolderCheck;
+    saveShare: (deviceId: string, share: Omit<Share, 'id'> & { id?: string }) => void;
+    removeShare: (deviceId: string, id: string) => void;
+    setShares: (deviceId: string, part: { hasRules?: boolean; isFree?: boolean }) => void;
+    /** What another device shares with this one. */
+    sharesOn: (deviceId: string) => Offer;
+    planTransfer: (wish: TransferWish) => TransferPlan;
+    transferFiles: (wish: TransferWish, paths: string[]) => TransferResult;
+    trayView: (id: string) => TrayView;
+    /** `base` is the state of the file the person has seen. */
+    acceptFile: (id: string, base: string) => void;
+    discardFile: (id: string) => void;
+    restoreFile: (id: string) => void;
+    /** A file dialog, empty if nothing was chosen. */
+    chooseFile: () => string;
+    /** The area for a preview of pages over there, `home` is the project. In it `localhost` is the other device. */
+    openRemotePreview: (window: string, home: string) => string;
+    /** A picture of this preview as a file on the device of the terminal. */
+    remotePicture: (terminalId: string, webContentsId: number, area?: { x: number; y: number; width: number; height: number }) => string;
+    /** Copies a file to the device of this terminal. The answer is its path there. */
+    sendFile: (terminalId: string, name: string, data: ArrayBuffer) => { path: string; system: System };
 }
 
 export type RequestName = keyof Requests;
@@ -239,7 +284,12 @@ export type RequestName = keyof Requests;
 export interface Events {
     snapshot: Partial<Snapshot>;
     detail: SessionDetail;
-    terminalData: { id: string; data: string };
+    /** `isReplay`: drawn once more, its queries have been answered long ago. `got`: to be reported with `terminalDrawn`. */
+    terminalData: { id: string; data: string; isReplay?: boolean; got?: number };
+    /** An empty screen before everything is drawn again. `windowsBuild` is 0 on a Mac. */
+    terminalReset: { id: string; windowsBuild: number };
+    /** `isForeign`: another device determines it. */
+    terminalSize: TerminalSize & { id: string; isForeign: boolean };
     terminalExit: { id: string };
     simulatorFrame: { udid: string; data: Uint8Array };
     /** A shortcut of the app that was pressed in the preview. */
@@ -247,6 +297,8 @@ export interface Events {
     follow: View;
     update: UpdateState;
     devices: DevicesState;
+    /** Something about shared files has changed, `sharesState` has it. */
+    shares: null;
     warning: string;
     /** Someone is back at the app after a break. */
     returned: AwaySpan;
@@ -256,6 +308,8 @@ export interface Events {
     openPage: { url: string; at: number; viewId: string };
     /** Claude has just put a page into the preview. */
     page: ShownPage;
+    /** `false` as long as the window is minimized or completely behind others. */
+    inSight: boolean;
 }
 
 export interface Bridge {

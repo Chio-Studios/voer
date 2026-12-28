@@ -1,0 +1,369 @@
+.github-drawer {
+    container: github / inline-size;
+    width: clamp(860px, 62%, 980px);
+    background: var(--sunken);
+}
+.github-drawer > header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: none;
+    height: 44px;
+    padding: 0 10px 0 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--island) var(--island) 0 0;
+}
+.github-drawer h2 {
+    margin: 0 6px 0 0;
+    font-size: 13px;
+}
+.github-drawer > header > .primary {
+    padding: 3px 10px;
+    font-size: 12px;
+}
+.gh-find {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: none;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+}
+.gh-find label {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+.gh-find label > .glyph {
+    position: absolute;
+    top: 9px;
+    left: 10px;
+    color: var(--fg3);
+}
+.gh-find input,
+.gh-find select {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12.5px;
+}
+.gh-find input {
+    padding-left: 30px;
+}
+.gh-find select {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 200px;
+}
+.gh-find .icon-button {
+    width: 30px;
+    height: 30px;
+}
+.gh-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 0 0 var(--island) var(--island);
+}
+.gh-list {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px 20px;
+}
+.gh-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.gh-list > .quiet {
+    padding: 22px 10px;
+    color: var(--fg3);
+}
+.gh-side {
+    flex: 0 0 54%;
+    min-width: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+}
+
+.gh-needed {
+    margin: 6px 0 10px;
+    padding: 0 4px 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.gh-needed > h3,
+.gh-builds > h3 {
+    margin: 0;
+    padding: 9px 8px 6px;
+    font-size: 13px;
+}
+.gh-needed > h3 {
+    color: var(--alert);
+}
+.gh-needed small,
+.gh-builds > h3 small,
+.gh-group-head small {
+    margin-left: 4px;
+    font: 12px var(--mono);
+    color: var(--fg3);
+}
+.gh-group h3 {
+    margin: 0;
+}
+.gh-group > h4,
+.gh-group-head {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 8px;
+    border-color: transparent;
+    background: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+}
+.gh-group-head:hover {
+    background: var(--focus);
+}
+.gh-group-head > .glyph {
+    color: var(--fg3);
+    transition: transform 0.15s;
+}
+.gh-group-head[aria-expanded='true'] > .glyph {
+    transform: rotate(90deg);
+}
+.gh-group > h4 > i,
+.gh-group-head > i {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    background: var(--tint);
+    border-radius: 2px;
+}
+.gh-live {
+    margin-left: auto;
+    font: 12px var(--mono);
+    color: var(--accent);
+}
+.gh-more {
+    padding: 6px 8px 10px 34px;
+    font-size: 12.5px;
+}
+
+/* Rows out of view cost nothing, also with hundreds of them. */
+.gh-row {
+    position: relative;
+    height: 34px;
+    border-radius: var(--control);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 34px;
+}
+.gh-row-main {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0 8px;
+    border-color: transparent;
+    background: none;
+    font-size: 13px;
+    color: var(--fg);
+}
+.gh-row-main:hover:not(:disabled) {
+    border-color: transparent;
+}
+.gh-row > .gh-row-main > .glyph {
+    stroke: var(--tint);
+}
+.gh-row:hover,
+.gh-row:focus-within,
+.gh-row[data-selected] {
+    background: var(--focus);
+}
+.gh-row:has(> .gh-row-main:focus-visible) {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}
+.gh-row-main:focus-visible {
+    outline: 0;
+}
+.gh-row[data-selected] {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.gh-row-title {
+    flex: 1 1 0;
+    min-width: 30%;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+}
+.gh-row[data-done] .gh-row-title {
+    color: var(--fg3);
+}
+.gh-row-labels {
+    display: flex;
+    gap: 5px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+}
+.gh-row-note,
+.gh-row time {
+    flex: none;
+    font-size: 12px;
+    color: var(--fg3);
+}
+.gh-row time {
+    min-width: 62px;
+    font-family: var(--mono);
+    text-align: right;
+}
+.gh-row-reason {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+}
+[data-tone='alert'] {
+    color: var(--alert);
+}
+[data-tone='good'] {
+    color: var(--green);
+}
+.gh-row-actions {
+    position: absolute;
+    inset: 1px 1px 1px auto;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 0 5px 0 22px;
+    background: linear-gradient(90deg, transparent, var(--focus) 18px);
+    border-radius: var(--control);
+    opacity: 0;
+    pointer-events: none;
+}
+.gh-row:hover .gh-row-actions,
+.gh-row:focus-within .gh-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+}
+.gh-row-actions button {
+    height: 26px;
+    padding-block: 0;
+    font-size: 12px;
+}
+.gh-row-actions .icon-button {
+    width: 26px;
+}
+
+.gh-pane {
+    height: 100%;
+    padding: 14px 18px 24px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--fg2);
+    overflow-wrap: anywhere;
+}
+.gh-inline {
+    margin: 2px 0 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.gh-inline > .gh-pane {
+    height: auto;
+    padding: 10px 14px 14px;
+}
+.gh-pane-top {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font: 12px var(--mono);
+    color: var(--fg3);
+}
+.gh-pane-top > .link {
+    padding: 0;
+    font: inherit;
+    color: var(--tint);
+}
+.gh-pane-top > .panel-icon {
+    margin: 0 -6px 0 auto;
+}
+.gh-pane > h3 {
+    margin: 4px 0 8px;
+    font-size: 18px;
+    line-height: 1.3;
+    color: var(--fg);
+}
+.gh-pane > .gh-row-reason {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.gh-pane > .chips {
+    margin: 12px 0;
+}
+.gh-pane > .task-foot {
+    margin: 10px 0 14px;
+}
+.gh-pane > .board-status {
+    margin-bottom: 12px;
+}
+.gh-text blockquote {
+    margin: 14px 0 0;
+    padding: 2px 0 2px 12px;
+    border-left: 2px solid var(--tint);
+}
+.gh-text small {
+    color: var(--fg3);
+}
+.gh-pane > .comment-form {
+    margin-top: 18px;
+}
+
+.gh-builds {
+    margin-bottom: 14px;
+}
+
+@container github (max-width: 600px) {
+    .gh-long {
+        display: none;
+    }
+    .github-drawer > header {
+        gap: 6px;
+        padding-left: 12px;
+    }
+    .gh-row-labels {
+        max-width: 30%;
+    }
+    .gh-row time {
+        min-width: 0;
+    }
+}
+@container github (max-width: 470px) {
+    .github-drawer h2 {
+        display: none;
+    }
+    .gh-find select {
+        max-width: 130px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .gh-group-head > .glyph {
+        transition: none;
+    }
+}

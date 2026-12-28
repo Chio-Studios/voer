@@ -46,6 +46,12 @@ export const tokens = (amount: number) => (amount >= 1_000_000 ? t.format.millio
 /** Memory counts in powers of two, disks don't; macOS does it the same way. */
 export const memorySize = (bytes: number) => gigabytes((bytes / 1024 ** 3) * 1e9);
 
+/** As the system shows it: 12 KB, 3.4 MB. */
+export function fileSize(bytes: number): string {
+    if (bytes < 1000) return `${bytes} B`;
+    return bytes < 1_000_000 ? `${Math.round(bytes / 1000)} KB` : `${decimal(bytes / 1_000_000, 1)} MB`;
+}
+
 export function gigabytes(bytes: number): string {
     const amount = bytes / 1e9;
     return amount < 1 ? `${Math.round(amount * 1000)} MB` : `${decimal(amount, amount < 10 ? 1 : 0)} GB`;
@@ -53,6 +59,18 @@ export function gigabytes(bytes: number): string {
 
 export const shortPath = (path: string, home: string) => (home && path.startsWith(home) ? `~${path.slice(home.length)}` : path);
 export const count = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
+
+/** How long ago in one short word: “20 min”, “3 h”, “5 days”, “7 weeks”. */
+export function age(at: number, now = Date.now()): string {
+    const minutes = Math.max(1, Math.round((now - at) / 60_000));
+    if (minutes < 60) return t.format.minutes(minutes);
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t.format.hours(hours);
+    const days = Math.floor(hours / 24);
+    if (days < 14) return days === 1 ? t.format.oneDay : t.format.days(days);
+    if (days < 70) return t.format.weeks(Math.floor(days / 7));
+    return days < 730 ? t.format.months(Math.floor(days / 30)) : t.format.years(Math.floor(days / 365));
+}
 
 /** “today”, “1 day ago”, “7 weeks ago”, “3 months ago”. */
 export function daysAgo(at: number, now = Date.now()): string {

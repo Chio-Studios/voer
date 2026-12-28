@@ -11,7 +11,8 @@ import { setState, useStore } from '../lib/store.ts';
 import { pickPack, toggle } from '../map/controls.ts';
 import { count } from '../lib/format.ts';
 import { Meter } from '../map/Meter.tsx';
-import { setOptions, useOptions, type Layout, type MasterSide } from '../map/options.ts';
+import { setOptions, useOptions, type Layout, type Shapes } from '../map/options.ts';
+import type { Side } from '../lib/drawers.ts';
 import { TextSize } from '../panels/TextSize.tsx';
 import { Field, Switch, TextField } from '../ui/Field.tsx';
 import { About } from './About.tsx';
@@ -93,7 +94,7 @@ function DaySection() {
     );
 }
 
-const sides = (): [MasterSide, string][] => [
+const sides = (): [Side, string][] => [
     ['left', t.settings.left],
     ['right', t.settings.right],
 ];
@@ -118,6 +119,11 @@ const bars = (): [BarHeight, string][] => [
     ['auto', t.settings.automatic2],
     ['compact', t.settings.compact],
     ['tall', t.settings.tall],
+];
+
+const shapes = (): [Shapes, string][] => [
+    ['folders', t.settings.foldersAndNotes],
+    ['list', t.settings.calmList],
 ];
 
 function Look() {
@@ -154,6 +160,9 @@ function Look() {
                 </Button>
             </Switch>
             <Switch title={t.settings.fewColors} note={t.settings.fewColorsNote} isOn={settings.fewColors} onChange={(fewColors) => save({ fewColors })} />
+            <Field title={t.settings.shapes} note={t.settings.shapesNote}>
+                <Choice value={options.shapes} options={shapes()} onChange={(shapes) => setOptions({ shapes })} />
+            </Field>
             {features().appIcon && (
                 <Field title={t.settings.appIcon} note={t.settings.appIconNote} isWide>
                     <span className="looks" role="group" aria-label={t.settings.appIcon}>

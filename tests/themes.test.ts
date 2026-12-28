@@ -37,6 +37,39 @@ test('Looks: text has at least 4.5:1 on every surface', () => {
     }
 });
 
+const mix = (a = '', b = '', share: number) => `#${[1, 3, 5].map((at) => Math.round(parseInt(a.slice(at, at + 2), 16) * share + parseInt(b.slice(at, at + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+
+test('Shapes: folders and notes are readable in every look and with every color of a project', () => {
+    const css = readFileSync(new URL('../src/renderer/styles/shapes.css', import.meta.url), 'utf8');
+    const tint = Number(/--face: color-mix\(in srgb, var\(--own\) (\d+)%, var\(--surface\)\)/.exec(css)?.[1]) / 100;
+    const lit = Number(/--face: color-mix\(in srgb, var\(--own\) (\d+)%, var\(--focus\)\)/.exec(css)?.[1]) / 100;
+    for (const set of sets) {
+        const tokens = tokensOf(set);
+        for (const ink of ['paper-ink', 'paper-soft']) assert.ok(contrast(tokens[ink], tokens.paper) >= 4.5, `${set}: ${ink}`);
+        for (const color of [...Object.keys(tokens).filter((name) => name.startsWith('project-')), 'fg3', 'blue'])
+            for (const face of [mix(tokens[color], tokens.surface, tint), mix(tokens[color], tokens.focus, lit)]) for (const text of ['fg', 'fg2']) assert.ok(contrast(tokens[text], face) >= 4.5, `${set}: ${text} auf ${color}, ${contrast(tokens[text], face).toFixed(2)}`);
+    }
+});
+
+test('Sessions: the color of the project lies under the text without making it hard to read', () => {
+    const css = readFileSync(new URL('../src/renderer/styles/session-color.css', import.meta.url), 'utf8');
+    const share = (pattern: RegExp) => Number(pattern.exec(css)?.[1]) / 100;
+    const [face, lit, name] = [share(/--face: color-mix\(in srgb, var\(--mark\) (\d+)%, var\(--surface\)\)/), share(/--face: color-mix\(in srgb, var\(--mark\) (\d+)%, var\(--focus\)\)/), share(/var\(--mark\) (\d+)%, var\(--fg\)\)/)];
+    const [pill, word] = [share(/var\(--state\) (\d+)%, var\(--surface\)\)/), share(/var\(--state\) (\d+)%, var\(--fg\)\)/)];
+    for (const set of sets) {
+        const tokens = tokensOf(set);
+        for (const color of [...Object.keys(tokens).filter((entry) => entry.startsWith('project-')), 'fg3'])
+            for (const under of [mix(tokens[color], tokens.surface, face), mix(tokens[color], tokens.focus, lit)])
+                for (const [what, text] of [['fg', tokens.fg], ['fg2', tokens.fg2], ['name', mix(tokens[color], tokens.fg, name)]] as const) assert.ok(contrast(text, under) >= 4.5, `${set}: ${what} on ${color}, ${contrast(text, under).toFixed(2)}`);
+        for (const state of ['accent', 'green', 'alert', 'fg3']) assert.ok(contrast(mix(tokens[state], tokens.fg, word), mix(tokens[state], tokens.surface, pill)) >= 4.5, `${set}: ${state}`);
+        assert.ok(contrast(tokens.canvas, tokens.alert) >= 4.5, `${set}: asks`);
+    }
+});
+
+test('Shapes: in a dark look the paper stays dimmer than its text would be', () => {
+    for (const set of sets.filter((entry) => tokensOf(entry).scheme !== 'light')) assert.ok(light(tokensOf(set).paper ?? '') < 0.6, set);
+});
+
 test('Looks: the colors of the terminal are readable in the light one without help', () => {
     const tokens = tokensOf('plain-light');
     for (const name of Object.keys(tokens).filter((entry) => entry.startsWith('term-'))) assert.ok(contrast(tokens[name], tokens.bg) >= 4.5, name);

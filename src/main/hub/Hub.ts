@@ -1,25 +1,28 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ProjectColor } from '../../shared/project-color.ts';
 import type { AwaySpan, SpanWork } from '../../shared/away.ts';
 import type { DayReview } from '../../shared/day.ts';
 import type { GitHubState, GitHubTask, NewIssue } from '../../shared/github.ts';
 import type { BackgroundShell, DayProject, OpenTerminal, Project, Service, SessionDetail, SessionSummary, Settings, ShownPage, Skill, Snapshot } from '../../shared/types.ts';
 import { pickSpeech, type Speech } from '../../shared/speech.ts';
-import { setSpeech } from '../../texts/index.ts';
+import { SpokenError, setSpeech } from '../../texts/index.ts';
 import { readSpanWorks } from '../away/span-work.ts';
 import { backgroundShells, readOutput, stopShell } from '../claude/background.ts';
 import { ClaudeStatusFiles, originalStatusLine } from '../claude/claude-status.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
 import { projectName } from '../projects/git.ts';
+import { PROJECT_FILE, readProjectColor, withStoredColor, writeProjectColor } from '../projects/project-file.ts';
 import { GitHubFeed } from '../github/github-feed.ts';
 import { IssueWatch } from '../github/issues.ts';
 import { readNotes } from '../widgets/knowledge.ts';
 import { padFolder, Pads } from '../widgets/pads.ts';
 import { PreviewControl } from '../preview/preview-control.ts';
 import { callPreviewTool } from '../preview/preview-tools.ts';
-import { McpServer } from '../claude/mcp-server.ts';
+import { McpServer, type ShareInput, type ShareTool } from '../claude/mcp-server.ts';
+import type { ClaudeShares } from '../shares/ClaudeShares.ts';
 import { descendants, readProcesses } from '../system/processes.ts';
-import { findRepositories, readProjects } from '../projects/projects.ts';
+import { findRepositories, mainFolderOf, readProjects } from '../projects/projects.ts';
 import { readServices } from '../projects/services.ts';
 import { claudeProblems, runningVersion } from '../claude/claude-check.ts';
 import { liveSession, unreadableSessions } from '../claude/live-sessions.ts';
@@ -44,7 +47,7 @@ import type { MadeWorktree, WorktreeWish } from '../../shared/project.ts';
 import { addWorktree, createWorktree, removeWorktree, slug } from '../projects/worktrees.ts';
 import { SystemReader } from '../system/system.ts';
 import { RESUME_FILE, resumeInTurn, takeResumeList } from '../claude/resume.ts';
-import { Terminals } from '../claude/terminals.ts';
+import { Terminals, type SizeListener } from '../claude/terminals.ts';
 import { CleanupDesk } from './CleanupDesk.ts';
 import { PreviewPages } from './PreviewPages.ts';
 import { PushDesk } from './PushDesk.ts';
@@ -73,6 +76,8 @@ interface HubEvents {
     onDetail: (detail: SessionDetail) => void;
     onData: (id: string, data: string) => void;
     onExit: (id: string) => void;
+    onSize: SizeListener;
+    onStart: (id: string, viewer: string | undefined) => void;
     /** A session has finished or is asking something while nobody is looking at it. */
     onAttention: (session: SessionSummary) => void;
     /** Claude is showing a page. */
@@ -97,7 +102,7 @@ const UNSEEN_COLUMNS = 150;
 const UNSEEN_ROWS = 45;
 
 function startSnapshot(settings: Settings, speech: Speech): Snapshot {
-    return { sessions: [], remotes: [], orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
+    return { sessions: [], remotes: [], operators: [], waitingFiles: 0, orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
 }
 
 export function hasTranscript(folder: string, sessionId: string): boolean {
@@ -119,6 +124,8 @@ export class Hub {
     private readonly master: Master;
     /** The person's other devices, for the tools of the master. */
     elsewhere: MasterDevices | undefined;
+    /** The shared folders of paired devices, for the tools of Claude. */
+    shares: ClaudeShares | undefined;
     readonly team = new Team({ sessions: () => this.stand.current.sessions, terminals: () => this.terminals.list(), deliver: (terminalId, text, isSent) => this.terminals.deliver(terminalId, text, isSent) });
     readonly relays = new Relays({
         sessions: () => this.stand.current.sessions,
@@ -153,6 +160,8 @@ export class Hub {
     private readonly secrets: HubSecrets;
     private readonly languages: string[];
     private isStopped = false;
+    /** A round of reading that began before a color was chosen must not bring back the old one. */
+    private colorChanges = 0;
     private isStarted = false;
     private readonly waiting: (() => void)[] = [];
 
@@ -239,6 +248,7 @@ export class Hub {
                 this.statusFiles.save(input);
                 return '';
             },
+            useShares: (terminalId, tool, input) => this.useShares(terminalId, tool, input),
             tellMaster: (terminalId, hint) => this.tellMaster(terminalId, hint),
             showSimulator: (terminalId, name, note) => this.pages.showSimulator(terminalId, name, note),
             showPreview: (terminalId, page) => this.pages.show(terminalId, page),
@@ -254,6 +264,8 @@ export class Hub {
             {
                 onData: events.onData,
                 onExit: events.onExit,
+                onSize: events.onSize,
+                onStart: events.onStart,
                 onChange: () => {
                     this.store.saveTerminals(this.terminals.saved());
                     this.sessions.refresh();
@@ -330,6 +342,20 @@ export class Hub {
         return this.elsewhere;
     }
 
+    private async useShares(terminalId: string, tool: ShareTool, { device, folder, path, query, to, file, name, start }: ShareInput): Promise<string> {
+        const { shares } = this;
+        if (!shares) throw new Error('There are no other devices.');
+        const terminal = this.terminals.list().find((entry) => entry.id === terminalId);
+        const session = this.stand.current.sessions.find((entry) => entry.id === terminal?.sessionId);
+        const caller = { terminalId, name: session?.title ?? terminal?.title ?? '', project: terminal?.project ?? '' };
+        if (tool === 'list_shared') return shares.list(caller, device, folder);
+        if (tool === 'search_shared') return shares.search(caller, device, query);
+        if (tool === 'read_shared') return shares.read(caller, device, folder, path, start);
+        if (tool === 'fetch_shared') return shares.fetch(caller, device, folder, path, to);
+        if (tool === 'send_shared') return shares.send(caller, device, folder, file, path);
+        return shares.compare(caller, device, name);
+    }
+
     /** Starts a session without anyone having to look at it. */
     wake({ id }: OpenTerminal): void {
         this.terminals.start(id, UNSEEN_COLUMNS, UNSEEN_ROWS);
@@ -348,7 +374,7 @@ export class Hub {
     }
 
     /** What the connection to the other devices contributes. */
-    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders'>>): void {
+    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders' | 'operators' | 'waitingFiles'>>): void {
         this.publish(part);
     }
 
@@ -372,6 +398,22 @@ export class Hub {
         if (patch.knowledgeRoots || patch.hiddenFolders) this.refreshNotes();
         if (patch.projectRoots && settings.isSetUp) void this.refreshProjects().then(() => this.github.refresh());
         return settings;
+    }
+
+    /** Stored with the project if possible, otherwise in the settings. */
+    async setProjectColor(path: string, color: ProjectColor | undefined): Promise<void> {
+        const main = mainFolderOf(path);
+        if (!main) throw new Error(t.app.notAGitRepo);
+        const isStored = await writeProjectColor(main, color);
+        this.colorChanges++;
+        const isOf = (project: Project) => project.path === main || project.worktreeOf === main;
+        const own = new Set([main, path, ...this.stand.current.projects.filter(isOf).map((project) => project.path)]);
+        const others = Object.fromEntries(Object.entries(this.store.settings.projectColors).filter(([key]) => !own.has(key)));
+        this.saveSettings({ projectColors: isStored || !color ? others : { ...others, [main]: color } });
+        this.publish({ projects: this.stand.current.projects.map((project) => (isOf(project) ? withStoredColor(project) : project)) });
+        const stored = readProjectColor(main);
+        // The file counts first, so the choice would have no effect.
+        if (stored && stored !== color) throw new SpokenError(() => t.git.colorCannotBeChanged(PROJECT_FILE));
     }
 
     fixProblem(id: string): OpenTerminal {
@@ -605,9 +647,11 @@ export class Hub {
         this.problems.set('repos', explainHeldBack(heldBack(), (repo) => projectName(repo).name));
     }
 
-    private readProjects(...more: string[]): Promise<Project[]> {
+    private async readProjects(...more: string[]): Promise<Project[]> {
+        const { colorChanges } = this;
         const fromSessions = more.concat( this.stand.current.sessions.flatMap((session) => session.repos));
-        return readProjects(findRepositories(this.store.settings.projectRoots, fromSessions));
+        const projects = await readProjects(findRepositories(this.store.settings.projectRoots, fromSessions));
+        return colorChanges === this.colorChanges ? projects : projects.map(withStoredColor);
     }
 
     private publish(part: Partial<Snapshot>): void {

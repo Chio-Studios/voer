@@ -31,11 +31,11 @@ function side(name: string, state: State) {
     const store = new DeviceStore(join(root, `${++count}`), vault);
     store.name = name;
     store.port = 47_850 + count;
-    const seen = { remotes: [] as RemoteSession[], details: [] as SessionDetail[], asked: [] as string[] };
+    const seen = { remotes: [] as RemoteSession[], details: [] as SessionDetail[], asked: [] as string[], isFocused: true };
     const own = { state, detail: talk('Hello') };
     const devices = new Devices({ store, times, host: HOST, onChange: () => shared?.publish() });
     let shared: SharedSessions | undefined = undefined as SharedSessions | undefined;
-    shared = new SharedSessions(devices, { state: () => own.state, detail: async (id) => (seen.asked.push(id), own.detail), onRemotes: (remotes) => (seen.remotes = remotes), onDetail: (detail) => seen.details.push(detail) });
+    shared = new SharedSessions(devices, { state: () => own.state, detail: async (id) => (seen.asked.push(id), own.detail), onRemotes: (remotes) => (seen.remotes = remotes), onDetail: (detail) => seen.details.push(detail), isFocused: () => seen.isFocused });
     running.push(devices);
     return { devices, store, shared, seen, own };
 }
@@ -118,6 +118,35 @@ test('Reading along: only while someone looks, and only what is on the list', as
     await until(() => mac.seen.remotes[0]?.messageCount === 6, 'card follows');
     assert.equal(pc.seen.asked.length, asked);
     assert.deepEqual([...new Set(pc.seen.asked)], ['p1']);
+});
+
+test('Finished over there: waiting until someone has looked at it here, and again after the next time', async () => {
+    const [mac, pc] = [side('Mac', world([])), side('PC', world([session('p1', { state: 'done' })]))];
+    await pairedSides(mac, pc);
+    const state = () => mac.seen.remotes[0]?.state;
+    await until(() => state() === 'done', 'finished');
+    const tell = (...now: Parameters<typeof session>) => {
+        pc.own.state = world([session(...now)]);
+        pc.shared.changed();
+    };
+    mac.shared.watch([mac.seen.remotes[0]?.key ?? '']);
+    assert.equal(state(), 'ready');
+    assert.equal(pc.own.state.sessions[0]?.state, 'done');
+    mac.shared.watch([]);
+    tell('p1', { state: 'busy' });
+    await until(() => state() === 'busy', 'works again');
+    tell('p1', { state: 'done', updatedAt: 9 });
+    await until(() => state() === 'done', 'finished again');
+    mac.shared.watch([mac.seen.remotes[0]?.key ?? '']);
+    mac.seen.isFocused = false;
+    tell('p1', { state: 'busy' });
+    await until(() => state() === 'busy', 'works once more');
+    tell('p1', { state: 'done', updatedAt: 12 });
+    await until(() => state() === 'done', 'finished while nobody looked');
+    mac.shared.seeWatched();
+    assert.equal(state(), 'ready');
+    tell('p1', { state: 'asks', updatedAt: 13 });
+    await until(() => state() === 'asks', 'a question waits until it is answered');
 });
 
 test('Without a connection the last state stays, unpaired or switched off nothing does', async () => {

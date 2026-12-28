@@ -71,3 +71,31 @@
 .dot.master-dot {
     background: var(--master);
 }
+
+/* Title and sign on their way between card and window. */
+.travel {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    overflow: hidden;
+    pointer-events: none;
+}
+.travel > span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    transform-origin: 0 0;
+    white-space: nowrap;
+    will-change: transform;
+}
+.travel b,
+.travel h2 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+[data-underway],
+.card[data-travelling] :is(.title, .line-title, .head > .sign, .line-view > .sign) {
+    opacity: 0;
+}

@@ -1,8 +1,9 @@
 import { showDockIcon } from './dock-icon.ts';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { app, dialog, ipcMain, shell } from 'electron';
+import { isProjectColor } from '../../shared/project-color.ts';
 import type { RequestName, Requests } from '../../shared/api.ts';
 import type { DiffScope, View } from '../../shared/types.ts';
 import { plainOutput } from '../claude/background.ts';
@@ -15,6 +16,13 @@ import { readRepoLabels } from '../github/issues.ts';
 import { deviceHandlers } from '../devices/handlers.ts';
 import type { Devices } from '../devices/Devices.ts';
 import type { Orders } from '../devices/Orders.ts';
+import type { RemotePreviews } from '../preview/RemotePreviews.ts';
+import type { ShareParts } from '../shares/handlers.ts';
+import { shareHandlers } from '../shares/handlers.ts';
+import type { RemoteWork } from '../devices/RemoteWork.ts';
+import type { RemoteTerminals } from '../devices/RemoteTerminals.ts';
+import { HERE } from '../claude/SizeKeeper.ts';
+import { isRemoteTerminal } from '../../shared/devices.ts';
 import type { SharedSessions } from '../devices/SharedSessions.ts';
 import type { Hub } from '../hub/Hub.ts';
 import { loadLoginPath } from '../lib/tools.ts';
@@ -23,10 +31,12 @@ import { previewPage } from '../preview/preview-page.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
 import { folderSize, readProjectDisk } from '../projects/project-disk.ts';
 import { readPushCommits } from '../projects/push.ts';
-import { diffOverview, filePatch, readCommits } from '../projects/git.ts';
+import { asDiffImage } from '../projects/diff-image.ts';
+import { diffOverview, diffPicture, filePatch, readCommits } from '../projects/git.ts';
 import { actDocker, openDocker, readDocker } from '../system/docker.ts';
 import { blockSecret } from '../widgets/widget-sources.ts';
 import { licenseFolder, readAbout } from './about.ts';
+import { openInBrowser } from './browser.ts';
 import type { Camera } from './camera.ts';
 import type { createDesk } from './desk.ts';
 import { createKnown } from './known.ts';
@@ -53,15 +63,21 @@ export interface HandlerParts {
     devices: Devices;
     shared: SharedSessions;
     orders: Orders;
+    remoteTerminals: RemoteTerminals;
+    remoteWork: RemoteWork;
+    shareParts: ShareParts;
+    remotePreviews: RemotePreviews;
 }
 
-function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders }: HandlerParts): Handlers {
+function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork, shareParts, remotePreviews }: HandlerParts): Handlers {
     const known = createKnown(() => hub.snapshot());
     const workOf = async (scope: DiffScope, sessionId?: string) => (scope === 'session' && sessionId ? ((await hub.transcripts.work(sessionId)) ?? undefined) : undefined);
     let followed: View | null = null;
+    const terminalsOf = (id: string) => (isRemoteTerminal(id) ? remoteTerminals : hub.terminals);
     return {
         ...desk.handlers,
-        ...deviceHandlers(devices, shared, orders),
+        ...deviceHandlers(devices, shared, orders, remoteTerminals, remoteWork),
+        ...shareHandlers(shareParts),
         handOver: (id, text) => hub.handOver(id, String(text).slice(0, 100_000)),
         snapshot: () => hub.snapshot(),
         openMaster: () => hub.openMaster(),
@@ -79,15 +95,20 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         devScripts: (project) => devScripts(known.repo(project)),
         startDev: (project, script) => hub.startDev(known.repo(project), script),
         stopService: (pid, port) => hub.stopService(pid, port),
-        insertText: (id, text) => hub.terminals.insert(id, text),
-        startTerminal: (id, cols, rows) => hub.terminals.start(id, cols, rows),
+        insertText: (id, text) => terminalsOf(id).insert(id, text),
+        startTerminal: async (id, cols, rows) => {
+            if (!isRemoteTerminal(id)) return hub.terminals.start(id, cols, rows, HERE);
+            // It draws itself with events, also again after a broken connection.
+            await remoteTerminals.open(id, cols, rows);
+            return '';
+        },
         ownTerminal: (id) => hub.terminals.own(id),
         closeTerminal: (id) => hub.closeTerminal(id),
         markSeen: (sessionId) => hub.sessions.markSeen(sessionId),
         startRelay: (id) => hub.relays.start(id),
         goRelay: (id, prompt, isForced) => hub.relays.go(id, String(prompt), isForced === true),
         cancelRelay: (id) => hub.relays.cancel(id),
-        sendText: (id, text) => hub.terminals.send(id, text),
+        sendText: (id, text) => terminalsOf(id).send(id, text),
         viewSessions: (sessionIds) => hub.sessions.view(sessionIds),
         sessionDetail: (sessionId) => hub.transcripts.watch(sessionId),
         workerReport: (sessionId) => hub.transcripts.report(sessionId),
@@ -117,7 +138,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         statusPage: (id) => hub.sources.status(id),
         weather: (id) => hub.sources.weather(id),
         evdina: (id) => hub.sources.evdina(id),
-        loginEvdina: (id) => hub.sources.loginEvdina(id, (url) => shell.openExternal(url)),
+        loginEvdina: (id) => hub.sources.loginEvdina(id, openInBrowser),
         pictures: (id) => hub.sources.pictures(id).length,
         picture: (widgetId, index) => thumbnail(hub.sources.pictures(widgetId)[index]),
         choosePictures: async () => {
@@ -149,6 +170,10 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         diff: async (repo, scope, sessionId) => diffOverview(known.repo(repo), scope, await workOf(scope, sessionId)),
         commits: (repo, amount) => readCommits(known.repo(repo), amount),
         patch: async (repo, scope, path, sessionId) => filePatch(known.repo(repo), scope, path, await workOf(scope, sessionId)),
+        diffImage: async (repo, scope, path, side, sessionId) => {
+            const found = await diffPicture(known.repo(repo), scope, String(path), side === 'before' ? 'before' : 'after', await workOf(scope, sessionId));
+            return found ? asDiffImage(found) : null;
+        },
         saveImage,
         shellOutput: (pid) => hub.shellOutput(pid),
         consoleOutput: (kind, id) => (kind === 'shell' ? hub.shellOutput(Number(id)) : plainOutput(hub.terminals.tail(id, 40_000))),
@@ -176,9 +201,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         },
         about: () => readAbout(app.getAppPath(), app.getVersion()),
         showLicenses: () => shell.showItemInFolder(licenseFolder(app.getAppPath())),
-        openExternal: async (url) => {
-            if (/^https?:\/\//.test(url)) await shell.openExternal(url);
-        },
+        openExternal: openInBrowser,
         follow: (view) => {
             followed = view;
             windows.emit('follow', view);
@@ -190,6 +213,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
             windows.emit('openPage', { url, at: Date.now(), viewId: view.id });
             windows.show('preview');
         },
+        setProjectColor: (path, color) => hub.setProjectColor(known.repo(String(path)), isProjectColor(color) ? color : undefined),
         saveSettings: (patch) => {
             const settings = hub.saveSettings(patch);
             windows.arrange(settings);
@@ -197,6 +221,11 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
             return settings;
         },
         capturePreview,
+        openRemotePreview: (window, home) => remotePreviews.open(String(window), String(home)),
+        remotePicture: async (terminalId, id, area) => {
+            const path = await capturePreview(id, area);
+            return path && (await remoteTerminals.sendFile(terminalId, basename(path), readFileSync(path))).path;
+        },
         watchSimulator: (udid, isFirst) => {
             const last = hub.simulators.watch(udid);
             return isFirst && last ? last : null;
@@ -233,6 +262,11 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
             const [wasm, model] = await Promise.all([readFile(join(HANDS, 'vision.wasm')), readFile(join(HANDS, 'hand_landmarker.task'))]);
             return { wasm, model };
         },
+        chooseFile: async () => {
+            if (!windows.main) return '';
+            const { filePaths } = await dialog.showOpenDialog(windows.main, { properties: ['openFile'] });
+            return filePaths[0] ?? '';
+        },
         chooseFolder: async (from) => {
             const { settings } = hub.snapshot();
             if (!windows.main) return null;
@@ -244,13 +278,14 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
 
 /** Accepts requests only from our own interface. */
 export function connect(parts: HandlerParts): void {
-    const { hub, windows } = parts;
+    const { hub, windows, remoteTerminals } = parts;
+    const terminalsOf = (id: string) => (isRemoteTerminal(id) ? remoteTerminals : hub.terminals);
     for (const [name, handler] of Object.entries(createHandlers(parts))) {
         ipcMain.handle(name, (event, ...args) => {
             if (!windows.isOwnPage(event)) throw new Error(t.app.notAllowed);
             return Reflect.apply(handler, undefined, args);
         });
     }
-    ipcMain.on('write', (event, id: string, data: string) => windows.isOwnPage(event) && hub.terminals.write(id, data));
-    ipcMain.on('resize', (event, id: string, cols: number, rows: number) => windows.isOwnPage(event) && hub.terminals.resize(id, cols, rows));
+    ipcMain.on('write', (event, id: string, data: string) => windows.isOwnPage(event) && terminalsOf(id).write(id, data));
+    ipcMain.on('resize', (event, id: string, cols: number, rows: number) => windows.isOwnPage(event) && terminalsOf(id).resize(id, cols, rows));
 }

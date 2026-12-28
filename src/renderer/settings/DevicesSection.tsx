@@ -4,7 +4,10 @@ import { system } from '../../shared/platform.ts';
 import { attempt } from '../lib/actions.ts';
 import { api, errorText } from '../lib/api.ts';
 import { when } from '../lib/format.ts';
-import { useStore } from '../lib/store.ts';
+import { useShares } from '../files/useShares.ts';
+import { setState, useStore } from '../lib/store.ts';
+import { DeviceShares } from './DeviceShares.tsx';
+import type { DeviceShares as Shares } from '../../shared/shares.ts';
 import { useDevices } from '../lib/useLive.ts';
 import { Button } from '../ui/Button.tsx';
 import { ConfirmButton } from '../ui/ConfirmButton.tsx';
@@ -20,7 +23,7 @@ function stateText({ state, lastSeenAt }: Device): string {
 
 function factsText({ facts }: Device): string {
     if (!facts) return '';
-    return [facts.unreal.length > 0 && t.devices.unreal(facts.unreal.join(', ')), facts.hasSimulator && t.devices.simulator, t.devices.projectCount(facts.projects.length), facts.mayWork && t.devices.acceptsHere].filter(Boolean).join(', ');
+    return [facts.unreal.length > 0 && t.devices.unreal(facts.unreal.join(', ')), facts.hasSimulator && t.devices.simulator, t.devices.projectCount(facts.projects.length), facts.mayWork && t.devices.acceptsHere, facts.mayOperate && t.devices.mayOperateThere].filter(Boolean).join(', ');
 }
 
 /** Says plainly how freely Claude works here, because that is what the other device gets. */
@@ -38,6 +41,10 @@ function WorkSwitch({ device, asking }: { device: Device; asking: ClaudeAsking }
             onChange={(isAllowed) => void attempt(() => api.request('allowDevice', device.id, isAllowed))}
         />
     );
+}
+
+function OperateSwitch({ device }: { device: Device }) {
+    return <Switch title={t.devices.mayOperate(device.name)} note={t.devices.mayOperateNote(device.name)} isOn={device.mayOperate} onChange={(isAllowed) => void attempt(() => api.request('allowOperating', device.id, isAllowed))} />;
 }
 
 const SHOWN_ORDERS = 30;
@@ -74,7 +81,7 @@ function resultText({ thereMs, backMs, events, expected }: DeviceTest): string {
     return events === expected ? t.devices.testResult(whole(thereMs), whole(backMs)) : t.devices.testIncomplete(events, expected);
 }
 
-function DeviceRow({ device, asking }: { device: Device; asking: ClaudeAsking }) {
+function DeviceRow({ device, asking, shares }: { device: Device; asking: ClaudeAsking; shares: Shares | undefined }) {
     const [result, setResult] = useState('');
     const [isTesting, setTesting] = useState(false);
     const isConnected = device.state === 'connected';
@@ -98,17 +105,25 @@ function DeviceRow({ device, asking }: { device: Device; asking: ClaudeAsking })
             </Button>
             <ConfirmButton icon="trash" label={t.devices.unpair} question={t.devices.unpairSure} onConfirm={() => void attempt(() => api.request('unpairDevice', device.id))} />
             {device.state !== 'ended' && <WorkSwitch device={device} asking={asking} />}
+            {device.state !== 'ended' && <OperateSwitch device={device} />}
+            {device.state !== 'ended' && <DeviceShares device={device} shares={shares} />}
         </li>
     );
 }
 
 function DeviceRows({ devices, asking }: { devices: Device[]; asking: ClaudeAsking }) {
+    const shares = useShares();
     return (
         <Field title={t.devices.pairedDevices} note={devices.length === 0 ? t.devices.noDevices : undefined} isWide>
             {devices.length > 0 && (
+                <Button icon="swap" onClick={() => setState({ overlay: 'files' })}>
+                    {t.shares.open}
+                </Button>
+            )}
+            {devices.length > 0 && (
                 <ul className="device-rows">
                     {devices.map((device) => (
-                        <DeviceRow key={device.id} device={device} asking={asking} />
+                        <DeviceRow key={device.id} device={device} asking={asking} shares={shares?.shares[device.id]} />
                     ))}
                 </ul>
             )}

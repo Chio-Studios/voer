@@ -22,8 +22,8 @@ const ENDED_TAKES = 3000;
 const STATES: SessionState[] = ['busy', 'asks', 'done', 'ready', 'paused', 'ended'];
 const LATEST = 8.64e15;
 /** What a date can hold, everything above breaks when it is written out. */
-const moment = (value: unknown) => Math.min(LATEST, amount(value));
-const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+export const moment = (value: unknown) => Math.min(LATEST, amount(value));
+export const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 /** Line breaks in a title would let it look like something of its own, for a person as well as for Claude. */
 export const line = (value: unknown, most: number) => textOf(value).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, most);
 const short = (value: unknown, most: number) => textOf(value).slice(0, most);
@@ -69,8 +69,16 @@ export function sessionsToShare({ sessions, terminals, projects, statuses, setti
                 github: project?.github ?? '',
                 workers: sessions.filter((entry) => entry.lead === id && entry.state === 'busy').length,
                 ...(context === undefined ? {} : { context }),
+                ...(terminal ? { window: { id: terminal.id, isRunning: terminal.running, isShellRunning: terminals.some((entry) => entry.belongsTo === terminal.id && entry.running) } } : {}),
             };
         });
+}
+
+const ID = /^[\w-]{1,80}$/;
+
+function readWindow(value: unknown): Pick<SharedSession, 'window'> {
+    if (!isFields(value) || !ID.test(textOf(value.id))) return {};
+    return { window: { id: textOf(value.id), isRunning: value.isRunning === true, isShellRunning: value.isShellRunning === true } };
 }
 
 function readMix(value: unknown): ToolMix {
@@ -85,10 +93,10 @@ export function readShared(value: unknown): SharedSession[] {
     return value.slice(0, MOST_SESSIONS).filter(isFields).flatMap((entry): SharedSession[] => {
         const id = textOf(entry.id);
         const state = STATES.find((known) => known === entry.state);
-        if (!/^[\w-]{1,80}$/.test(id) || !state || seen.has(id)) return [];
+        if (!ID.test(id) || !state || seen.has(id)) return [];
         seen.add(id);
         const topTools = Array.isArray(entry.topTools) ? entry.topTools.slice(0, 3).flatMap((tool): [string, number][] => (Array.isArray(tool) ? [[line(tool[0], 60), amount(tool[1])]] : [])) : [];
-        return [{ id, state, title: line(entry.title, 200), startedAt: moment(entry.startedAt), updatedAt: moment(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }) }];
+        return [{ id, state, title: line(entry.title, 200), startedAt: moment(entry.startedAt), updatedAt: moment(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }), ...readWindow(entry.window) }];
     });
 }
 
@@ -116,6 +124,7 @@ interface SessionAccess {
     detail: (sessionId: string) => Promise<SessionDetail | null>;
     onRemotes: (remotes: RemoteSession[]) => void;
     onDetail: (detail: SessionDetail) => void;
+    isFocused: () => boolean;
 }
 
 /** Shows the own open sessions to the paired devices, and theirs here. */
@@ -127,6 +136,8 @@ export class SharedSessions {
     private readonly sent = new WeakMap<Link, string>();
     private readonly remotes = new Map<string, { sessions: SharedSession[]; isAway: boolean }>();
     private readonly details = new Map<string, SessionDetail>();
+    /** Finished over there and looked at here, with the time of its last line. */
+    private readonly seen = new Map<string, number>();
     private watching: string[] = [];
     private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -191,12 +202,31 @@ export class SharedSessions {
     }
 
     private remote(deviceId: string, session: SharedSession, isAway: boolean): RemoteSession {
-        return { ...session, key: remoteKey(deviceId, session.id), deviceId, deviceName: this.devices.nameOf(deviceId), isAway };
+        const key = remoteKey(deviceId, session.id);
+        return { ...session, state: session.state === 'done' && this.seen.has(key) ? 'ready' : session.state, key, deviceId, deviceName: this.devices.nameOf(deviceId), isAway };
+    }
+
+    /** Like an own session, a finished one is only waiting until someone has looked at it. The other device does not hear of it. */
+    seeWatched(): void {
+        const finished = this.list().filter(({ key, state }) => state === 'done' && this.watching.includes(key));
+        for (const { key, updatedAt } of finished) this.seen.set(key, updatedAt);
+        if (finished.length > 0) this.publish();
+    }
+
+    /** It has worked again since, perhaps while there was no connection. */
+    private forgetSeen(deviceId: string, sessions: SharedSession[]): void {
+        const wasAway = this.remotes.get(deviceId)?.isAway === true;
+        const known = new Map(sessions.map((session) => [remoteKey(deviceId, session.id), session]));
+        for (const [key, at] of this.seen) {
+            const session = known.get(key);
+            if (key.startsWith(`${deviceId}/`) && (session?.state !== 'done' || (wasAway && session.updatedAt !== at))) this.seen.delete(key);
+        }
     }
 
     /** Which sessions of others someone is looking at here. What is known of them is shown at once. */
     watch(keys: string[]): void {
         this.watching = keys.slice(0, MOST_WATCHED);
+        this.seeWatched();
         for (const key of this.watching) {
             const known = this.details.get(key);
             if (known) this.access.onDetail(known);
@@ -240,7 +270,10 @@ export class SharedSessions {
     }
 
     private take(link: Link, value: unknown): void {
-        this.remotes.set(link.id, { sessions: readShared(value), isAway: false });
+        const sessions = readShared(value);
+        this.forgetSeen(link.id, sessions);
+        this.remotes.set(link.id, { sessions, isAway: false });
+        if (this.access.isFocused()) this.seeWatched();
         this.publish();
     }
 
@@ -257,6 +290,7 @@ export class SharedSessions {
 
     private forget(id: string): void {
         this.remotes.delete(id);
+        this.forgetSeen(id, []);
         for (const key of [...this.details.keys()]) if (key.startsWith(`${id}/`)) this.details.delete(key);
         this.publish();
     }

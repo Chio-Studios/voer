@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { TLSSocket } from 'node:tls';
 import type { ClaudeAsking, Device, DeviceFacts, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
 import { MAX_DEVICE_NAME } from '../../shared/devices.ts';
-import { system } from '../../shared/platform.ts';
+import { system, type System } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
 import type { Identity } from './certificate.ts';
@@ -128,6 +128,22 @@ export class Devices {
         this.publish();
     }
 
+    mayOperate(id: string): boolean {
+        const device = this.store.find(id);
+        return device?.mayOperate === true && !device.isEnded;
+    }
+
+    allowOperating(id: string, isAllowed: boolean): void {
+        const device = this.store.find(id);
+        if (!device) return;
+        this.store.put({ ...device, mayOperate: isAllowed });
+        this.publish();
+    }
+
+    systemOf(id: string): System | undefined {
+        return this.store.find(id)?.system;
+    }
+
     keepFacts(id: string, facts: DeviceFacts): void {
         this.facts.set(id, facts);
         this.publish();
@@ -147,9 +163,9 @@ export class Devices {
         };
     }
 
-    private describe({ id, name, system, lastSeenAt, address, port, isEnded, mayWork }: PairedDevice): Device {
+    private describe({ id, name, system, lastSeenAt, address, port, isEnded, mayWork, mayOperate }: PairedDevice): Device {
         const state = this.links.has(id) ? 'connected' : isEnded ? 'ended' : this.different.has(id) ? 'differs' : 'away';
-        return { id, name, system, state, lastSeenAt, address: address && placeText({ host: address, port }), mayWork: mayWork === true, ...(this.facts.has(id) ? { facts: this.facts.get(id) } : {}) };
+        return { id, name, system, state, lastSeenAt, address: address && placeText({ host: address, port }), mayWork: mayWork === true, mayOperate: mayOperate === true, ...(this.facts.has(id) ? { facts: this.facts.get(id) } : {}) };
     }
 
     start(): Promise<void> {
@@ -240,6 +256,7 @@ export class Devices {
     }
 
     private adopt(socket: TLSSocket, id: string, isDialer: boolean): Link {
+        const told = this.store.name;
         const link: Link = new Link(socket, {
             id,
             isDialer,
@@ -248,7 +265,11 @@ export class Devices {
             actions: this.actions,
             mayAsk: (from) => this.store.find(id) !== undefined && this.links.get(id) === from,
             times: this.times,
-            onUp: (up, introduction) => this.up(up, introduction),
+            onUp: (up, introduction) => {
+                this.up(up, introduction);
+                // Renamed after the hello: the connection that has heard of it may just have been given up for this one.
+                if (this.store.name !== told) up.tell('name', { name: this.store.name });
+            },
             onEvent: (from, name, body) => this.hear(from, name, body),
             onDown: (down, end) => this.down(down, end),
         });
@@ -474,6 +495,8 @@ export class Devices {
             });
             if (!isCurrent()) return;
             this.store.put({ ...introduction, name: this.ownName(id, introduction.name), id, address, lastSeenAt: Date.now(), ...(typed ? { typed } : {}) });
+            // Unpaired only over there, this side still remembers what was allowed before.
+            for (const topic of this.topics) topic.onForget?.(id);
             this.endPairing('paired');
         } catch (error) {
             if (!isCurrent()) return;
@@ -491,7 +514,8 @@ export class Devices {
         this.different.delete(id);
         if (!this.pairing) this.endPairing(null);
         link?.close('unpaired');
-        for (const other of [...this.all]) if (other.id === id) other.close();
+        // Two connections can just be crossing, and the other device may only be listening to this one.
+        for (const other of [...this.all]) if (other.id === id) other.close('unpaired');
         this.links.delete(id);
         this.facts.delete(id);
         for (const topic of this.topics) topic.onForget?.(id);
@@ -508,16 +532,29 @@ export class Devices {
 
     /** There and back in both directions, and messages nobody has asked for. */
     async test(id: string): Promise<DeviceTest> {
-        const link = this.links.get(id);
+        let link = this.links.get(id);
         if (!link) throw new Error(t.devices.notConnected);
+        while (link) {
+            const result = await this.tryOut(link).catch(() => undefined);
+            if (result) return result;
+            link = await this.successor(link);
+        }
+        throw new Error(t.devices.noAnswer);
+    }
+
+    /** If both have called at the same moment, one of the two connections is given up, also while something is asked on it. */
+    private async successor(given: Link): Promise<Link | undefined> {
+        const next = this.links.get(given.id) ?? [...this.all].find((link) => link.id === given.id);
+        return next && next !== given && (await next.outcome) ? next : undefined;
+    }
+
+    private async tryOut(link: Link): Promise<DeviceTest> {
         const test = randomUUID();
         this.ticks.set(test, 0);
         try {
             const thereMs = await this.roundTrip(link);
             const { backMs } = await link.ask('test', { test });
             return { thereMs, backMs: Number(backMs) || 0, events: this.ticks.get(test) ?? 0, expected: TEST_EVENTS };
-        } catch {
-            throw new Error(t.devices.noAnswer);
         } finally {
             this.ticks.delete(test);
         }

@@ -19,14 +19,15 @@ import { masterTab, needsYou, openTabs, STATE_TEXT, type Tab } from '../lib/tabs
 import { Button, CloseButton } from '../ui/Button.tsx';
 import { UpdateHint } from '../settings/UpdateHint.tsx';
 import { WatchMenu } from '../watches/WatchMenu.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 /** The session currently shown large. */
-function TabButton({ tab, project, color, onClose }: { tab: Tab; project: string | undefined; color: string | undefined; onClose: () => void }) {
+function TabButton({ tab, steps, project, color, onClose }: { tab: Tab; steps: number | undefined; project: string | undefined; color: string | undefined; onClose: () => void }) {
     return (
         <div className={`tab ${tab.state}`} data-current="true" data-mark={color ? '' : undefined} style={{ '--mark': color } as CSSProperties} onContextMenu={(event) => openWindowMenu(tab.view, tab.title, project, event.clientX, event.clientY)}>
             <Button title={tab.title} aria-current="true" onClick={() => showView(tab.view)}>
-                <i className={`dot ${tab.state}`} />
+                <StateSign state={tab.state} steps={steps} />
                 <b>{tab.title}</b>
                 <small>{tab.line}</small>
             </Button>
@@ -46,6 +47,7 @@ const MASTER_SAYS = new Set<Tab['state']>(['busy', 'asks', 'done', 'paused']);
 /** Open sessions are on the map; here only what is currently visible. */
 export function TopBar() {
     const sessions = useStore((state) => state.data.sessions);
+    const remotes = useStore((state) => state.data.remotes);
     const terminals = useStore((state) => state.data.terminals);
     const view = useStore((state) => state.view);
     const beside = useStore((state) => state.beside);
@@ -58,7 +60,7 @@ export function TopBar() {
     const tabs = useMemo(() => openTabs({ sessions, terminals }), [sessions, terminals]);
     const shown = [view, beside].flatMap((entry) => tabs.find((tab) => tab.view.id === entry?.id) ?? []);
     const github = useStore((state) => state.data.github);
-    const waiting = useMemo(() => waitingItems({ sessions, terminals, github }).length, [sessions, terminals, github]);
+    const waiting = useMemo(() => waitingItems({ sessions, remotes, terminals, github }).length, [sessions, remotes, terminals, github]);
     const [closing, setClosing] = useState<Tab>();
     const arePadsOpen = useStore((state) => state.arePadsOpen);
     const isGitHubOpen = useStore((state) => state.isGitHubOpen);
@@ -163,7 +165,7 @@ export function TopBar() {
             </div>
             <nav aria-label={t.panels.currentlyInView}>
                 {shown.map((tab) => (
-                    <TabButton key={tab.key} tab={tab} project={projectOfTab(tab)} color={projectColor({ projects, settings }, projectOfTab(tab))} onClose={() => close(tab)} />
+                    <TabButton key={tab.key} tab={tab} steps={sessions.find((session) => session.id === (tab.terminal?.sessionId ?? tab.view.id))?.toolCount} project={projectOfTab(tab)} color={projectColor({ projects, settings }, projectOfTab(tab))} onClose={() => close(tab)} />
                 ))}
             </nav>
             {(waiting > 0 || isApproving) && (

@@ -15,7 +15,7 @@ For macOS on Apple chips. Runs only on your Mac, with the Claude Code you alread
 
 Claude writes a lot, and fast. You are still the one responsible for it.
 
-- **The diff is always next to it.** You see what is changing while it changes, not just at the end.
+- **The diff is always next to it.** You see what is changing while it changes, not just at the end. Pictures too, before and after.
 - **You can't tell from the code whether something is right, only from the result.** That is why the preview is in the same window: Claude shows the spot, you look at it.
 - **Nothing is finished until you say so.** Claude can put things on the approval list, but it can never tick them off.
 
@@ -73,7 +73,7 @@ If Claude has written a prompt for another project, two clicks take it to the ri
 
 ### Start issues directly
 
-The map shows the most important issues and PRs, a click on its “GitHub” heading changes order and selection. ⌘G opens all PRs, issues, roadmaps and builds. “Start” puts the task into a new session, in its own Git worktree if you like.
+The map shows the PRs that need something from you, “View all” or ⌘G opens all PRs, issues, builds and roadmaps in a window on the left or right, on top or pinned beside. “Start” puts the task into a new session, in its own Git worktree if you like.
 
 ![An issue is started in a worktree of its own](docs/images/issue.webp)
 
@@ -88,7 +88,7 @@ The map shows the most important issues and PRs, a click on its “GitHub” hea
 - **Limit warning** at 80 and 95 percent of the five hours, earlier if many workers run at the same time
 - **Team:** all subagents of all sessions with task, state, duration, usage and report; stop them or tell them something
 - **Hand control** through the camera, analyzed only on this Mac
-- **Your own devices:** connects Vör on two computers in the same local network, encrypted and only after you compared a code. The sessions of the other one are on your map too, to read along. If you allow it there, you can also give them tasks, and so can the master
+- **Your own devices:** connects Vör on two computers in the same local network, encrypted and only after you compared a code. The sessions of the other one are on your map too, to read along. If you allow it there, you can also give them tasks, and so can the master. With a second switch you operate it fully: its sessions open as real windows with their terminal, preview, diff and steps, and you can paste pictures and files. You can share chosen folders between them, for you and for Claude, and compare the rules and skills of both
 - **English and German:** follows the language of your Mac, can be changed in the settings
 - **All shortcuts** are in the settings under “Keys”
 

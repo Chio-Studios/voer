@@ -4,6 +4,7 @@ import type { Graph, MapNode } from './graph.ts';
 import type { Arrangement, Rect } from './layouts.ts';
 import type { Staged } from '../intro/finds.ts';
 import type { MapCamera } from './MapCamera.ts';
+import type { Mover } from './moves.ts';
 import type { MapOptions } from './options.ts';
 
 export interface MapSurfaces {
@@ -21,12 +22,16 @@ export interface Hooks {
     onZoom: (zoom: number) => void;
     /** Click on a heading with a menu, with the spot below it. */
     onHeading: (x: number, y: number) => void;
+    /** Everything open on GitHub, or the details of one entry. */
+    onGitHub: (task?: string) => void;
     onHub: (id: string) => void;
     /** Right-click on a card. */
     onMenu: (node: MapNode, x: number, y: number) => void;
     /** The dragged widget now lies on another's place, without arguments the dragging is over. */
+    /** What was set for a session goes over to the one that follows it in its window. */
+    onPass: (options: Pick<MapOptions, 'moved' | 'hub'>) => void;
     onSwap: (moved?: string, over?: string) => void;
-    onMove: (id: string, shift: { x: number; y: number }) => void;
+    onMove: (id: string, place: { x: number; y: number; isPlace: true }) => void;
     /** The window in front of the map is far enough away to leave it. */
     onLeave: () => void;
     /** Where and how large the window is while zooming; `undefined` if it fills the area. */
@@ -42,9 +47,13 @@ export interface Stage {
     isMoving: boolean;
     /** Rests and is large enough to work in it. */
     isLive: boolean;
+    /** Without it the size alone decides. */
+    opacity?: number;
+    /** It does not come from a card that is zoomed in, so it moves in a straight line. */
+    isAlone?: boolean;
 }
 
-export interface Item extends Body {
+export interface Item extends Body, Mover {
     node: MapNode;
     card: Card;
     /** Current place in the world; moves to the new target when rearranging. */

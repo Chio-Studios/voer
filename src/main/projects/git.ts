@@ -4,8 +4,11 @@ import type { CommitList, DiffFile, DiffOverview, DiffScope, ListedCommit, Proje
 import { repoName } from '../github/github.ts';
 import { run } from '../lib/run.ts';
 import { nameOfRepo } from './layout.ts';
+import { readProjectColor } from './project-file.ts';
 import { countBranches } from './branches.ts';
 import { isTouched, type SessionWork } from '../claude/session-work.ts';
+import { joinMoved, markOf, readPicture, readRaw } from './diff-image.ts';
+import type { ImageSide } from '../../shared/diff-image.ts';
 import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
@@ -82,12 +85,34 @@ export function countDays(times: number[], now = Date.now()): number[] {
     return days;
 }
 
+interface History {
+    head: string;
+    day: string;
+    last: string;
+    recent: number[];
+}
+const histories = new Map<string, History>();
+
+/** The latest commits only change together with the commit the branch is at. */
+async function historyOf(path: string, head: string): Promise<History> {
+    const day = new Date().toDateString();
+    const known = histories.get(path);
+    if (known?.head === head && known.day === day) return known;
+    const [last, recent] = await Promise.all([lineOf(path, 'log', '-1', '--format=%ct %s'), git(path, 'log', `--since=${DAYS}.days`, '--no-merges', '--format=%ct').catch(() => undefined)]);
+    const history = { head, day, last, recent: (recent ?? '').split('\n').filter(Boolean).map((line) => Number(line) * 1000) };
+    // Without an answer the next round asks again.
+    if (/^[0-9a-f]{40,64}$/.test(head) && last && recent !== undefined) histories.set(path, history);
+    return history;
+}
+
 export async function readProject(path: string): Promise<Project> {
-    const [github, status, last, recent] = await Promise.all([githubOf(path), git(path, 'status', '--porcelain=v2', '--branch'), lineOf(path, 'log', '-1', '--format=%ct %s'), git(path, 'log', `--since=${DAYS}.days`, '--no-merges', '--format=%ct').catch(() => '')]);
+    const [github, status] = await Promise.all([githubOf(path), git(path, 'status', '--porcelain=v2', '--branch')]);
+    const { last, recent } = await historyOf(path, /^# branch\.oid (.+)$/m.exec(status)?.[1] ?? '');
     const [, time = '0', subject = ''] = /^(\d+) (.*)$/.exec(last) ?? [];
     const main = worktreeOf(path);
     const branches = main ? undefined : await countBranches(path).catch(() => undefined);
-    return { path, ...(main ? { worktreeOf: main } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent.split('\n').filter(Boolean).map((line) => Number(line) * 1000)) };
+    const color = readProjectColor(main ?? path);
+    return { path, ...(main ? { worktreeOf: main } : {}), ...(color ? { color } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent) };
 }
 
 interface Compared {
@@ -158,11 +183,12 @@ export async function diffOverview(repo: string, scope: DiffScope, work?: Sessio
     const isWanted = (path: string) => scope !== 'session' || (work !== undefined && isTouched(work, repo, path));
     if (!range) return { repo, scope, title: t.git.noStateToCompareWith, files: [] };
     const ends = range.to ? [range.from, range.to] : [range.from];
-    const [names, numbers, untracked] = await Promise.all([
-        git(repo, 'diff', ...DIFF, '--name-status', '-z', ...ends),
+    const [raw, numbers, untracked] = await Promise.all([
+        git(repo, 'diff', ...DIFF, '--raw', '--no-abbrev', '-z', ...ends),
         git(repo, 'diff', ...DIFF, '--numstat', '-z', ...ends),
         range.to ? '' : git(repo, 'ls-files', '--others', '--exclude-standard', '-z'),
     ]);
+    const { names, contents } = readRaw(raw);
     const added = untracked
         .split('\0')
         .filter((path) => path && !path.endsWith('/') && isWanted(path))
@@ -171,7 +197,11 @@ export async function diffOverview(repo: string, scope: DiffScope, work?: Sessio
             const content = newFile(repo, path);
             return { path, status: 'untracked', added: content === undefined ? 0 : linesOf(content).length, removed: 0, binary: content === undefined };
         });
-    return { repo, scope, title: range.title, files: [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].sort((a, b) => a.path.localeCompare(b.path)) };
+    const found = [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].map((file) => {
+        const mark = markOf(repo, file, contents.get(file.path));
+        return mark ? { ...file, mark } : file;
+    });
+    return { repo, scope, title: range.title, files: (await joinMoved(repo, found, contents)).sort((a, b) => a.path.localeCompare(b.path)) };
 }
 
 const MOST_COMMITS = 1000;
@@ -192,6 +222,13 @@ export async function readCommits(repo: string, amount: number): Promise<CommitL
     const limit = Math.max(1, Math.min(MOST_COMMITS, Math.trunc(amount) || 1));
     const [output, all] = await Promise.all([git(repo, 'log', '-z', `-${limit}`, '--format=%H%x1f%an%x1f%ct%x1f%P%x1f%s', range), unpushed || lineOf(repo, 'rev-list', '--count', 'HEAD').then(Number)]);
     return { kind: unpushed > 0 ? 'unpushed' : base ? 'pushed' : 'alone', commits: parseCommits(output), total: Math.min(all, MOST_COMMITS) };
+}
+
+/** One side of a picture in the diff. `undefined` if there is none, for example before it was added. */
+export async function diffPicture(repo: string, scope: DiffScope, path: string, side: ImageSide, work?: SessionWork): ReturnType<typeof readPicture> {
+    inside(repo, path);
+    const range = await compared(repo, scope, work);
+    return range && readPicture(repo, range, path, side);
 }
 
 export async function filePatch(repo: string, scope: DiffScope, path: string, work?: SessionWork): Promise<string> {

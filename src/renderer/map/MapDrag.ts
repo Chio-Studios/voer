@@ -1,6 +1,7 @@
 import { panFor, sounds } from '../lib/sound.ts';
 import type { Rect } from './layouts.ts';
 import type { CameraSpot } from './MapCamera.ts';
+import { halt } from './moves.ts';
 import { isOpenFolder, type Hooks, type Item, type Scene } from './scene.ts';
 
 const CLICK_SLOP = 5;
@@ -69,6 +70,7 @@ export class MapDrag {
             const pan = panFor(event.clientX, camera.size.width);
             if (grip.world) sounds.playDragMove(Math.hypot(event.movementX, event.movementY), pan);
             else sounds.playDragPickup(item, pan);
+            if (!grip.world) halt(item);
             grip.world ??= { ...item.world };
             item.world = { ...grip.world, x: grip.world.x + dx / camera.spot.z, y: grip.world.y + dy / camera.spot.z };
             if (item.node.kind === 'tool') this.swapUnder(event, grip, item);
@@ -103,13 +105,13 @@ export class MapDrag {
     }
 
     private drop(item: Item): void {
-        const { arrangement, camera, options } = this.access.scene();
+        const { arrangement, camera } = this.access.scene();
         const { width, height } = camera.world;
         const isWidget = item.node.kind === 'tool';
         if (isWidget) this.access.hooks.onSwap();
         sounds.playDragDrop(item, panFor(item.base.x, camera.size.width));
         const goal = isWidget ? undefined : arrangement.targets.get(item.id)?.rect;
-        const before = options.moved[item.id] ?? { x: 0, y: 0 };
-        if (goal) this.access.hooks.onMove(item.id, { x: before.x + (item.world.x - goal.x) / width, y: before.y + (item.world.y - goal.y) / height });
+        // Its place on the map and not how far it was moved, so that it stays there whatever happens around it.
+        if (goal) this.access.hooks.onMove(item.id, { x: item.world.x / width, y: item.world.y / height, isPlace: true });
     }
 }

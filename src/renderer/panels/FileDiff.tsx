@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DiffFile, DiffScope } from '../../shared/types.ts';
+import { isPicture, isSvg, type Unshown } from '../../shared/diff-image.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
+import { useElsewhere, useWorkSource } from '../lib/work-source.ts';
 import { useEditorName } from '../lib/editor.ts';
 import { highlight, splitAt, type Token } from '../lib/syntax.ts';
 import { parsePatch, type DiffLine, type ReviewComment } from '../lib/diff.ts';
+import { ImageDiff } from './ImageDiff.tsx';
 import { Button } from '../ui/Button.tsx';
 import { t } from '../../texts/index.ts';
 
@@ -26,17 +29,18 @@ interface FileDiffProps {
 
 function usePatch({ repo, scope, sessionId, file }: Pick<FileDiffProps, 'repo' | 'scope' | 'sessionId' | 'file'>, isWanted: boolean): DiffLine[] | undefined {
     const [lines, setLines] = useState<DiffLine[]>();
+    const source = useWorkSource();
     useEffect(() => {
         if (!isWanted || file.binary) return;
         let isCurrent = true;
-        void attempt(() => api.request('patch', repo, scope, file.path, sessionId)).then((patch) => {
+        void attempt(() => source.patch(repo, scope, file.path, sessionId)).then((patch) => {
             if (isCurrent && patch !== undefined) setLines(parsePatch(patch));
         });
         return () => {
             isCurrent = false;
         };
         // After every comparison `file` is only a new object if something in the diff has changed.
-    }, [repo, scope, sessionId, file, isWanted]);
+    }, [source, repo, scope, sessionId, file, isWanted]);
     return lines;
 }
 
@@ -77,7 +81,13 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
     const [isOpen, setOpen] = useState(!isQuiet);
     const [isNear, setNear] = useState(false);
     const [commenting, setCommenting] = useState<number>();
-    const lines = usePatch({ repo, scope, sessionId, file }, isNear && isOpen && !isSeen);
+    // Something else under the name of a picture is shown like every other file.
+    const [noPicture, setNoPicture] = useState<Unshown>();
+    const hasPicture = isPicture(file.path) && !noPicture;
+    const hasText = !file.binary && (noPicture !== undefined || !isPicture(file.path) || (isSvg(file.path) && file.status !== 'renamed'));
+    const lines = usePatch({ repo, scope, sessionId, file }, isNear && isOpen && !isSeen && hasText);
+    // The next version may be a picture again.
+    useEffect(() => setNoPicture(undefined), [file.mark]);
     const tokens = useMemo(() => lines && highlight(lines, file.path), [lines, file.path]);
     useEffect(() => {
         if (!box.current) return;
@@ -86,6 +96,7 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
         return () => observer.disconnect();
     }, []);
     const editor = useEditorName();
+    const isHere = useElsewhere() === undefined;
     const isShown = isOpen && !isSeen;
     return (
         <article ref={box} className="file" data-path={file.path}>
@@ -94,16 +105,20 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
                     {file.path}
                 </Button>
                 {STATUS[file.status] && <em>{STATUS[file.status]}</em>}
-                <Button icon="edit" title={t.panels.openIn(editor)} onClick={() => void attempt(() => api.request('openInEditor', `${repo}/${file.path}`, lines?.find((line) => line.kind === 'add')?.newLine))}>
-                    {t.panels.open}
-                </Button>
+                {isHere && (
+                    <Button icon="edit" title={t.panels.openIn(editor)} onClick={() => void attempt(() => api.request('openInEditor', `${repo}/${file.path}`, lines?.find((line) => line.kind === 'add')?.newLine))}>
+                        {t.panels.open}
+                    </Button>
+                )}
                 <label>
                     <input type="checkbox" checked={isSeen} onChange={onSeen} /> {t.panels.viewed2}
                 </label>
             </header>
-            {file.binary && <p className="hint">{t.panels.notTextSo}</p>}
-            {isShown && !lines && !file.binary && <p className="hint" style={{ height: Math.min((file.added + file.removed) * 19 + 40, 600) }} />}
+            {isShown && hasPicture && <ImageDiff repo={repo} scope={scope} sessionId={sessionId} file={file} onNone={setNoPicture} />}
+            {file.binary && !hasPicture && <p className="hint">{noPicture ? t.panels.noPicture[noPicture] : t.panels.notTextSo}</p>}
+            {isShown && hasText && !lines && <p className="hint" style={{ height: Math.min((file.added + file.removed) * 19 + 40, 600) }} />}
             {isShown &&
+                hasText &&
                 lines?.map((line, index) => {
                     const number = line.newLine ?? line.oldLine ?? 0;
                     return (

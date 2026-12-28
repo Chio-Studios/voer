@@ -26,7 +26,7 @@ type Handlers = { [K in DeskRequests]: (...args: Parameters<Requests[K]>) => Ret
 
 /** What the app can do about itself: new version and the overview. */
 export function createDesk({ app, role, data, mailCommand, onUpdate, github, keys, mayAsk, onRelease }: DeskOptions): { handlers: Handlers; watch: () => void; stop: () => void } {
-    const updates = new Updates({ app, role, version: app.version, data, sessions: join(CLAUDE, 'sessions'), mayAsk, onChange: onUpdate, onRelease, ...(github ? { downloads: new Downloads({ version: app.version, folder: join(data, DOWNLOADED), github, ...(keys ? { keys } : {}) }) } : {}) });
+    const updates = new Updates({ app, role, version: app.version, data, sessions: join(CLAUDE, 'sessions'), mayAsk, onChange: onUpdate, onRelease, ...(github ? { downloads: new Downloads({ version: app.version, folder: join(data, DOWNLOADED), github, isOnlyLooking: app.source !== '', ...(keys ? { keys } : {}) }) } : {}) });
     const mails = new Mails(mailCommand);
     return {
         handlers: {

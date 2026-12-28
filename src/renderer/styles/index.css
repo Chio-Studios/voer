@@ -16,6 +16,7 @@
 @import './popover.css';
 @import './shots.css';
 @import './claude-bar.css';
+@import './files.css';
 @import './relay.css';
 @import './widget-card.css';
 @import './widget-form.css';
@@ -27,6 +28,7 @@
 @import './hands.css';
 @import './widget-extras.css';
 @import './github.css';
+@import './github-list.css';
 @import './charts.css';
 @import './widget-sizes.css';
 @import './docker.css';
@@ -40,6 +42,7 @@
 @import './push.css';
 @import './day.css';
 @import './stage.css';
+@import './drawer.css';
 @import './master.css';
 @import './team.css';
 @import './settings.css';
@@ -53,5 +56,8 @@
 @import './watches.css';
 @import './compact.css';
 @import './intro.css';
+@import './sign.css';
+@import './shapes.css';
+@import './session-color.css';
 @import './themes.css';
 @import './few-colors.css';

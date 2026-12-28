@@ -1,7 +1,7 @@
 import type { WebviewTag } from 'electron';
 import { useState, type ReactNode, type RefObject } from 'react';
 import { attempt } from '../lib/actions.ts';
-import { api } from '../lib/api.ts';
+import { useWorkSource } from '../lib/work-source.ts';
 import { CANCEL_SCRIPT, markedText, PICK_SCRIPT, readMarked, type Marked } from '../lib/marking.ts';
 import { getState, notice } from '../lib/store.ts';
 import { AskBox, type AskTarget } from './AskBox.tsx';
@@ -19,6 +19,7 @@ interface Marking {
 /** The marking mode of the preview. */
 export function useMarking(web: RefObject<WebviewTag | null>, url: string, target: AskTarget): Marking {
     const [isPicking, setPicking] = useState(false);
+    const source = useWorkSource();
     const [marked, setMarked] = useState<Marked>();
     const toggle = async () => {
         const view = web.current;
@@ -45,7 +46,7 @@ export function useMarking(web: RefObject<WebviewTag | null>, url: string, targe
         const top = Math.max(0, Math.round(y - AROUND));
         const area = { x: left, y: top, width: Math.round(width + 2 * AROUND), height: Math.round(height + 2 * AROUND) };
         const id = web.current?.getWebContentsId();
-        const picture = id === undefined ? '' : await attempt(() => api.request('capturePreview', id, area));
+        const picture = id === undefined ? '' : await attempt(() => source.picture(id, area));
         return markedText(request, url, marked, picture ?? '');
     };
     const page = marked ? web.current?.getBoundingClientRect() : undefined;

@@ -1,10 +1,10 @@
 import { appKey } from '../lib/keys.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { handControl } from '../hands/HandControl.ts';
 import { api } from '../lib/api.ts';
 import { resumable } from '../workplace/places.ts';
 import { resumeWorkplace } from '../workplace/workplace.ts';
-import { onLeaveWindow, showView } from '../lib/actions.ts';
+import { onLeaveWindow, openAllGitHub, openGitHubAt, showView, takesGitHubEscape } from '../lib/actions.ts';
 import { PACKS, sounds } from '../lib/sound.ts';
 import { sessionOf } from '../lib/seen.ts';
 import { getState, setState, useStore, type View } from '../lib/store.ts';
@@ -13,7 +13,8 @@ import { MapEngine } from './engine.ts';
 import { CARD_AT } from './HeldWindow.ts';
 import type { Stage } from './scene.ts';
 import { setHud } from './focus.ts';
-import { buildGraph } from './graph.ts';
+import { buildGraph, seatsOf } from './graph.ts';
+import { PlaceBook, readPlaces } from './places.ts';
 import { useNow } from '../lib/useNow.ts';
 import { useWidth } from '../workspace/useWidth.ts';
 import { cardOf, widgetOf } from '../widgets/hosts.ts';
@@ -53,15 +54,16 @@ function placeWindow(area: HTMLElement, stage: Stage | undefined): void {
     if (!stage) return;
     const { share } = stage;
     const [width, height] = [main.clientWidth, main.clientHeight];
-    const pull = smoothstep((share - CARD_AT) / (1 - CARD_AT));
+    const isAlone = stage.isAlone === true;
+    const pull = isAlone ? 0 : smoothstep((share - CARD_AT) / (1 - CARD_AT));
     // A card may stick out at the edge, a window moves into view while growing.
-    const hold = smoothstep((share - CARD_AT) / 0.1);
+    const hold = isAlone ? 1 : smoothstep((share - CARD_AT) / 0.1);
     const within = (at: number, room: number) => at + (Math.max(0, Math.min(room * (1 - share), at)) - at) * hold;
     const left = within(stage.x + (width / 2 - stage.x) * pull - (width * share) / 2, width);
     const top = within(stage.y + (height / 2 - stage.y) * pull - (height * share) / 2, height);
     const place = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
     main.style.setProperty('--stage', `${place} scale(${share.toFixed(4)})`);
-    main.style.setProperty('--stage-opacity', smoothstep((share - CARD_AT) / 0.07).toFixed(3));
+    main.style.setProperty('--stage-opacity', (stage.opacity ?? smoothstep((share - CARD_AT) / 0.07)).toFixed(3));
     // Pages keep their text size and only get more room, like the cards. Below a readable width they shrink as a whole.
     const room = Math.min(width, Math.max(width * share, LEAST_PAGE));
     const scale = (width * share) / room;
@@ -69,6 +71,9 @@ function placeWindow(area: HTMLElement, stage: Stage | undefined): void {
     main.style.setProperty('--flow-width', `${room.toFixed(1)}px`);
     main.style.setProperty('--flow-height', `${((height * share) / scale).toFixed(1)}px`);
 }
+
+const PLACES = 'map-places';
+const book = new PlaceBook(readPlaces(localStorage.getItem(PLACES)));
 
 export function MapView() {
     const box = useRef<HTMLDivElement>(null);
@@ -87,7 +92,7 @@ export function MapView() {
     const hasCards = hasWidgets && options.layout === 'map';
     const hasColumns = hasWidgets && !hasCards;
     const isWide = outerWidth >= BOTH_SIDES;
-    const { sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals } = data;
+    const { sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, ready } = data;
     const hideEnded = !options.ended;
     const hideNotes = !options.notes && !(options.layout === 'table' && options.table === 'note');
     const keep = hideEnded && view ? nodeOf(view) : '';
@@ -97,7 +102,9 @@ export function MapView() {
     const now = useNow(30_000);
     const workplaces = useStore((state) => state.workplaces);
     const resumeKey = useMemo(() => [...resumable(workplaces, sessions, projects)].join('\n'), [workplaces, sessions, projects]);
-    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.taskFilter, showsUpdates: options.showsUpdates } }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey]);
+    const places = useMemo(() => book.update(seatsOf({ sessions, remotes, terminals }), ready, Date.now()), [sessions, remotes, terminals, ready, now]);
+    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.layout === 'map' ? 'all' : options.taskFilter, showsUpdates: options.showsUpdates }, places }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.layout, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey, places]);
+    useEffect(() => localStorage.setItem(PLACES, JSON.stringify(places)), [places]);
 
     useEffect(() => {
         if (!box.current || !cards.current || !labels.current || !pills.current || !back.current || !front.current) return;
@@ -110,10 +117,12 @@ export function MapView() {
                 onFocus: (node) => setHud({ node }),
                 onZoom: (zoom) => setHud({ zoom: Math.round(zoom * 100) / 100 }),
                 onHeading: openTaskMenu,
+                onGitHub: (task) => (task ? openGitHubAt(task) : openAllGitHub()),
                 onHub: (hub) => setOptions({ hub }),
                 onMenu: (node, x, y) => openNodeMenu(node, x, y),
                 onLeave: () => setState({ view: null, beside: null }),
                 onStage: (stage) => placeWindow(area, stage),
+                onPass: setOptions,
                 onSwap: (moved, over) => {
                     if (!moved || !over) return void (orderBefore = undefined);
                     // Always swapped from the beginning, otherwise all those merely dragged across would move along.
@@ -141,6 +150,11 @@ export function MapView() {
 
     useEffect(() => engine.current?.setGraph(graph), [graph]);
     useEffect(() => engine.current?.setOptions(options), [options]);
+    // After `/clear` the same window shows another session. Only after the map knows it.
+    const shown = useStore((state) => (state.view?.kind === 'terminal' ? sessionOf(state) : undefined));
+    useEffect(() => {
+        if (shown) engine.current?.keep(shown);
+    }, [shown]);
     useEffect(() => {
         if (size.width) engine.current?.resize(size.width, size.height);
     }, [size]);
@@ -152,7 +166,8 @@ export function MapView() {
         return () => cancelAnimationFrame(timer);
     }, [themeSet, settings.fewColors]);
 
-    useEffect(() => {
+    // Before the window is seen for the first time, otherwise it would flash up in full size.
+    useLayoutEffect(() => {
         if (view) engine.current?.hold(nodeOf(view));
         else engine.current?.release();
         if (box.current && !view) placeWindow(box.current, undefined);
@@ -202,7 +217,7 @@ export function MapView() {
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (getState().view || getState().overlay || getState().menu || (event.key === 'Escape' && getState().isGitHubOpen) || isInMaster(event.target) || event.metaKey || event.ctrlKey || event.altKey || (isTyping(event.target) && event.key !== 'Escape')) return;
+            if (getState().view || getState().overlay || getState().menu || (event.key === 'Escape' && takesGitHubEscape()) || isInMaster(event.target) || event.metaKey || event.ctrlKey || event.altKey || (isTyping(event.target) && event.key !== 'Escape')) return;
             const current = getOptions();
             const keys: Record<string, () => void> = {
                 arrowleft: () => engine.current?.walk(-1, 0),
@@ -242,7 +257,7 @@ export function MapView() {
             <MapBar onShow={show} />
             <div className="map-row">
             {hasColumns && <Widgets side={isWide ? 'left' : 'all'} />}
-            <div ref={box} className={`map ${options.layout}`}>
+            <div ref={box} className={`map ${options.layout}`} data-shapes={options.shapes}>
                 <canvas ref={back} />
                 <div ref={labels} className="labels" />
                 <div ref={cards} className="cards" />

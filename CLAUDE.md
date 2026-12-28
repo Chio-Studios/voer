@@ -4,7 +4,8 @@ Desktop program (Electron, React, TypeScript) around Claude Code. Shown as â€œVÃ
 
 - `src/main` main process, ordered by topic, `src/preload` bridge, `src/renderer` interface, `src/shared` shared types, `src/texts` all texts.
 - `src/shared/api.ts` is the only interface between the two sides. Only our own interface may use it, never a page in the preview (`preview-guard.ts`).
-- Git is only read, with two exceptions. Worktrees (`projects/worktrees.ts`): created on a click or through Claude, removed only if nothing gets lost. Pushing (`projects/push.ts`): only on a click, never by Claude, never by force. Only `github-write.ts` writes to GitHub, and only after a click.
+- Git is only read, with three exceptions. Worktrees (`projects/worktrees.ts`): created on a click or through Claude, removed only if nothing gets lost. Pushing (`projects/push.ts`): only on a click, never by Claude, never by force. Excluding (`projects/exclude.ts`): a line in `.git/info/exclude` for worktrees and for `.voer.json`, the project's own `.gitignore` stays as it is. Only `github-write.ts` writes to GitHub, and only after a click.
+- `.voer.json` in the main folder of a project (`projects/project-file.ts`) holds its color. It is foreign input: only known values, no links, broken ones stay untouched. Written only on a click, never by Claude.
 - No telemetry and no data of the person to the outside. Whatever goes out is listed in `settings/privacy-facts.ts`.
 - Buttons, dialogs and selects come from `src/renderer/ui`, no raw elements.
 - No new packages without asking.

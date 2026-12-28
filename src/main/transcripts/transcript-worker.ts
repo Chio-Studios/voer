@@ -28,6 +28,8 @@ const texts = new TextIndex(join(dirname(cacheFile), 'search'));
 /** How many transcripts stay fully read: two side by side, the one before and what the master reads. */
 const MAX_WATCHED = 6;
 const POLL = 1200;
+/** A working session changes something every moment, and the whole cache is written each time. What is missing after a crash is read again. */
+const SAVE_EVERY = 30_000;
 const CACHE_VERSION = 9;
 const port = parentPort;
 const cache = new Map<string, CacheEntry>(loadCache());
@@ -47,7 +49,13 @@ function loadCache(): [string, CacheEntry][] {
     }
 }
 
+let isUnsaved = false;
+let savedAt = 0;
+
 function saveCache(): void {
+    if (!isUnsaved || Date.now() - savedAt < SAVE_EVERY) return;
+    isUnsaved = false;
+    savedAt = Date.now();
     mkdirSync(dirname(cacheFile), { recursive: true });
     writeFileSync(`${cacheFile}.tmp`, JSON.stringify({ version: CACHE_VERSION, entries: [...cache] }));
     renameSync(`${cacheFile}.tmp`, cacheFile);
@@ -113,7 +121,7 @@ function scan(): void {
     hasScanned = true;
     texts.keep(new Set([...cache.keys()].map(idOf)));
     publish(true);
-    saveCache();
+    isUnsaved = true;
 }
 
 function open(path: string): { path: string; reader: Reader } {
@@ -202,6 +210,7 @@ port?.on('message', (request: WorkerRequest) => {
 function tick(): void {
     try {
         scan();
+        saveCache();
         for (const sessionId of watched.keys()) catchUp(sessionId);
     } catch (error) {
         console.error('[verlauf]', error);

@@ -11,6 +11,7 @@ import { isStuck, usageInTeam, workedFor, workerText, type TeamOf } from '../lib
 import { useNow } from '../lib/useNow.ts';
 import { Button } from '../ui/Button.tsx';
 import { ConfirmButton } from '../ui/ConfirmButton.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const openLink = (target: string) => void api.request('openExternal', target);
@@ -108,7 +109,7 @@ export function TeamList({ team }: { team: TeamOf }) {
                 return (
                     <li key={worker.id} data-state={isStuck(worker, now) ? 'stuck' : worker.state}>
                         <Button className="worker-row" aria-expanded={isOpen} title={[worker.title, worker.task, step].filter(Boolean).join('\n')} onClick={() => setOpenId(isOpen ? '' : worker.id)}>
-                            <i className={`dot ${worker.state}`} />
+                            <StateSign state={worker.state} steps={worker.toolCount} />
                             <b>{worker.title}</b>
                             <em>{workerText(worker, now)}</em>
                             {worker.task && <span>{worker.task}</span>}

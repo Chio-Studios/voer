@@ -80,6 +80,7 @@ export const lib: typeof Form = {
     theActionsRun: (name: string | number, repo: string | number, id: string | number, repo2: string | number) => `The Actions run “${name}” in ${repo} is red. Look at it with “gh run view ${id} --repo ${repo2} --log-failed” and fix the cause. Don't push anything until I say so. `,
     creatingWorktree: 'Creating worktree',
     workersSilent: (amount: number) => `${amount} ${amount === 1 ? 'worker' : 'workers'} silent`,
+    workersWaiting: (amount: number) => `${amount} ${amount === 1 ? 'worker' : 'workers'} waiting`,
     workersBusy: (amount: number) => `${amount} ${amount === 1 ? 'worker' : 'workers'} busy`,
     workersFinished: (amount: number) => `${amount} ${amount === 1 ? 'worker' : 'workers'} finished`,
     workers: (amount: number) => `${amount} ${amount === 1 ? 'worker' : 'workers'}`,
@@ -94,4 +95,6 @@ export const lib: typeof Form = {
     noResult: 'no result, no longer to be found',
     wokenUp: 'woken up',
     failed: 'failed',
+    ticked: 'ticked',
+    notTicked: 'not ticked',
 };

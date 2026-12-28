@@ -13,6 +13,7 @@ import { Button } from '../ui/Button.tsx';
 import { ConfirmButton } from '../ui/ConfirmButton.tsx';
 import { sessionIn } from './facts.ts';
 import { WorktreeForm } from './WorktreeForm.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 interface FolderRowProps {
@@ -56,7 +57,7 @@ function FolderRow({ project, isMain, keep, isUnsaved, size, isShown, onDropped 
         });
     return (
         <li>
-            <i className={`dot ${session?.state ?? ''}`} data-tone={open ? 'open' : isDone ? 'done' : undefined} />
+            {session && !open && !isDone ? <StateSign state={session.state} steps={session.toolCount} /> : <i className="dot" data-tone={open ? 'open' : isDone ? 'done' : undefined} />}
             <b title={path}>{isMain ? t.project.mainFolder : lastPart(path)}</b>
             <small>{size ? gigabytes(size) : ''}</small>
             <span className="row-tools">

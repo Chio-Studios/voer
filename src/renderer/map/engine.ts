@@ -1,6 +1,7 @@
 import { isControl, isWidgetHandle, scrollerOf, WheelGesture, zoomDelta } from '../lib/scroll.ts';
+import { isInSight, onInSight } from '../lib/in-sight.ts';
 import { panFor, sounds, zoomSound } from '../lib/sound.ts';
-import { approach, screenRect, type Lens } from './attention.ts';
+import { approach, distanceTo, screenRect, type Lens } from './attention.ts';
 import { Card } from './card.ts';
 import { isWaiting, sorted, type Graph, type MapNode } from './graph.ts';
 import { arrange, defaultHub, ROW, ROW_GAP, TABLE_HEAD, type Arrangement, type Rect, worldSize } from './layouts.ts';
@@ -10,11 +11,22 @@ import { MapCamera, type CameraSpot } from './MapCamera.ts';
 import { MapDrag } from './MapDrag.ts';
 import { closestTo, neighborOf, settle, spread } from './motion.ts';
 import { getOptions, type MapOptions } from './options.ts';
+import { carried, halt, setOff } from './moves.ts';
+import { anchorsAt, Travel } from './travel.ts';
+import { toScreen } from './draw.ts';
+import { NO_PLACES, passOn, type Places } from './places.ts';
+import { isStill } from './still.ts';
 import { Painter, type Current } from './Painter.ts';
 import { centerOf, isOpenFolder, ROW_BLOOM, type Hooks, type Item, type Label, type MapSurfaces, type Scene } from './scene.ts';
 import { t } from '../../texts/index.ts';
 
 const MIN_ZOOM = 0.7;
+/** Between two cards the mouse is still on them. */
+const BESIDE = 24;
+const LEFT_FOR = 350;
+const YOUNG = 8000;
+const OPENS_WITHIN = 1500;
+const SOFT_FRAMES = 14;
 const TOUR_STEP = 3200;
 const TOUR_PAUSE = 4000;
 /** At this width a widget shows everything, a click no longer has to bring it closer. */
@@ -32,7 +44,7 @@ const BLOOM: Record<MapNode['kind'], { w: number; h: number }> = { session: { w:
 /** The map: arranges, moves, enlarges under the lens and draws the connections. */
 export class MapEngine {
     private readonly camera = new MapCamera();
-    private graph: Graph = { nodes: [], byId: new Map(), edges: [], neighbors: new Map(), openTasks: 0 };
+    private graph: Graph = { nodes: [], byId: new Map(), edges: [], neighbors: new Map(), openTasks: 0, places: NO_PLACES };
     private options: MapOptions = getOptions();
     private arrangement: Arrangement = { targets: new Map(), labels: [], rings: [], columns: [] };
     private readonly items = new Map<string, Item>();
@@ -44,18 +56,28 @@ export class MapEngine {
     private focused: string | undefined;
     private focusedAt = 0;
     private seen: string | undefined;
+    private readonly passed = new Map<string, string>();
     private readonly drag: MapDrag;
     private scroll = 0;
     private frame = 0;
+    /** What was last said about the sessions, and how they lay when the hand came. */
+    private fresh: Graph | undefined;
+    private kept: { places: Places; open: MapNode[] } | undefined;
+    private hub = '';
+    private soft = 0;
+    private readonly bornAt = performance.now();
+    private catching: ReturnType<typeof setTimeout> | undefined;
+    /** The frame before asked for this one. */
+    private isRunning = false;
     private last = 0;
     private hasArrived = false;
     private arrivedAt = -Infinity;
     private staged: Map<string, Staged> | undefined;
     private readonly window: HeldWindow;
+    private readonly travel = new Travel();
     private readonly gesture = new WheelGesture();
     private readonly surfaces: MapSurfaces;
     private readonly hooks: Hooks;
-    private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
     private readonly stop = new AbortController();
 
     constructor(surfaces: MapSurfaces, hooks: Hooks) {
@@ -66,6 +88,7 @@ export class MapEngine {
         this.drag = new MapDrag({ box, hooks, scene: () => this.scene, scrollTo: (scroll) => this.scrollTo(scroll), onClick: (id) => this.press(id) });
         this.window = new HeldWindow({ camera: this.camera, hooks, itemOf: (id) => this.items.get(id), isTable: () => this.arrangement.table !== undefined, request: () => this.request() });
         const { signal } = this.stop;
+        signal.addEventListener('abort', onInSight(() => this.request()));
         box.addEventListener('wheel', (event) => this.onWheel(event), { passive: false, signal });
         box.addEventListener('pointerdown', (event) => this.onDown(event), { signal });
         box.addEventListener('pointerleave', () => this.point(undefined), { signal });
@@ -91,12 +114,15 @@ export class MapEngine {
 
     dispose(): void {
         this.stop.abort();
+        this.travel.end();
+        clearTimeout(this.catching);
         cancelAnimationFrame(this.frame);
     }
 
     resize(width: number, height: number): void {
         const { camera } = this;
-        const { share } = this.window;
+        const { share, isReturning } = this.window;
+        const isArriving = camera.goal !== undefined && camera.arriving === this.window.id;
         camera.size = { width, height };
         this.painter.resize(camera.size);
         camera.world = worldSize(this.options, camera.size);
@@ -104,16 +130,132 @@ export class MapEngine {
         camera.spot = camera.home;
         this.rearrange(true);
         this.window.settleIn(share);
+        // A window on its way must not stop halfway.
+        const { item, id } = this.window;
+        if (!item || this.window.isAsleep) return;
+        if (isReturning) camera.go(camera.homeFor(item.world));
+        else if (isArriving) {
+            camera.go(camera.fitting(item.world, 1));
+            camera.arriving = id;
+        }
     }
 
     setGraph(graph: Graph): void {
-        this.graph = graph;
+        const { targets, table } = this.arrangement;
+        this.fresh = graph;
+        this.graph = this.isResting ? this.asBefore(graph) : graph;
+        if (this.graph === graph) {
+            this.kept = undefined;
+            this.passOn(graph.places.heirs);
+        }
         this.rearrange(false);
+        if (!table && !isStill()) this.setOff(targets);
+        this.settleMoved();
+    }
+
+    /** After `/clear` a session goes on under a new id. Its card, its place and an open window stay as they are. */
+    private passOn(heirs: Graph['places']['heirs']): void {
+        for (const [from, to] of heirs ?? []) {
+            if (this.passed.get(from) === to) continue;
+            this.passed.set(from, to);
+            const item = this.items.get(from);
+            if (item && !this.items.has(to)) {
+                this.items.delete(from);
+                item.id = to;
+                this.items.set(to, item);
+            }
+            if (this.focused === from) this.focused = to;
+            if (this.seen === from) this.seen = to;
+            if (this.hub === from) this.hub = to;
+            if (this.camera.arriving === from) this.camera.arriving = to;
+            if (this.window.id === from) this.window.rename(to);
+            const { moved, hub } = this.options;
+            const next = { moved: passOn(moved, from, to), hub: hub === from ? to : hub };
+            if (next.moved === moved && next.hub === hub) continue;
+            this.options = { ...this.options, ...next };
+            this.hooks.onPass(next);
+        }
+    }
+
+    /** The open window shows another session, without having been opened anew. */
+    keep(id: string): void {
+        if (!this.window.isOpen || this.window.id === id) return;
+        this.window.rename(id);
+        this.seen = id;
+        this.request();
+    }
+
+    /** Center of the orbit. What it was at first stays it, otherwise every step of a session could turn everything around. */
+    private get center(): string {
+        const { hub } = this.options;
+        if (hub) return hub;
+        if (!this.graph.byId.has(this.hub)) this.hub = defaultHub(this.graph);
+        return this.hub;
+    }
+
+    /** The hand is on the sessions, with the mouse or the arrow keys. Then none of them may slip away from under it. */
+    private get isResting(): boolean {
+        // At the start everything still has to find its place.
+        // Behind another program the mouse stays where it was last, nobody is holding on to anything there.
+        if (!isInSight() || this.isYoung || this.arrangement.table || this.window.isOpen || this.isGuided) return false;
+        if (this.focused && this.items.get(this.focused)?.node.kind === 'session') return true;
+        const { pointer } = this;
+        return pointer !== undefined && [...this.items.values()].some(({ node, isShown, base }) => node.kind === 'session' && isShown && distanceTo(base, pointer.x, pointer.y) < BESIDE);
+    }
+
+    /** The same sessions on the same places as when the hand came, only with their new content. */
+    private asBefore(graph: Graph): Graph {
+        this.kept ??= { places: this.graph.places, open: this.graph.nodes.filter((node) => node.kind === 'session' && node.isOpen) };
+        const { places, open } = this.kept;
+        const gone = open.filter(({ id }) => !graph.byId.has(id));
+        const staying = new Set(open.map(({ id }) => id));
+        // A new one would make all cards lower, it can wait until the hand is gone.
+        const nodes = [...graph.nodes.filter((node) => node.kind !== 'session' || !node.isOpen || staying.has(node.id)), ...gone];
+        return { ...graph, nodes, byId: new Map(nodes.map((node) => [node.id, node])), places: { ...places, staying } };
+    }
+
+    private get isYoung(): boolean {
+        return performance.now() - this.bornAt < YOUNG;
+    }
+
+    /** Cards used to be remembered by how far they were moved. That is turned into their place once, from then on they stay there. */
+    private settleMoved(): void {
+        if (this.isYoung || this.options.layout !== 'map' || this.kept) return;
+        const { width, height } = this.camera.world;
+        for (const [id, { isPlace }] of Object.entries(this.options.moved)) {
+            const rect = isPlace ? undefined : this.arrangement.targets.get(id)?.rect;
+            if (rect) this.hooks.onMove(id, { x: rect.x / width, y: rect.y / height, isPlace: true });
+        }
+    }
+
+    /** The hand has left: what has been waiting is made up for. */
+    private catchUp(): void {
+        if (!this.kept || this.catching || this.isResting) return;
+        this.catching = setTimeout(() => {
+            this.catching = undefined;
+            if (this.kept && this.fresh && !this.isResting) this.setGraph(this.fresh);
+        }, LEFT_FOR);
+    }
+
+    /** Cards that changed places are carried over the others. Everything else, such as another view, simply glides. */
+    private setOff(before: Arrangement['targets']): void {
+        const { targets } = this.arrangement;
+        const kindOf = (id: string) => this.items.get(id)?.node.kind;
+        const movers = [...targets].flatMap(([id, { rect: goal }]) => {
+            const [item, old] = [this.items.get(id), before.get(id)?.rect];
+            const isMoved = item && old && !item.card.isFresh && item !== this.drag.item && Math.hypot(goal.x - old.x, goal.y - old.y) >= 1;
+            return isMoved ? [{ item, goal }] : [];
+        });
+        for (const [kind, group] of Map.groupBy(movers, ({ item }) => item.node.kind)) {
+            const lifted = carried([...before.keys()].filter((id) => kindOf(id) === kind), [...targets.keys()].filter((id) => kindOf(id) === kind));
+            setOff(group.map((mover) => ({ ...mover, isCarried: lifted.has(mover.item.id) })));
+        }
     }
 
     setOptions(options: MapOptions): void {
         const before = this.options;
         this.options = options;
+        if (before.layout !== options.layout || before.filter !== options.filter || before.sort !== options.sort) for (const item of this.items.values()) halt(item);
         if (before.layout !== options.layout) {
             this.camera.world = worldSize(options, this.camera.size);
             this.scroll = 0;
@@ -134,15 +276,58 @@ export class MapEngine {
     /** A window is open. If it did not come by zooming, the camera stands in front of it at once. */
     hold(id: string): void {
         this.seen = id;
-        if (this.window.id === id) return;
+        // The head of the window is there only now, title and sign can set out for it.
+        if (this.window.id === id) return this.window.isWaiting || this.window.isReturning ? this.grow(id) : this.setOut();
         const isArriving = this.camera.goal !== undefined && this.camera.arriving === id;
         const wasOpen = this.window.isOpen;
-        this.window.take(id);
+        const isGrowing = (!wasOpen || this.window.isReturning) && !this.isYoung && !isStill();
+        this.window.take(id, isGrowing);
         this.point(undefined);
         // Otherwise the camera still stands in front of the previous window.
-        if (wasOpen && !this.items.has(id)) this.go(this.camera.home);
+        if (isGrowing) this.grow(id);
+        else if (wasOpen && !this.items.has(id)) this.go(this.camera.home);
         else if (!isArriving) this.window.settleIn();
         this.request();
+    }
+
+    /** From the card to the window, or on from wherever it is on its way back. */
+    private grow(id: string): void {
+        const item = this.items.get(id);
+        this.window.setOff();
+        this.soft = SOFT_FRAMES;
+        if (item && this.window.item) {
+            this.camera.go(this.camera.fitting(item.world, 1));
+            this.camera.arriving = id;
+        }
+        this.window.stage(0);
+        this.setOut();
+    }
+
+    /** Title and sign of a session set out for the other end. */
+    private setOut(): void {
+        const item = this.items.get(this.window.id ?? '');
+        if (!item || item.node.kind !== 'session' || this.travel.isOf(item.card.element) || isStill()) return;
+        const { camera } = this;
+        const isTable = this.arrangement.table !== undefined;
+        if (!isTable && !this.window.item) return;
+        if (isTable && (item.base.y < 0 || item.base.y > camera.size.height)) return;
+        const anchors = anchorsAt(item.card.element, isTable ? item.base.w : item.world.w, isTable ? item.base.h : item.world.h);
+        if (anchors) this.travel.begin(item.card.element, anchors);
+        this.travelled(item);
+    }
+
+    /** How far they have come follows from how large the card is, so that turning back is only another direction. */
+    private travelled(item: Item | undefined): void {
+        if (!this.travel.isOn) return;
+        // Another card is in front now, or this one has vanished.
+        if (!item || !this.travel.isOf(item.card.element)) return this.travel.end();
+        const { camera } = this;
+        const home = item.world.w / camera.size.width;
+        const share = this.arrangement.table ? this.window.grown : Math.log(camera.shareOf(item.world) / home) / Math.log(1 / home);
+        const box = this.surfaces.box.getBoundingClientRect();
+        const corner = this.arrangement.table ? item.base : toScreen(camera.view, item.world.x, item.world.y);
+        this.travel.move(share, { x: box.left + corner.x, y: box.top + corner.y });
+        if (this.window.isAsleep || (!this.window.isOpen && (share < 0.02 || camera.goal === undefined))) this.travel.end();
     }
 
     /** The window is closed, no matter how. */
@@ -179,7 +364,10 @@ export class MapEngine {
 
     /** All the way back to the overview, the window shrinks onto its card. */
     leave(): void {
-        if (this.window.isOpen) this.window.shrink(true);
+        if (this.window.isOpen) {
+            this.window.shrink(true);
+            this.setOut();
+        }
         else this.goHome();
     }
 
@@ -195,7 +383,22 @@ export class MapEngine {
         const { view } = item.node;
         this.focus(undefined);
         if (this.arrangement.table) return void (view && this.hooks.onOpen(item.node));
-        this.go(view ? this.camera.fitting(item.world, 1) : this.camera.fitting(item.world, 0.92, true));
+        if (view) {
+            // The window is there at once, so that one can type while it still grows.
+            if (this.window.id === id || isStill()) {
+                if (this.window.id !== id) this.window.take(id, true);
+                this.grow(id);
+                this.hooks.onOpen(item.node);
+                return this.request();
+            }
+            this.window.take(id, true);
+            this.window.stage(0);
+            this.hooks.onOpen(item.node);
+            // `hold` lets it grow as soon as it is there. If nothing has opened, the map must not wait for it.
+            setTimeout(() => this.window.isWaiting && this.window.id === id && this.release(), OPENS_WITHIN);
+            return this.request();
+        }
+        this.go(this.camera.fitting(item.world, 0.92, true));
         this.camera.arriving = view ? id : undefined;
     }
 
@@ -245,12 +448,12 @@ export class MapEngine {
     }
 
     private rearrange(isInstant: boolean): void {
-        this.arrangement = arrange(this.graph, this.options, this.camera.world);
+        this.arrangement = arrange(this.graph, { ...this.options, hub: this.center }, this.camera.world);
         for (const [id, item] of this.items) {
             const node = this.graph.byId.get(id);
             const target = this.arrangement.targets.get(id);
             if (!node || !target) {
-                item.card.element.remove();
+                item.card.remove();
                 this.items.delete(id);
                 if (this.focused === id) this.focus(undefined);
                 continue;
@@ -262,7 +465,10 @@ export class MapEngine {
             const node = this.graph.byId.get(id);
             if (!node) continue;
             const item = this.items.get(id) ?? this.add(node, target.rect);
-            if (isInstant) item.world = { ...target.rect };
+            if (isInstant) {
+                halt(item);
+                item.world = { ...target.rect };
+            }
             delete item.parent;
             if (target.parent) item.parent = target.parent;
             item.row = target.row ?? 0;
@@ -282,18 +488,27 @@ export class MapEngine {
             const element = old?.tagName === tag ? old : action ? this.heading() : document.createElement('div');
             element.classList.add('label');
             if (element.textContent !== text) element.textContent = text;
+            if (action) this.assign(element, action);
             if (element !== old) this.surfaces.labels.append(element);
             return { x, y, element };
         });
         for (const { element } of before) if (!this.labels.some((label) => label.element === element)) element.remove();
     }
 
+    /** An element is used again for another label, so what it does is only decided on the click. */
+    private assign(button: HTMLElement, action: NonNullable<Arrangement['labels'][number]['action']>): void {
+        if (button.dataset.action === action) return;
+        button.dataset.action = action;
+        button.title = action === 'tasks' ? t.map.orderAndFilter : t.map.opensGithub;
+        if (action === 'tasks') button.setAttribute('aria-haspopup', 'menu');
+        else button.removeAttribute('aria-haspopup');
+    }
+
     private heading(): HTMLElement {
         const button = document.createElement('button');
         button.type = 'button';
-        button.title = t.map.orderAndFilter;
-        button.setAttribute('aria-haspopup', 'menu');
         button.addEventListener('click', () => {
+            if (button.dataset.action === 'github') return this.hooks.onGitHub();
             const { left, bottom } = button.getBoundingClientRect();
             this.hooks.onHeading(left, bottom + 4);
         });
@@ -301,7 +516,7 @@ export class MapEngine {
     }
 
     private add(node: MapNode, rect: Rect): Item {
-        const item: Item = { id: node.id, node, card: new Card(node), world: { ...rect }, base: { ...rect }, bloom: BLOOM[node.kind], attention: 0, w: rect.w, h: rect.h, dx: 0, dy: 0, row: 0, score: 0, mass: 0, isShown: false };
+        const item: Item = { id: node.id, node, card: new Card(node), world: { ...rect }, base: { ...rect }, bloom: BLOOM[node.kind], attention: 0, w: rect.w, h: rect.h, vx: 0, vy: 0, lift: 0, dx: 0, dy: 0, row: 0, score: 0, mass: 0, isShown: false };
         this.items.set(node.id, item);
         return item;
     }
@@ -312,14 +527,24 @@ export class MapEngine {
     }
 
     private request(): void {
-        if (!this.frame && !(this.window.isAsleep && !this.camera.goal)) this.frame = requestAnimationFrame((now) => this.tick(now));
+        if (this.frame || (this.window.isAsleep && !this.camera.goal)) return;
+        this.frame = requestAnimationFrame((now) => {
+            this.tick(now);
+            this.isRunning = this.frame !== 0;
+        });
     }
 
     private tick(now: number): void {
         this.frame = 0;
-        const seconds = Math.min(0.05, (now - this.last) / 1000 || 0.016);
+        const gap = (now - this.last) / 1000;
+        // After a rest the time in between does not count, otherwise everything would begin with a leap.
+        // The first pictures of a window take longer to draw, it must not catch up on that with a leap.
+        const longest = this.soft > 0 ? 0.02 : 0.05;
+        const seconds = this.isRunning && gap > 0 ? Math.min(longest, gap) : 0.016;
+        if (this.soft > 0) this.soft--;
         this.last = now;
-        const isCalm = this.calm.matches;
+        const isCalm = isStill();
+        this.catchUp();
         // Without movement the flight is over after one step and the destination forgotten afterwards.
         const { arriving } = this.camera;
         const isFlying = this.camera.fly(seconds, isCalm);
@@ -327,12 +552,14 @@ export class MapEngine {
         const isSettling = settle(this.scene, { scroll: this.scroll, seconds, isCalm, dragged: this.drag.item });
         const isTouring = this.tour(now);
         const isLooking = this.look(seconds);
-        const isStaging = this.window.stage(seconds);
+        const travelling = this.window.id ?? this.seen ?? '';
+        const isStaging = this.window.stage(isCalm ? 1 : seconds);
+        this.travelled(this.items.get(travelling));
         this.hear(this.painter.paint(this.scene, now));
         this.hooks.onZoom(this.camera.spot.z);
         if (!this.window.isOpen && !this.camera.goal) this.camera.rest();
         // The pulses only keep running for a while, then the computer may rest.
-        const isAlive = this.focused !== undefined && now - this.movedAt < REST_AFTER;
+        const isAlive = isInSight() && this.focused !== undefined && now - this.movedAt < REST_AFTER;
         if (isFlying || isSettling || isLooking || isTouring || isStaging || (isAlive && !this.window.isOpen)) this.request();
     }
 
@@ -359,7 +586,7 @@ export class MapEngine {
 
     /** The autopilot tours everything important as long as nobody moves the mouse. */
     private tour(now: number): boolean {
-        if (!this.options.autopilot || this.window.isOpen || this.camera.isTravelling) return false;
+        if (!isInSight() || !this.options.autopilot || this.window.isOpen || this.camera.isTravelling) return false;
         if (now - this.movedAt < TOUR_PAUSE && this.pointer) return true;
         const stops = this.tourStops;
         const stop = stops[Math.floor(now / TOUR_STEP) % Math.max(1, stops.length)];
@@ -475,8 +702,9 @@ export class MapEngine {
     private press(id: string): void {
         const pressed = this.items.get(id);
         if (pressed?.node.kind === 'tool' && pressed.w >= READABLE) return;
+        if (this.options.layout === 'map' && pressed?.node.task) return this.hooks.onGitHub(id);
         // In the orbit the first click brings something to the center, the second opens it.
-        if (this.options.layout === 'orbit' && id !== (this.options.hub || defaultHub(this.graph))) {
+        if (this.options.layout === 'orbit' && id !== this.center) {
             const item = this.items.get(id);
             sounds.playSunburstRecenter(item ?? null, item ? panFor(item.base.x, this.camera.size.width) : 0);
             this.focus(undefined);
@@ -538,7 +766,8 @@ export class MapEngine {
         if (event.button === 0 && !event.altKey && isControl(event.target)) return;
         // Chromium would otherwise scroll itself with the middle button pressed.
         if (event.button === 1) event.preventDefault();
-        this.camera.goal = undefined;
+        // A window on its way must not stop halfway.
+        if (!this.window.isOpen) this.camera.goal = undefined;
         const target = this.itemAt(event.target);
         // Widgets never lie freely, dragged by the title they only swap their place.
         const isMove = event.button === 0 && (event.altKey || (target?.node.kind === 'tool' && isWidgetHandle(event.target)));

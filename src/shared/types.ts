@@ -1,3 +1,4 @@
+import type { ProjectColor } from './project-color.ts';
 import type { AppIcon } from './app-icons.ts';
 import type { Theme } from './themes.ts';
 import type { LanguageChoice, Speech } from './speech.ts';
@@ -12,7 +13,7 @@ import type { Approval } from './approvals.ts';
 import type { PushRule } from './push.ts';
 import type { Relay } from './relay.ts';
 import type { Watch } from './watches.ts';
-import type { Order, RemoteSession } from './devices.ts';
+import type { Operator, Order, RemoteSession } from './devices.ts';
 import type { BranchCount } from './project.ts';
 
 /** `asks`: Claude is waiting for an answer. `done`: finished and not looked at yet. `ready`: open and quiet. */
@@ -121,6 +122,8 @@ export interface Project {
     /** Main project, if this is a Git worktree. */
     worktreeOf?: string;
     name: string;
+    /** Chosen by the person and stored with the project, worktrees have that of their main folder. */
+    color?: ProjectColor;
     /** `owner/name` on GitHub, otherwise empty. */
     github: string;
     group: string;
@@ -146,6 +149,10 @@ export interface DiffFile {
     added: number;
     removed: number;
     binary: boolean;
+    /** A picture that was only moved: its path before. */
+    movedFrom?: string;
+    /** Only for pictures: another text means another version, before or after. */
+    mark?: string;
 }
 
 export interface DiffOverview {
@@ -153,6 +160,8 @@ export interface DiffOverview {
     scope: DiffScope;
     title: string;
     files: DiffFile[];
+    /** From another device, and not all files did fit. */
+    isCut?: boolean;
 }
 
 export interface ListedCommit {
@@ -396,6 +405,10 @@ export interface Snapshot {
     sessions: SessionSummary[];
     /** Open sessions of the person's other devices. */
     remotes: RemoteSession[];
+    /** Which windows of this computer are open on other devices. */
+    operators: Operator[];
+    /** Files from or for other devices that wait for a decision. */
+    waitingFiles: number;
     /** What other devices wanted done here, the latest first. */
     orders: Order[];
     terminals: OpenTerminal[];

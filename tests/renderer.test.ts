@@ -6,6 +6,8 @@ import { consoleSources } from '../src/renderer/lib/console.ts';
 import { ownRepos, pickSimulator, splitServices } from '../src/shared/scope.ts';
 import { highlight, splitAt } from '../src/renderer/lib/syntax.ts';
 import { markedText, readMarked } from '../src/renderer/lib/marking.ts';
+import { waitingAmount } from '../src/main/app/waiting-amount.ts';
+import { Pulses, type Fade } from '../src/renderer/lib/pulses.ts';
 import { waitingItems } from '../src/renderer/lib/waiting.ts';
 import { linePoints, SPAN } from '../src/renderer/system/history.ts';
 import { cacheLeft, current, level } from '../src/renderer/panels/claude-values.ts';
@@ -23,7 +25,7 @@ import type { BackgroundShell, OpenTerminal, Service, SessionSummary } from '../
 import { parsePatch, reviewText } from '../src/renderer/lib/diff.ts';
 import { seenSessions } from '../src/renderer/lib/seen.ts';
 import { openTabs } from '../src/renderer/lib/tabs.ts';
-import type { Project } from '../src/shared/types.ts';
+import type { Project, Snapshot } from '../src/shared/types.ts';
 import { attentionGoals, part, screenRect, type Body } from '../src/renderer/map/attention.ts';
 import { WheelGesture, zoomDelta } from '../src/renderer/lib/scroll.ts';
 import { newBlock, newWidget, swapWidgets } from '../src/renderer/widgets/kinds.ts';
@@ -36,7 +38,7 @@ import type { GitHubBuild, GitHubDeploy, GitHubIssue } from '../src/shared/githu
 import { filterTasks, isQuietUpdate, sortBoardItems, sortTasks } from '../src/renderer/lib/task-order.ts';
 import { sortDays, sortPrompts } from '../src/renderer/widgets/sorting.ts';
 import { buildGraph, isBlank, openFirst, type MapNode } from '../src/renderer/map/graph.ts';
-import { arrange, fitHeights, withoutNotes, focusGrid, grid, toolGrid, worldSize, type Rect } from '../src/renderer/map/layouts.ts';
+import { arrange, fitHeights, focusGrid, grid, toolGrid, worldSize, type Rect } from '../src/renderer/map/layouts.ts';
 import { findsOf, stagedAt } from '../src/renderer/intro/finds.ts';
 import { BEATS, UNFOLD } from '../src/renderer/intro/timeline.ts';
 import { mayLook } from '../src/renderer/intro/wait.ts';
@@ -82,7 +84,7 @@ function sampleData() {
     const session = (index: number): SessionSummary => ({ id: `s${index}`, title: `Session ${index}`, cwd: '/', repos: ['/w', `/p/${index % 7}`, `/p/${(index * 3) % 7}`], startedAt: 0, updatedAt: index * 1000, toolCount: index, messageCount: 1, mix: [1, 0, index, 0, 2], topTools: [['Bash', index]], usage: { '2026-12-23': index }, lastText: '', lastStep: '', state: index % 11 === 0 ? 'done' : 'ended', external: false });
     const note = (index: number) => ({ id: `/n/${index}.md`, path: `/n/${index}.md`, title: `Notiz ${index}`, folder: `ordner${index % 5}`, excerpt: '', links: index ? [`/n/${index - 1}.md`] : [] });
     const many = <T>(amount: number, make: (index: number) => T) => Array.from({ length: amount }, (_, index) => make(index));
-    return { sessions: many(120, session), terminals: [], projects: [...many(12, project), { ...project(99), path: '/w', name: 'workspace' }], services: [], shells: [], pages: [], previews: [], remotes: [], orders: [], statuses: [], github: { login: '', own: [], pulls: [], issues: [], boards: [], deploys: [], updatedAt: 0, warnings: [], error: '' }, builds: [], freshIssues: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, notes: [...many(200, note), { ...note(0), id: '/n/projekt3-notiz.md', path: '/n/projekt3-notiz.md', links: [] }], settings: { theme: 'oblivion' as const, fewColors: false, appIcon: 'mask' as const, sound: false, workspace: '/w', projectRoots: [], knowledgeRoots: [], hiddenFolders: [], claudeArgs: [], ownStatusLine: false, showShots: true, issueAlerts: true, updateCheck: true, trustedRepos: [], closesIssues: [], keepIssuesOpen: [], dayFolder: '', dayReviewAt: '', relayText: '', relayAuto: false, awayMinutes: 20, pushRules: {}, projectColors: {}, templates: [], stations: [], widgets: [], isSetUp: true, ownerName: '', editor: '', mailCommand: '', masterRemote: true, masterTitle: 'M', masterAutostart: true, staysInProject: true, separateLogins: true, bars: 'auto' as const, textScale: 1, terminalSize: 13, panels: { steps: true, diff: true, preview: true }, detached: [], language: 'auto' as const }, speech: GERMAN, home: '', editors: [], ready: true };
+    return { sessions: many(120, session), terminals: [], projects: [...many(12, project), { ...project(99), path: '/w', name: 'workspace' }], services: [], shells: [], pages: [], previews: [], remotes: [], operators: [], waitingFiles: 0, orders: [], statuses: [], github: { login: '', own: [], pulls: [], issues: [], boards: [], deploys: [], updatedAt: 0, warnings: [], error: '' }, builds: [], freshIssues: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, notes: [...many(200, note), { ...note(0), id: '/n/projekt3-notiz.md', path: '/n/projekt3-notiz.md', links: [] }], settings: { theme: 'oblivion' as const, fewColors: false, appIcon: 'mask' as const, sound: false, workspace: '/w', projectRoots: [], knowledgeRoots: [], hiddenFolders: [], claudeArgs: [], ownStatusLine: false, showShots: true, issueAlerts: true, updateCheck: true, trustedRepos: [], closesIssues: [], keepIssuesOpen: [], dayFolder: '', dayReviewAt: '', relayText: '', relayAuto: false, awayMinutes: 20, pushRules: {}, projectColors: {}, templates: [], stations: [], widgets: [], isSetUp: true, ownerName: '', editor: '', mailCommand: '', masterRemote: true, masterTitle: 'M', masterAutostart: true, staysInProject: true, separateLogins: true, bars: 'auto' as const, textScale: 1, terminalSize: 13, panels: { steps: true, diff: true, preview: true }, detached: [], language: 'auto' as const }, speech: GERMAN, home: '', editors: [], ready: true };
 }
 
 test('The start folder does not count as a project of a session, matching notes belong to the project', () => {
@@ -110,6 +112,18 @@ test('A session on another device shows its state like an own one, only without 
 test('No look takes the color of its state from the edge of a card', () => {
     const themes = readFileSync(new URL('../src/renderer/styles/themes.css', import.meta.url), 'utf8');
     for (const [rule, selector = ''] of themes.matchAll(/^ *([^{}\n]*\.card\b[^{}\n]*) \{[^}]*\}/gm)) if (/border(-color)?:/.test(rule)) assert.match(selector, /^:where\(&\) \.card$/);
+});
+
+test('Pulses: the same course as before in fewer steps, everything else is left alone', () => {
+    const fade = (animationName: string, currentTime: number): Fade & { paused: number } => ({ animationName, currentTime, paused: 0, pause() { this.paused++; } });
+    const [glyph, dot, loading] = [fade('pulse', 0), fade('pulse', 700), fade('sweep', 5)];
+    const pulses = new Pulses();
+    assert.equal(pulses.step([glyph, loading], 1000), true);
+    assert.equal(pulses.step([glyph, dot, loading], 1066), true);
+    assert.equal(pulses.step([glyph, dot, loading], 1133), true);
+    assert.deepEqual([glyph.currentTime, dot.currentTime, loading.currentTime], [133, 767, 5]);
+    assert.deepEqual([glyph.paused, dot.paused, loading.paused], [1, 1, 0]);
+    assert.equal(pulses.step([loading], 1200), false);
 });
 
 test('Empty map: the first steps never cover an open session', () => {
@@ -278,14 +292,28 @@ test('What was marked on a page is checked and shortened', () => {
     assert.match(markedText('Größer machen', 'http://localhost:1/', marked, '/tmp/a.png'), /^Größer machen\n[\s\S]*Bauteil: Knopf[\s\S]*a\.png$/);
 });
 
+const pull = { repo: 'a/b', number: 1, title: 'x', url: 'u1', branch: 'z', author: 'ich', isDraft: false, checks: 'failed' as const, checkCount: { green: 0, all: 1 }, review: 'open' as const, openThreads: 2, isMine: true, wantsReview: false, hasConflict: false, labels: [], comments: 0, additions: 0, deletions: 0, files: 0, createdAt: 0, updatedAt: 0 };
+
 test('What is waiting: sessions before PRs, other people’s PRs only if a review is requested', () => {
-    const pull = { repo: 'a/b', number: 1, title: 'x', url: 'u1', branch: 'z', author: 'ich', isDraft: false, checks: 'failed' as const, checkCount: { green: 0, all: 1 }, review: 'open' as const, openThreads: 2, isMine: true, wantsReview: false, hasConflict: false, labels: [], comments: 0, additions: 0, deletions: 0, files: 0, createdAt: 0, updatedAt: 0 };
     const data = sampleData();
     const github = { ...data.github, pulls: [pull, { ...pull, url: 'u2', isMine: false }, { ...pull, url: 'u3', checks: 'ok' as const, openThreads: 0 }] };
     const terminals = [{ id: 't', kind: 'claude' as const, cwd: '/', title: '', sessionId: 's11', running: true }];
-    const items = waitingItems({ sessions: data.sessions, terminals, github });
+    const items = waitingItems({ ...data, terminals, github });
     assert.deepEqual(items.map(({ key }) => key), ['t', 'u1']);
     assert.equal(items[1]?.reason, 'Checks rot, 2 offene Kommentare');
+});
+
+test('Waiting for you: sessions of a connected device count too, between the own ones and GitHub', () => {
+    const data = sampleData();
+    const [own] = data.sessions;
+    assert.ok(own);
+    const remote = (id: string, state: SessionSummary['state'], isAway = false) => ({ ...own, id, state, key: `d/${id}`, deviceId: 'd', deviceName: 'Laptop', isAway, project: '', folder: '', github: '', workers: 0, lastStep: 'Welche Farbe?' });
+    const remotes = [remote('asks', 'asks'), remote('done', 'done'), remote('busy', 'busy'), remote('ready', 'ready'), remote('away', 'asks', true)];
+    const terminals = [{ id: 't', kind: 'claude' as const, cwd: '/', title: '', sessionId: 's11', running: true }];
+    const items = waitingItems({ ...data, remotes, terminals, github: { ...data.github, pulls: [pull] } });
+    assert.deepEqual(items.map(({ key }) => key), ['t', 'd/asks', 'd/done', 'u1']);
+    assert.equal(waitingAmount({ sessions: [{ ...own, state: 'asks' }, { ...own, state: 'busy' }], remotes }), 3);
+    assert.deepEqual(items.slice(1, 3).map(({ reason, view }) => [reason, view]), [['Laptop, Fragt: Welche Farbe?', { kind: 'remote', id: 'd/asks' }], ['Laptop, Fertig', { kind: 'remote', id: 'd/done' }]]);
 });
 
 test('Usage only counts the last seven days', () => {
@@ -357,7 +385,8 @@ test('GitHub is in every view and hangs on its project', () => {
         for (const layout of ['map', 'orbit', 'matrix', 'table'] as const) {
             const { targets } = arrange(graph, { ...getOptions(), layout, hub: '/p/3', table: 'task' }, size);
             const tasks = [...targets.keys()].filter((id) => graph.byId.get(id)?.kind === 'task');
-            assert.ok(tasks.length > 2, `${layout} ${size.width}: ${tasks.length} tasks`);
+            // The map only shows what needs you, everything else is in the GitHub window.
+            assert.ok(layout === 'map' ? tasks.length === 1 : tasks.length > 2, `${layout} ${size.width}: ${tasks.length} tasks`);
             if (layout !== 'orbit') assert.ok(targets.has(pull.url), `${layout} ${size.width}: the PR is missing`);
             const shown = [...targets.values()].filter((target) => !target.parent).map((target) => target.rect);
             for (const [index, a] of shown.entries()) for (const b of shown.slice(index + 1)) assert.ok(!overlap(a, b), `${layout} ${size.width}: cards overlap`);
@@ -536,6 +565,21 @@ test('Team: silent after ten minutes, share of the usage, notes at the lead', ()
     assert.deepEqual(team.workers.map((worker) => workerText(worker, now)), ['arbeitet', 'still seit 11 min', 'fertig']);
     assert.deepEqual(team.workers.map((worker) => usageInTeam(worker, team)), [30, 10, 10]);
     assert.deepEqual(teamChips(team.workers, now).map(({ name }) => name), ['1 Worker still', '1 Worker arbeitet', '1 Worker fertig']);
+    assert.deepEqual(teamChips([...team.workers, entry('w', 'ready', 1, 1, 'lead'), entry('f', 'asks', 1, 1, 'lead')], now).map(({ name }) => name), ['1 Worker still', '2 Worker warten', '1 Worker arbeitet', '1 Worker fertig']);
+});
+
+test('Card of a session with workers: the state once, the workers as labels, most urgent first', () => {
+    const data = sampleData();
+    const [own] = data.sessions;
+    assert.ok(own);
+    const now = 100 * 60_000;
+    const worker = (id: string, state: SessionSummary['state'], minutes: number) => ({ ...own, id, state, lead: own.id, updatedAt: now - minutes * 60_000 });
+    const lead = { ...own, state: 'busy' as const, updatedAt: now };
+    const { content } = buildGraph({ ...data, orders: [], sessions: [lead, worker('a', 'busy', 1), worker('b', 'busy', 11), worker('c', 'asks', 1)] }, now).byId.get(own.id) ?? {};
+    assert.equal(content?.eyebrow, 'arbeitet');
+    assert.deepEqual(content?.chips.map(({ name }) => name), ['1 Worker still', '1 Worker wartet', '1 Worker arbeitet']);
+    assert.deepEqual(content?.team, content?.chips);
+    assert.equal(buildGraph({ ...data, orders: [], sessions: [lead] }, now).byId.get(own.id)?.content.team, undefined);
 });
 
 test('Map: workers are right behind their session', () => {
@@ -566,13 +610,11 @@ test('Map: the master is not among the sessions, its workers are', () => {
     assert.deepEqual(graph.nodes.filter((node) => node.kind === 'session').map((node) => node.id), ['w', 's']);
 });
 
-test('Map without knowledge: no notes, the rest gets the space', () => {
+
+test('Map without knowledge: no notes', () => {
     const data = sampleData();
     const kinds = (hideNotes: boolean) => new Set(buildGraph(data, 0, { hideNotes }).nodes.map((node) => node.kind));
     assert.deepEqual([kinds(false).has('note'), kinds(true).has('note'), kinds(true).has('folder'), kinds(true).has('project')], [true, false, false, true]);
-    const zones = withoutNotes({ sessions: [0.02, 0.37], projects: [0.4, 0.66], tasks: [0, 0], tools: [0, 0], notes: [0.69, 0.99] });
-    assert.equal(zones.sessions[0], 0.02);
-    assert.ok(Math.abs(zones.projects[1] - 0.99) < 1e-9 && zones.sessions[1] < zones.projects[0]);
 });
 
 test('Widgets: as tall as their content, with too little space only the long ones give some up', () => {
@@ -600,20 +642,25 @@ test('GitHub: automatic update PRs are quiet unless their checks are red', () =>
     assert.equal(isQuietUpdate(issueOf(1, { author: 'renovate' })), false);
 });
 
-test('Map: selection and order of issues and PRs, the heading can still be clicked', () => {
+test('Map: the GitHub column only shows what needs you, below it everything opens', () => {
     const data = sampleData();
-    const github = { ...data.github, pulls: [pullOf(5), pullOf(6, { author: 'dependabot' })], issues: Array.from({ length: 30 }, (_, index) => issueOf(index + 10)) };
-    const heading = (taskChoice: { order: 'important' | 'newest'; filter: 'all' | 'issue' | 'pull'; showsUpdates: boolean }) => {
-        const graph = buildGraph({ ...data, github }, 0, { taskChoice });
-        const { labels, targets } = arrange(graph, { ...getOptions(), layout: 'map' }, { width: 2560, height: 1300 });
-        const shown = graph.nodes.filter((node) => node.kind === 'task' && targets.has(node.id));
-        return [labels.find(({ action }) => action === 'tasks')?.text, shown[0]?.task?.number];
+    const pulls = [pullOf(5), pullOf(6, { author: 'dependabot' }), pullOf(7, { wantsReview: true }), pullOf(8, { isMine: true, checks: 'failed' })];
+    const issues = Array.from({ length: 30 }, (_, index) => issueOf(index + 10));
+    const column = (given: Partial<Snapshot['github']>, filter = '') => {
+        const graph = buildGraph({ ...data, github: { ...data.github, pulls: [], issues: [], ...given } }, 0, { taskChoice: { order: 'important', filter: 'all', showsUpdates: false } });
+        const { labels, targets } = arrange(graph, { ...getOptions(), layout: 'map', filter }, { width: 2560, height: 1300 });
+        const rects = graph.nodes.flatMap((node) => (node.kind === 'task' && targets.has(node.id) ? [{ number: node.task?.number, rect: targets.get(node.id)?.rect }] : []));
+        return { heading: labels.find(({ action }) => action === 'tasks')?.text, all: labels.find(({ action }) => action === 'github'), numbers: rects.map(({ number }) => number), lowest: Math.max(0, ...rects.map(({ rect }) => (rect ? rect.y + rect.h : 0))) };
     };
-    assert.deepEqual(heading({ order: 'important', filter: 'all', showsUpdates: false }), ['GitHub, 24 von 31', 5]);
-    assert.deepEqual(heading({ order: 'newest', filter: 'all', showsUpdates: true }), ['GitHub, 24 von 32', 39]);
-    assert.deepEqual(heading({ order: 'important', filter: 'pull', showsUpdates: false }), ['GitHub', 5]);
-    const onlyUpdates = buildGraph({ ...data, github: { ...github, pulls: [pullOf(6, { author: 'dependabot' })], issues: [] } }, 0, { taskChoice: { order: 'important', filter: 'all', showsUpdates: false } });
-    assert.ok(arrange(onlyUpdates, { ...getOptions(), layout: 'map' }, { width: 2560, height: 1300 }).labels.some(({ action }) => action === 'tasks'));
+    const full = column({ pulls, issues });
+    assert.deepEqual([full.heading, full.all?.text, full.numbers], ['GitHub, braucht dich', 'Alle 34 ansehen', [7, 8]]);
+    assert.ok(full.all && full.all.y > full.lowest && full.all.y < 700);
+    const calm = column({ issues });
+    assert.deepEqual([calm.heading, calm.all?.text, calm.numbers], ['GitHub', 'Alle 30 ansehen', []]);
+    assert.deepEqual([column({}).heading, column({}).all], [undefined, undefined]);
+    assert.deepEqual(column({ pulls, issues }, 'issue 12').numbers, [12]);
+    const many = column({ pulls: Array.from({ length: 24 }, (_, index) => pullOf(index + 1, { wantsReview: true })) });
+    assert.ok(many.numbers.length === 24 && many.all && many.all.y >= many.lowest && many.all.y < 1300);
 });
 
 test('Intro: the beam finds everything before it unfolds, and every card ends exactly in its place', () => {

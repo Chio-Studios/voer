@@ -43,7 +43,7 @@ const GRID_MIN = 11;
 export const toScreen = ({ width, height, camera }: View, x: number, y: number) => ({ x: (x - camera.x) * camera.z + width / 2, y: (y - camera.y) * camera.z + height / 2 });
 
 /** Dot grid with crosses; under the lens it gives way and glows, as if seen through glass. */
-export function drawGrid(context: CanvasRenderingContext2D, view: View, lens: Lens, palette: Palette): void {
+export function drawGrid(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, view: View, lens: Lens, palette: Palette): void {
     const { width, height, camera } = view;
     const level = Math.ceil(Math.log(GRID_MIN / (GRID_BASE * camera.z)) / Math.log(GRID_RATIO));
     const minor = GRID_BASE * GRID_RATIO ** level * camera.z;

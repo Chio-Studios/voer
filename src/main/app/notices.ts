@@ -6,6 +6,7 @@ import { issueNotes } from '../github/issues.ts';
 import { LimitWatch } from './limits.ts';
 import { watchResult, watchTitle } from '../../shared/watch-words.ts';
 import type { Watch } from '../../shared/watches.ts';
+import { waitingAmount } from './waiting-amount.ts';
 import type { Windows } from './windows.ts';
 import { t } from '../../texts/index.ts';
 
@@ -32,8 +33,8 @@ export class Notices {
         this.windows = windows;
     }
 
-    countWaiting(sessions: SessionSummary[]): void {
-        app.setBadgeCount(sessions.filter((entry) => entry.state === 'asks' || entry.state === 'done').length);
+    countWaiting(state: Pick<Snapshot, 'sessions' | 'remotes'>): void {
+        app.setBadgeCount(waitingAmount(state));
     }
 
     attention(session: SessionSummary): void {
@@ -72,6 +73,19 @@ export class Notices {
         const heading = refusal ? t.devices.orderRefused(deviceName, t.devices.orderReasons[refusal]) : kind === 'start' ? t.devices.orderStarted(deviceName, title) : t.devices.orderCame(deviceName, title);
         const words = text.replace(/\s+/g, ' ').slice(0, 160) + (text.length > 160 ? '…' : '');
         this.windows.emit('warning', words ? `${heading}: ${words}` : heading);
+        send(heading, words, () => this.windows.show());
+    }
+
+    /** Always both: with this someone can do everything here. */
+    visit(deviceName: string, title: string): void {
+        const [heading, words] = [t.devices.visit(deviceName), t.devices.visitNote(title)];
+        this.windows.emit('warning', `${heading}: ${words}`);
+        send(heading, words, () => this.windows.show());
+    }
+
+    /** Files from another device wait, or have gone in. */
+    files(heading: string, words: string): void {
+        this.windows.emit('warning', `${heading}: ${words}`);
         send(heading, words, () => this.windows.show());
     }
 

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionDetail, Step, StepDetail } from '../../shared/types.ts';
-import { showSession } from '../lib/actions.ts';
-import { api } from '../lib/api.ts';
+import { attempt, showSession } from '../lib/actions.ts';
+import { useWorkSource } from '../lib/work-source.ts';
 import { clock, count, duration } from '../lib/format.ts';
 import { useStore } from '../lib/store.ts';
 import type { TeamOf } from '../lib/team.ts';
@@ -14,9 +14,10 @@ const SHOWN = 300;
 
 function StepContent({ sessionId, step }: { sessionId: string; step: Step }) {
     const [detail, setDetail] = useState<StepDetail>();
+    const source = useWorkSource();
     useEffect(() => {
-        void api.request('stepDetail', sessionId, step.id).then(setDetail);
-    }, [sessionId, step.id, step.state]);
+        void attempt(() => source.step(sessionId, step.id)).then(setDetail);
+    }, [source, sessionId, step.id, step.state]);
     if (!detail) return null;
     return (
         <div className="step-detail">
@@ -43,7 +44,7 @@ function StepRow({ sessionId, step, hasContent }: { sessionId: string; step: Ste
     );
 }
 
-/** What Claude is doing right now: every tool with duration and result. From another device only the names come, not what is in them. */
+/** What Claude is doing right now: every tool with duration and result. Read along from another device, only the names come, not what is in them. */
 export function StepsPanel({ detail, previous, team, isRemote = false }: { detail: SessionDetail | null; previous?: string | undefined; team?: TeamOf | undefined; isRemote?: boolean }) {
     const before = useStore((state) => state.data.sessions.find((session) => session.id === previous));
     const list = useRef<HTMLOListElement>(null);

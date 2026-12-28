@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { OpenTerminal, SessionDetail } from '../../shared/types.ts';
+import { isRemoteTerminal } from '../../shared/devices.ts';
 import { closeTerminal } from '../lib/actions.ts';
 import { shortPath } from '../lib/format.ts';
 import { useStore } from '../lib/store.ts';
@@ -7,6 +8,7 @@ import { attach, onScrolledAway, restart, scrollToEnd } from '../lib/terminal-re
 import { Panel } from './Panel.tsx';
 import { ToEnd } from './ToEnd.tsx';
 import { ShotStrip } from './ShotStrip.tsx';
+import { OperatedStrip } from './OperatedStrip.tsx';
 import { Button } from '../ui/Button.tsx';
 import { t } from '../../texts/index.ts';
 
@@ -16,9 +18,11 @@ interface TerminalPanelProps {
     isActive: boolean;
     hasHeader?: boolean;
     heading?: ReactNode;
+    /** Instead of the folder. */
+    fact?: string;
 }
 
-export function TerminalPanel({ terminal, detail, isActive, hasHeader = true, heading }: TerminalPanelProps) {
+export function TerminalPanel({ terminal, detail, isActive, hasHeader = true, heading, fact }: TerminalPanelProps) {
     const box = useRef<HTMLDivElement>(null);
     const home = useStore((state) => state.data.home);
     const wasRunning = useRef(false);
@@ -28,7 +32,8 @@ export function TerminalPanel({ terminal, detail, isActive, hasHeader = true, he
     useEffect(() => onScrolledAway(terminal.id, setAway), [terminal.id, isActive]);
     const hasEnded = wasRunning.current && !terminal.running;
     return (
-        <Panel title={terminal.kind === 'claude' ? t.panels.claudeCode : t.panels.terminal} className="terminal" heading={heading} hasHeader={hasHeader} fact={shortPath(terminal.cwd, home)}>
+        <Panel title={terminal.kind === 'claude' ? t.panels.claudeCode : t.panels.terminal} className="terminal" heading={heading} hasHeader={hasHeader} fact={fact ?? shortPath(terminal.cwd, home)}>
+            <OperatedStrip terminalId={terminal.id} />
             <div ref={box} className="terminal-box" />
             {isAway && <ToEnd onClick={() => scrollToEnd(terminal.id)} />}
             <ShotStrip detail={detail} />
@@ -38,9 +43,7 @@ export function TerminalPanel({ terminal, detail, isActive, hasHeader = true, he
                     <Button icon={terminal.kind === 'claude' ? 'play' : 'reload'} variant="primary" onClick={() => void restart(terminal.id)}>
                         {terminal.kind === 'claude' ? t.panels.resume : t.panels.restart}
                     </Button>
-                    <Button onClick={() => void closeTerminal(terminal.id)}>
-                        {t.panels.close}
-                    </Button>
+                    {!isRemoteTerminal(terminal.id) && <Button onClick={() => void closeTerminal(terminal.id)}>{t.panels.close}</Button>}
                 </div>
             )}
         </Panel>

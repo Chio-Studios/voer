@@ -78,6 +78,7 @@ export const lib = {
     theActionsRun: (name: string | number, repo: string | number, id: string | number, repo2: string | number) => `Der Actions-Lauf „${name}“ in ${repo} ist rot. Sieh ihn dir mit „gh run view ${id} --repo ${repo2} --log-failed“ an und behebe die Ursache. Nichts pushen, bevor ich es sage. `,
     creatingWorktree: 'Worktree wird angelegt',
     workersSilent: (amount: number) => `${amount} Worker still`,
+    workersWaiting: (amount: number) => `${amount} Worker ${amount === 1 ? 'wartet' : 'warten'}`,
     workersBusy: (amount: number) => `${amount} Worker ${amount === 1 ? 'arbeitet' : 'arbeiten'}`,
     workersFinished: (amount: number) => `${amount} Worker fertig`,
     workers: (amount: number) => `${amount} Worker`,
@@ -92,4 +93,6 @@ export const lib = {
     noResult: 'ohne Ergebnis, nicht mehr zu finden',
     wokenUp: 'aufgewacht',
     failed: 'fehlgeschlagen',
+    ticked: 'erledigt',
+    notTicked: 'offen',
 };

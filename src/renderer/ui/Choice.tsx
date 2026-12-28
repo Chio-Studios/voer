@@ -25,9 +25,18 @@ export function Choice<T extends string>({ value, options, label, icons, onChang
     );
 }
 
+export interface Toggle<T extends string> {
+    key: T;
+    label: string;
+    isOn: boolean;
+    title?: string;
+    icon?: IconName;
+    isIconOnly?: boolean;
+}
+
 interface TogglesProps<T extends string> {
     /** `isOn` per entry, each switches on its own. */
-    options: { key: T; label: string; isOn: boolean; title?: string; icon?: IconName; isIconOnly?: boolean }[];
+    options: Toggle<T>[];
     label?: string;
     onToggle: (key: T) => void;
 }

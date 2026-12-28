@@ -19,7 +19,7 @@ function Load({ label, note, share, isTight }: { label: string; note: string; sh
             <span>{label}</span>
             <small>{note}</small>
             <i className="track">
-                <i style={{ width: `${Math.min(100, share)}%` }} />
+                <i style={{ transform: `scaleX(${Math.min(100, share) / 100})` }} />
             </i>
         </li>
     );

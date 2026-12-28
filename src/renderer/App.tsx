@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRODUCT } from '../shared/product.ts';
-import { closeGitHub, goBack } from './lib/actions.ts';
+import { goBack, leaveGitHub, takesGitHubEscape } from './lib/actions.ts';
 import { hearApp } from './lib/app-sounds.ts';
 import { api } from './lib/api.ts';
 import { seenSessions } from './lib/seen.ts';
@@ -21,6 +21,7 @@ import { Notice } from './views/Notice.tsx';
 import { NoteView } from './views/NoteView.tsx';
 import { ProjectView } from './project/ProjectView.tsx';
 import { DocView } from './views/DocView.tsx';
+import { FilesModal } from './files/FilesModal.tsx';
 import { RemoteView } from './views/RemoteView.tsx';
 import { SessionView } from './views/SessionView.tsx';
 import { TaskView } from './views/TaskView.tsx';
@@ -62,7 +63,7 @@ function useRecentViews(view: View | null, beside: View | null): View[] {
 function PlaceLayer({ view, half }: { view: View; half: 'left' | 'right' | undefined }) {
     const isBeside = half === 'right';
     return (
-        <div className="layer" data-half={half} data-flows={half ? undefined : true}>
+        <div className="layer" data-half={half} data-flows={half || view.kind === 'remote' ? undefined : true}>
             {view.kind === 'project' && <ProjectView key={view.id} path={view.id} isBeside={isBeside} />}
             {view.kind === 'note' && <NoteView id={view.id} isBeside={isBeside} />}
             {view.kind === 'doc' && <DocView key={view.id} path={view.id} isBeside={isBeside} />}
@@ -78,7 +79,6 @@ export function App() {
     const arePadsOpen = useStore((state) => state.arePadsOpen);
     const isMasterOpen = useStore((state) => state.isMasterOpen);
     const isGitHubOpen = useStore((state) => state.isGitHubOpen);
-    const gitHubFilter = useStore((state) => state.gitHubFilter);
     const menu = useStore((state) => state.menu);
     const handover = useStore((state) => state.handover);
     const beside = useStore((state) => (state.view ? state.beside : null));
@@ -115,7 +115,7 @@ export function App() {
         const leave = () => {
             const { view: current, overlay: open } = getState();
             if (getState().handover) return;
-            if (!open && !getState().menu && getState().isGitHubOpen) return closeGitHub();
+            if (!open && !getState().menu && takesGitHubEscape()) return leaveGitHub();
             // In a Claude window Esc belongs to Claude Code, it interrupts the work there.
             if (!open && current && isPlace(current) && !getState().menu) goBack();
         };
@@ -144,8 +144,8 @@ export function App() {
                 ))}
                 {view && !isSession(view) && <PlaceLayer view={view} half={beside ? 'left' : undefined} />}
                 {beside && !isSession(beside) && <PlaceLayer view={beside} half="right" />}
-                {isGitHubOpen && <GitHubDrawer key={gitHubFilter} />}
             </main>
+            {isGitHubOpen && <GitHubDrawer />}
             {arePadsOpen && <PadDrawer />}
             </div>
             {(overlay === 'finder' || overlay === 'beside') && <Finder key={overlay} isBeside={overlay === 'beside'} />}
@@ -160,6 +160,7 @@ export function App() {
             {overlay === 'push' && <PushModal />}
             {overlay === 'servers' && <ServerModal />}
             {overlay === 'team' && <TeamModal />}
+            {overlay === 'files' && <FilesModal />}
             {handover && <HandOver handover={handover} />}
             <Notice />
             <HandLayer />

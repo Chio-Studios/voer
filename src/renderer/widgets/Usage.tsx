@@ -22,7 +22,7 @@ function Bar({ label, note, share, onClick }: { label: string; note: string; sha
                 <span>{label}</span>
                 <small>{note}</small>
                 <i className="track" data-level={share >= 85 ? 'tight' : share >= 60 ? 'high' : undefined}>
-                    <i style={{ width: `${Math.min(100, share)}%` }} />
+                    <i style={{ transform: `scaleX(${Math.min(100, share) / 100})` }} />
                 </i>
             </Button>
         </li>

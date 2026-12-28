@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { count } from '../lib/format.ts';
 import { useStore } from '../lib/store.ts';
 import { MusicMenu } from '../music/MusicMenu.tsx';
-import { DevicesHint } from '../settings/DevicesHint.tsx';
+import { DevicesHints } from '../settings/DevicesHint.tsx';
 import { openSettings } from '../settings/open.ts';
 import { rememberLoad } from '../system/history.ts';
 import { SystemMenu } from '../system/SystemMenu.tsx';
@@ -24,7 +24,7 @@ export function HeaderStatus() {
                     {count(problems, t.panels.problem, t.panels.problems)}
                 </Button>
             )}
-            <DevicesHint />
+            <DevicesHints />
             <TimerClock />
             <MusicMenu />
             {system && <SystemMenu system={system} />}
