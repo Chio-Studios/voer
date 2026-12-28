@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { run } from '../lib/run.ts';
 
@@ -10,7 +10,10 @@ export async function excludeHere(repo: string, path: string, isFolder = false):
     if (await isIgnored(repo, probe)) return true;
     const place = (await run('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: repo })).trim();
     const file = isAbsolute(place) ? place : join(repo, place);
+    const line = `/${path.replace(/[\\*?[\]]/g, '\\$&')}${isFolder ? '/' : ''}`;
+    // The project may insist on having it, then the line is there and does not help.
+    if (existsSync(file) && readFileSync(file, 'utf8').split(/\r?\n/).includes(line)) return false;
     mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, `\n/${path.replace(/[\\*?[\]]/g, '\\$&')}${isFolder ? '/' : ''}\n`);
+    appendFileSync(file, `\n${line}\n`);
     return isIgnored(repo, probe);
 }

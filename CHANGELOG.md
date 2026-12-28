@@ -7,9 +7,6 @@ What is new in each version. The section of a version becomes the text of its re
 - **GitHub is calm now:** ⌘G shows what needs you first, with the reason, and below it one line per issue and PR, folded by project. Details open beside the list, ↑ and ↓ go through it
 - **GitHub window like the master:** drag its width, open it on the left or right, or pin it. It always lies opposite the master, so both fit at the same time
 - **Map:** the GitHub column only shows what needs you, everything else is behind “View all”
-- **See at once which session belongs to which project:** a session carries the color of its project on its whole card, with the name of the project in the same color. What it is doing is now a labeled sign at the top, so the two cannot be mixed up
-- **Colors for projects:** choose one with “Color” at the top of a project, or with a right-click as before. It is stored in `.voer.json` in the folder of the project and stays with it, worktrees follow. Git never sees the file, and your project is not changed
-- **Tickets:** the reason also shows if the title takes two lines
 
 ## 0.2.1
 

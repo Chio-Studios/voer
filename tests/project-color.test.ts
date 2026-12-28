@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { readProject } from '../src/main/projects/git.ts';
-import { PROJECT_FILE, readProjectColor, writeProjectColor } from '../src/main/projects/project-file.ts';
+import { PROJECT_FILE, readProjectColor, withStoredColor, writeProjectColor } from '../src/main/projects/project-file.ts';
+import { mainFolderOf } from '../src/main/projects/projects.ts';
 import { createWorktree } from '../src/main/projects/worktrees.ts';
 import type { Settings, Snapshot } from '../src/shared/types.ts';
 const { chosenColor, projectColor } = await import('../src/renderer/lib/colors.ts');
@@ -50,6 +51,15 @@ test('Color of a project: worktrees have it too, also in Git', async () => {
     const { path } = await createWorktree(repo, folder, { name: 'beside', branch: 'beside' });
     await writeProjectColor(repo, 'pink');
     assert.equal((await readProject(path)).color, 'pink');
+    const old = await readProject(path);
+    await writeProjectColor(repo, 'orange');
+    assert.equal(withStoredColor(old).color, 'orange');
+    assert.equal(mainFolderOf(path), repo);
+    const foreign = join(folder, 'foreign');
+    mkdirSync(foreign);
+    writeFileSync(join(foreign, '.git'), readFileSync(join(path, '.git')));
+    assert.equal(mainFolderOf(foreign), undefined);
+    await writeProjectColor(repo, 'pink');
     writeFileSync(fileOf(path), '{"color":"red"}');
     assert.equal((await readProject(path)).color, 'pink');
     assert.equal(git(path, 'status', '--porcelain'), '');
@@ -103,8 +113,11 @@ test('Color of a project: a file that is in Git on purpose stays there, one that
     assert.equal(readProjectColor(shared), 'blue');
     assert.equal(excluded(shared), 0);
     assert.match(git(shared, 'status', '--porcelain'), /^ M \.voer\.json/);
+    assert.equal(await writeProjectColor(shared, undefined), true);
+    assert.equal(readFileSync(fileOf(shared), 'utf8'), '{}\n', 'never deleted for everyone');
     const wanted = project('seven', { '.gitignore': '!.voer.json\n' });
-    assert.equal(await writeProjectColor(wanted, 'blue'), false);
+    for (const color of ['blue', 'red'] as const) assert.equal(await writeProjectColor(wanted, color), false);
+    assert.equal(excluded(wanted), 1);
     assert.equal(existsSync(fileOf(wanted)), false);
 });
 

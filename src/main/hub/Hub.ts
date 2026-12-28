@@ -11,8 +11,8 @@ import { readSpanWorks } from '../away/span-work.ts';
 import { backgroundShells, readOutput, stopShell } from '../claude/background.ts';
 import { ClaudeStatusFiles, originalStatusLine } from '../claude/claude-status.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
-import { projectName, worktreeOf } from '../projects/git.ts';
-import { PROJECT_FILE, readProjectColor, writeProjectColor } from '../projects/project-file.ts';
+import { projectName } from '../projects/git.ts';
+import { PROJECT_FILE, readProjectColor, withStoredColor, writeProjectColor } from '../projects/project-file.ts';
 import { GitHubFeed } from '../github/github-feed.ts';
 import { IssueWatch } from '../github/issues.ts';
 import { readNotes } from '../widgets/knowledge.ts';
@@ -22,7 +22,7 @@ import { callPreviewTool } from '../preview/preview-tools.ts';
 import { McpServer, type ShareInput, type ShareTool } from '../claude/mcp-server.ts';
 import type { ClaudeShares } from '../shares/ClaudeShares.ts';
 import { descendants, readProcesses } from '../system/processes.ts';
-import { findRepositories, readProjects } from '../projects/projects.ts';
+import { findRepositories, mainFolderOf, readProjects } from '../projects/projects.ts';
 import { readServices } from '../projects/services.ts';
 import { claudeProblems, runningVersion } from '../claude/claude-check.ts';
 import { liveSession, unreadableSessions } from '../claude/live-sessions.ts';
@@ -160,6 +160,8 @@ export class Hub {
     private readonly secrets: HubSecrets;
     private readonly languages: string[];
     private isStopped = false;
+    /** A round of reading that began before a color was chosen must not bring back the old one. */
+    private colorChanges = 0;
     private isStarted = false;
     private readonly waiting: (() => void)[] = [];
 
@@ -400,14 +402,16 @@ export class Hub {
 
     /** Stored with the project if possible, otherwise in the settings. */
     async setProjectColor(path: string, color: ProjectColor | undefined): Promise<void> {
-        const main = worktreeOf(path) ?? path;
+        const main = mainFolderOf(path);
+        if (!main) throw new Error(t.app.notAGitRepo);
         const isStored = await writeProjectColor(main, color);
+        this.colorChanges++;
         const isOf = (project: Project) => project.path === main || project.worktreeOf === main;
         const own = new Set([main, path, ...this.stand.current.projects.filter(isOf).map((project) => project.path)]);
         const others = Object.fromEntries(Object.entries(this.store.settings.projectColors).filter(([key]) => !own.has(key)));
         this.saveSettings({ projectColors: isStored || !color ? others : { ...others, [main]: color } });
+        this.publish({ projects: this.stand.current.projects.map((project) => (isOf(project) ? withStoredColor(project) : project)) });
         const stored = readProjectColor(main);
-        this.publish({ projects: this.stand.current.projects.map(({ color: old, ...project }) => (isOf(project) ? { ...project, ...(stored ? { color: stored } : {}) } : { ...project, ...(old ? { color: old } : {}) })) });
         // The file counts first, so the choice would have no effect.
         if (stored && stored !== color) throw new SpokenError(() => t.git.colorCannotBeChanged(PROJECT_FILE));
     }
@@ -643,9 +647,11 @@ export class Hub {
         this.problems.set('repos', explainHeldBack(heldBack(), (repo) => projectName(repo).name));
     }
 
-    private readProjects(...more: string[]): Promise<Project[]> {
+    private async readProjects(...more: string[]): Promise<Project[]> {
+        const { colorChanges } = this;
         const fromSessions = more.concat( this.stand.current.sessions.flatMap((session) => session.repos));
-        return readProjects(findRepositories(this.store.settings.projectRoots, fromSessions));
+        const projects = await readProjects(findRepositories(this.store.settings.projectRoots, fromSessions));
+        return colorChanges === this.colorChanges ? projects : projects.map(withStoredColor);
     }
 
     private publish(part: Partial<Snapshot>): void {

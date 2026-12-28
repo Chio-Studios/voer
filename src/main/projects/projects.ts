@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Project } from '../../shared/types.ts';
-import { readProject } from './git.ts';
+import { readProject, worktreeOf } from './git.ts';
 import { platform } from '../platform/index.ts';
 import { mapLimited } from '../lib/run.ts';
 
@@ -30,6 +30,13 @@ export function worktreesOf(repo: string): string[] {
         .filter((file) => existsSync(file))
         .map((file) => dirname(platform.files.native(readFileSync(file, 'utf8').trim())))
         .filter((path) => existsSync(path));
+}
+
+/** The main folder of a project. Only if it knows this worktree too, the note in a foreign folder could name any repo. */
+export function mainFolderOf(path: string): string | undefined {
+    const main = worktreeOf(path);
+    if (!main) return path;
+    return existsSync(main) && worktreesOf(main).some((worktree) => realpathSync(worktree) === realpathSync(path)) ? main : undefined;
 }
 
 /** All repos below the configured folders, plus every one a session has worked in. */

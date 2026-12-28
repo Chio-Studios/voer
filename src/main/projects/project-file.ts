@@ -2,6 +2,7 @@ import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readF
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { isProjectColor, type ProjectColor } from '../../shared/project-color.ts';
+import type { Project } from '../../shared/types.ts';
 import { isFields, type Fields } from '../lib/fields.ts';
 import { run } from '../lib/run.ts';
 import { excludeHere } from './exclude.ts';
@@ -41,6 +42,12 @@ export function readProjectColor(main: string): ProjectColor | undefined {
     return isProjectColor(color) ? color : undefined;
 }
 
+/** The same project with the color that is stored right now. */
+export function withStoredColor({ color: _old, ...project }: Project): Project {
+    const color = readProjectColor(project.worktreeOf ?? project.path);
+    return { ...project, ...(color ? { color } : {}) };
+}
+
 function replace(path: string, fields: Fields): void {
     const beside = `${path}.${randomUUID()}.tmp`;
     try {
@@ -58,15 +65,16 @@ export async function writeProjectColor(main: string, color: ProjectColor | unde
     const path = join(main, PROJECT_FILE);
     try {
         if (!usableFields(main)) return false;
-        // If the project has it in Git on purpose, that is not ours to change.
-        if (color && !(await isInGit(main)) && !(await excludeHere(main, PROJECT_FILE))) return false;
+        // If the project has it in Git on purpose, it stays there: neither excluded nor deleted.
+        const isShared = await isInGit(main);
+        if (color && !isShared && !(await excludeHere(main, PROJECT_FILE))) return false;
         const fields = usableFields(main);
         if (!fields) return false;
         const isThere = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
         if (isThere) accessSync(path, constants.W_OK);
         const { color: _old, ...others } = fields;
         if (color) replace(path, { ...fields, color });
-        else if (isThere && Object.keys(others).length === 0) unlinkSync(path);
+        else if (isThere && !isShared && Object.keys(others).length === 0) unlinkSync(path);
         else if (isThere) replace(path, others);
         return true;
     } catch {
