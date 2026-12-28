@@ -54,6 +54,18 @@ export function gigabytes(bytes: number): string {
 export const shortPath = (path: string, home: string) => (home && path.startsWith(home) ? `~${path.slice(home.length)}` : path);
 export const count = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
 
+/** How long ago in one short word: “20 min”, “3 h”, “5 days”, “7 weeks”. */
+export function age(at: number, now = Date.now()): string {
+    const minutes = Math.max(1, Math.round((now - at) / 60_000));
+    if (minutes < 60) return t.format.minutes(minutes);
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t.format.hours(hours);
+    const days = Math.floor(hours / 24);
+    if (days < 14) return days === 1 ? t.format.oneDay : t.format.days(days);
+    if (days < 70) return t.format.weeks(Math.floor(days / 7));
+    return days < 730 ? t.format.months(Math.floor(days / 30)) : t.format.years(Math.floor(days / 365));
+}
+
 /** “today”, “1 day ago”, “7 weeks ago”, “3 months ago”. */
 export function daysAgo(at: number, now = Date.now()): string {
     const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);

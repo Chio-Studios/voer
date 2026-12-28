@@ -2,6 +2,12 @@
 
 What is new in each version. The section of a version becomes the text of its release, and the app shows it before and after the update.
 
+## 0.3.0
+
+- **GitHub is calm now:** ⌘G shows what needs you first, with the reason, and below it one line per issue and PR, folded by project. Details open beside the list, ↑ and ↓ go through it
+- **GitHub window like the master:** drag its width, open it on the left or right, or pin it. It always lies opposite the master, so both fit at the same time
+- **Map:** the GitHub column only shows what needs you, everything else is behind “View all”
+
 ## 0.2.1
 
 - **Sessions of the other device are easy to read:** they show whether they are working, finished, waiting for you or ready exactly like your own, with the same colors and the same movement. A sign with the name says which device they are on. Only without a connection they are gray

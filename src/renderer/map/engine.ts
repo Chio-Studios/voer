@@ -282,18 +282,27 @@ export class MapEngine {
             const element = old?.tagName === tag ? old : action ? this.heading() : document.createElement('div');
             element.classList.add('label');
             if (element.textContent !== text) element.textContent = text;
+            if (action) this.assign(element, action);
             if (element !== old) this.surfaces.labels.append(element);
             return { x, y, element };
         });
         for (const { element } of before) if (!this.labels.some((label) => label.element === element)) element.remove();
     }
 
+    /** An element is used again for another label, so what it does is only decided on the click. */
+    private assign(button: HTMLElement, action: NonNullable<Arrangement['labels'][number]['action']>): void {
+        if (button.dataset.action === action) return;
+        button.dataset.action = action;
+        button.title = action === 'tasks' ? t.map.orderAndFilter : t.map.opensGithub;
+        if (action === 'tasks') button.setAttribute('aria-haspopup', 'menu');
+        else button.removeAttribute('aria-haspopup');
+    }
+
     private heading(): HTMLElement {
         const button = document.createElement('button');
         button.type = 'button';
-        button.title = t.map.orderAndFilter;
-        button.setAttribute('aria-haspopup', 'menu');
         button.addEventListener('click', () => {
+            if (button.dataset.action === 'github') return this.hooks.onGitHub();
             const { left, bottom } = button.getBoundingClientRect();
             this.hooks.onHeading(left, bottom + 4);
         });
@@ -475,6 +484,7 @@ export class MapEngine {
     private press(id: string): void {
         const pressed = this.items.get(id);
         if (pressed?.node.kind === 'tool' && pressed.w >= READABLE) return;
+        if (this.options.layout === 'map' && pressed?.node.task) return this.hooks.onGitHub(id);
         // In the orbit the first click brings something to the center, the second opens it.
         if (this.options.layout === 'orbit' && id !== (this.options.hub || defaultHub(this.graph))) {
             const item = this.items.get(id);

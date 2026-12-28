@@ -21,6 +21,8 @@ export interface Hooks {
     onZoom: (zoom: number) => void;
     /** Click on a heading with a menu, with the spot below it. */
     onHeading: (x: number, y: number) => void;
+    /** Everything open on GitHub, or the details of one entry. */
+    onGitHub: (task?: string) => void;
     onHub: (id: string) => void;
     /** Right-click on a card. */
     onMenu: (node: MapNode, x: number, y: number) => void;

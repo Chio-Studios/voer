@@ -37,6 +37,8 @@ export interface Handover {
     from: string;
 }
 
+export type GitHubTab = 'tasks' | 'builds' | 'roadmap';
+
 export interface AppState {
     data: Snapshot;
     view: View | null;
@@ -69,14 +71,17 @@ export interface AppState {
     isMasterOpen: boolean;
     arePadsOpen: boolean;
     isGitHubOpen: boolean;
-    /** What the drawer is filtered by when opening. */
+    gitHubTab: GitHubTab;
+    /** What is in the search of the drawer. */
     gitHubFilter: string;
+    /** Address of the issue or PR whose details are open in the drawer. */
+    gitHubTask: string;
     notice: string;
 }
 
 const EMPTY: Snapshot = { sessions: [], remotes: [], orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: { login: '', own: [], pulls: [], issues: [], boards: [], deploys: [], updatedAt: 0, warnings: [], error: '' }, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], watches: [], relays: [], simulators: [], system: null, settings: { theme: 'oblivion', fewColors: false, appIcon: 'mask', sound: true, workspace: '', projectRoots: [], knowledgeRoots: [], hiddenFolders: [], claudeArgs: [], ownStatusLine: false, showShots: true, issueAlerts: true, updateCheck: true, trustedRepos: [], closesIssues: [], keepIssuesOpen: [], dayFolder: '', dayReviewAt: '', relayText: '', relayAuto: false, awayMinutes: 20, pushRules: {}, projectColors: {}, templates: [], stations: [], widgets: [], isSetUp: true, ownerName: '', editor: '', mailCommand: '', masterRemote: true, masterTitle: 'Workspace Master', masterAutostart: true, staysInProject: true, separateLogins: true, bars: 'auto', textScale: 1, terminalSize: 13, panels: { steps: true, diff: true, preview: true }, detached: [], language: 'auto' }, speech: GERMAN, home: '', editors: [], ready: false };
 
-let state: AppState = { data: EMPTY, view: null, beside: null, trail: [], details: {}, find: null, menu: null, shells: [], isAwayWaiting: false, isMasterOpen: false, arePadsOpen: false, isGitHubOpen: false, gitHubFilter: '', overlay: null, workplaces: {}, columnsRound: 0, serverWish: null, pushOnly: '', handover: null, widgetDraft: null, notice: '' };
+let state: AppState = { data: EMPTY, view: null, beside: null, trail: [], details: {}, find: null, menu: null, shells: [], isAwayWaiting: false, isMasterOpen: false, arePadsOpen: false, isGitHubOpen: false, gitHubTab: 'tasks', gitHubFilter: '', gitHubTask: '', overlay: null, workplaces: {}, columnsRound: 0, serverWish: null, pushOnly: '', handover: null, widgetDraft: null, notice: '' };
 const listeners = new Set<() => void>();
 
 export const getState = () => state;
@@ -127,7 +132,7 @@ export async function connect(): Promise<void> {
     api.on('openGitHub', () => {
         // The notification is about new issues, they must not be filtered out.
         if (getOptions().taskFilter === 'pull') setOptions({ taskFilter: 'all' });
-        setState({ isGitHubOpen: true, gitHubFilter: '', overlay: null });
+        setState({ isGitHubOpen: true, gitHubTab: 'tasks', gitHubFilter: '', gitHubTask: '', overlay: null });
     });
     api.on('page', (page) => {
         if (state.view?.id !== page.terminalId) notice(t.lib.claudeIsShowing(page.title));

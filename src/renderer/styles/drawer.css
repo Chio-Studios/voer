@@ -1,0 +1,67 @@
+/* The master and GitHub: on top of whatever is open, or pinned beside it. They always lie opposite each other. */
+.drawer {
+    /* What GitHub leaves free, so that the master and its preview stay visible. */
+    --kept: 0px;
+    position: absolute;
+    inset: var(--gap) auto var(--gap) var(--gap);
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    max-width: calc(100% - 240px);
+    border: 1px solid var(--strong);
+    border-radius: var(--island);
+    box-shadow: 24px 0 60px var(--shadow);
+    animation: slide 0.16s ease-out;
+    outline: 0;
+}
+.drawer[data-side='right'] {
+    inset: var(--gap) var(--gap) var(--gap) auto;
+    box-shadow: -24px 0 60px var(--shadow);
+    animation-name: slide-left;
+}
+.drawer[data-pinned] {
+    position: relative;
+    inset: auto;
+    flex: none;
+    order: -1;
+    margin: var(--gap) 0 var(--gap) var(--gap);
+    box-shadow: none;
+    animation: none;
+}
+.drawer[data-side='right'][data-pinned] {
+    order: 1;
+    margin: var(--gap) var(--gap) var(--gap) 0;
+}
+.stage:has(> .github-drawer) > .master {
+    max-width: calc(100% - 380px - 3 * var(--gap));
+}
+.stage:has(> .master) > .github-drawer {
+    max-width: max(380px, calc(100% - var(--master-width, 0px) - 3 * var(--gap) - var(--kept)));
+}
+.stage:has(> .master[data-pinned]) > .github-drawer[data-pinned] {
+    --kept: calc(240px + var(--gap));
+}
+.stage:has(> .master > .master-preview) > .drawer.github-drawer {
+    --kept: calc(420px + var(--gap));
+}
+.drawer-handle {
+    position: absolute;
+    inset: 0 -5px 0 auto;
+    z-index: 4;
+    width: 9px;
+    cursor: col-resize;
+}
+.drawer[data-side='right'] > .drawer-handle {
+    inset: 0 auto 0 -5px;
+}
+.drawer-handle:hover,
+.drawer-handle:focus-visible {
+    background: linear-gradient(90deg, transparent 3px, var(--drawer, var(--accent)) 3px, var(--drawer, var(--accent)) 6px, transparent 6px);
+    outline: 0;
+}
+@keyframes slide {
+    from {
+        transform: translateX(-24px);
+        opacity: 0;
+    }
+}

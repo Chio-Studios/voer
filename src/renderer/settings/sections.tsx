@@ -11,7 +11,8 @@ import { setState, useStore } from '../lib/store.ts';
 import { pickPack, toggle } from '../map/controls.ts';
 import { count } from '../lib/format.ts';
 import { Meter } from '../map/Meter.tsx';
-import { setOptions, useOptions, type Layout, type MasterSide } from '../map/options.ts';
+import { setOptions, useOptions, type Layout } from '../map/options.ts';
+import type { Side } from '../lib/drawers.ts';
 import { TextSize } from '../panels/TextSize.tsx';
 import { Field, Switch, TextField } from '../ui/Field.tsx';
 import { About } from './About.tsx';
@@ -93,7 +94,7 @@ function DaySection() {
     );
 }
 
-const sides = (): [MasterSide, string][] => [
+const sides = (): [Side, string][] => [
     ['left', t.settings.left],
     ['right', t.settings.right],
 ];

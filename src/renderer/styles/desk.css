@@ -42,21 +42,6 @@
     padding: 16px 20px;
     color: var(--fg3);
 }
-.master-handle {
-    position: absolute;
-    inset: 0 -5px 0 auto;
-    z-index: 4;
-    width: 9px;
-    cursor: col-resize;
-}
-.master[data-side='right'] > .master-handle {
-    inset: 0 auto 0 -5px;
-}
-.master-handle:hover,
-.master-handle:focus-visible {
-    background: linear-gradient(90deg, transparent 3px, var(--master) 3px, var(--master) 6px, transparent 6px);
-    outline: 0;
-}
 .resizing {
     cursor: col-resize;
     user-select: none;

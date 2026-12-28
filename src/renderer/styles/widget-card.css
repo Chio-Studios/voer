@@ -80,8 +80,7 @@
 .widgets[data-side='all'] .widget-body {
     max-height: 420px;
 }
-.widget ul,
-.board ul {
+.widget ul {
     margin: 0;
     padding: 0;
     list-style: none;

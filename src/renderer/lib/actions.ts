@@ -7,6 +7,7 @@ import { nextTrail } from './trail.ts';
 import { viewName } from './view-name.ts';
 import { t } from '../../texts/index.ts';
 import { getOptions, setOptions } from '../map/options.ts';
+import { isPinned } from './drawers.ts';
 
 export async function attempt<T>(work: () => Promise<T>): Promise<T | undefined> {
     try {
@@ -55,26 +56,23 @@ export function goBack(): void {
 
 export const closeMaster = () => setState({ isMasterOpen: false });
 
-const PINNED = 'master-pinned';
-export const isMasterPinned = () => localStorage.getItem(PINNED) === 'on';
-
-/** Pinned, the master stands beside, otherwise it lies above everything and tolerates no second drawer on the left. */
-export function pinMaster(isPinned: boolean): void {
-    localStorage.setItem(PINNED, isPinned ? 'on' : 'off');
-    if (!isPinned) setState({ isGitHubOpen: false });
-}
-
-export function showMaster(): void {
-    setState({ isMasterOpen: true, overlay: null, ...(isMasterPinned() ? {} : { isGitHubOpen: false }) });
-}
+export const showMaster = () => setState({ isMasterOpen: true, overlay: null });
 
 export const toggleMaster = () => (getState().isMasterOpen ? setState({ isMasterOpen: false, overlay: null }) : showMaster());
 
-export const closeGitHub = () => setState({ isGitHubOpen: false });
-export function toggleGitHub(): void {
-    const { isGitHubOpen, isMasterOpen } = getState();
-    setState({ isGitHubOpen: !isGitHubOpen, gitHubFilter: '', isMasterOpen: isMasterOpen && (isGitHubOpen || isMasterPinned()), overlay: null });
-}
+const NO_GITHUB = { isGitHubOpen: false, gitHubTask: '' };
+export const closeGitHub = () => setState(NO_GITHUB);
+/** Pinned it stays beside the view that opens. */
+const makeRoom = () => (isPinned('github') ? {} : NO_GITHUB);
+
+export const toggleGitHub = () => (getState().isGitHubOpen ? setState({ ...NO_GITHUB, overlay: null }) : openGitHub());
+
+const isInGitHub = () => document.activeElement?.closest('.github-drawer') != null;
+/** Pinned, Esc only belongs to it while someone is using it. */
+export const takesGitHubEscape = () => getState().isGitHubOpen && (!isPinned('github') || isInGitHub());
+
+/** First the details, then the drawer. */
+export const leaveGitHub = () => (getState().gitHubTask ? setState({ gitHubTask: '' }) : closeGitHub());
 
 export const openGitHub = () => openGitHubFor('');
 
@@ -82,7 +80,13 @@ export const openGitHub = () => openGitHubFor('');
 export function openGitHubFor(repo: string): void {
     // The project view leads here to its issues, they must not be filtered out.
     if (repo && getOptions().taskFilter === 'pull') setOptions({ taskFilter: 'all' });
-    setState({ isGitHubOpen: true, gitHubFilter: repo, isMasterOpen: getState().isMasterOpen && isMasterPinned(), overlay: null });
+    setState({ isGitHubOpen: true, gitHubTab: 'tasks', gitHubFilter: repo, gitHubTask: '', overlay: null });
+}
+
+/** With the details of one PR or issue. */
+export function openGitHubAt(url: string): void {
+    if (getOptions().taskFilter !== 'all') setOptions({ taskFilter: 'all' });
+    setState({ isGitHubOpen: true, gitHubTab: 'tasks', gitHubFilter: '', gitHubTask: url, overlay: null });
 }
 
 export const closePads = () => setState({ arePadsOpen: false });
@@ -113,7 +117,7 @@ export function showView(wanted: View): void {
     const view = throughOwner(wanted);
     if (isMaster(view)) return showMaster();
     const { beside, view: current, trail } = getState();
-    setState({ view, trail: nextTrail(trail, current, view), overlay: null, isGitHubOpen: false, ...(beside?.id === view.id ? { beside: null } : {}) });
+    setState({ view, trail: nextTrail(trail, current, view), overlay: null, ...makeRoom(), ...(beside?.id === view.id ? { beside: null } : {}) });
 }
 
 /** Puts a view to the right of the open one; if none is open, it opens alone. */
@@ -121,7 +125,7 @@ export function showBeside(wanted: View): void {
     const view = throughOwner(wanted);
     const { view: current } = getState();
     if (!current || current.id === view.id || isMaster(view)) return showView(view);
-    setState({ beside: view, overlay: null, isGitHubOpen: false });
+    setState({ beside: view, overlay: null, ...makeRoom() });
 }
 
 export function viewOfSession(session: SessionSummary): View {

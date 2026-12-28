@@ -81,7 +81,7 @@ export const settings = {
     time: 'Uhrzeit',
     theMasterIsTheSession: 'Der Master ist die Session ohne Projekt. Er sieht alle anderen, kann ihnen Aufträge schicken und neue starten. ⌘L holt ihn von überall. Änderungen gelten, wenn er das nächste Mal startet.',
     masterSide: 'Seite',
-    masterSideNote: 'Wo der Master aufgeht. Gilt sofort, auch oben in seiner Leiste umschaltbar. Steht er rechts, öffnen sich die Zettel links.',
+    masterSideNote: 'Wo der Master aufgeht. Gilt sofort, auch oben in seiner Leiste umschaltbar. GitHub öffnet immer gegenüber, die Zettel weichen aus.',
     name: 'Name',
     that: 'So heißt er dort.',
     automatic2: 'Automatisch',

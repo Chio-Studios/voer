@@ -54,14 +54,6 @@
     font-weight: 500;
     color: var(--fg);
 }
-.tasks > .share {
-    grid-column: 1 / -1;
-    padding: 0;
-}
-.board-share .share {
-    padding: 14px 14px 0;
-}
-
 .day-columns {
     margin: 0;
     padding: 10px 12px 8px;
@@ -145,13 +137,6 @@
 }
 .widget .day-project {
     border-left: 3px solid var(--tint);
-}
-.pull-size {
-    display: inline-flex;
-    width: 54px;
-    height: 6px;
-    margin-right: 6px;
-    vertical-align: middle;
 }
 
 .micro i {

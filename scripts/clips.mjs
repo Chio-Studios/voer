@@ -109,7 +109,7 @@ const CLIPS = {
             await hand.rest(400);
             await hand.click('.topbar button[aria-label="GitHub"]', '');
             await hand.rest(900);
-            await hand.click('.task-card:has(.task-title) .task-foot button', 'Start', { inside: 'Map does not load offline' });
+            await hand.click('.gh-row .gh-row-actions button', 'Start', { inside: 'Map does not load offline' });
             await hand.rest(700);
             await hand.click('[role="menuitem"], .menu button', 'orktree');
             await until(`!!document.querySelector('.layer:not([hidden]) .xterm-screen')`);
@@ -190,7 +190,7 @@ function createHand({ send, run }, start) {
     const to = (goal) => follow(wayOf(place, goal, chance), 420 + 185 * Math.log2(Math.hypot(goal.x - place.x, goal.y - place.y) / 40 + 1));
     const press = (isDown) => run(`void document.getElementById('demo-hand').firstElementChild.animate([{ scale: ${isDown ? 0.86 : 1} }], { duration: 90, fill: 'forwards', easing: 'ease-out' })`);
     const find = async (selector, words, { x = 0.5, y = 0.5, inside = '' } = {}) => {
-        const spot = await run(`(() => { const found = [...document.querySelectorAll(${JSON.stringify(selector)})].find((entry) => entry.getClientRects().length && entry.textContent.includes(${JSON.stringify(words)}) && (entry.closest('.task-card') ?? entry).textContent.includes(${JSON.stringify(inside)})); if (!found) return null; const { left, top, width, height } = found.getBoundingClientRect(); return { x: left + width * ${x}, y: top + height * ${y}, width, height }; })()`);
+        const spot = await run(`(() => { const found = [...document.querySelectorAll(${JSON.stringify(selector)})].find((entry) => entry.getClientRects().length && entry.textContent.includes(${JSON.stringify(words)}) && (entry.closest('.gh-row') ?? entry).textContent.includes(${JSON.stringify(inside)})); if (!found) return null; const { left, top, width, height } = found.getBoundingClientRect(); return { x: left + width * ${x}, y: top + height * ${y}, width, height }; })()`);
         if (!spot) throw new Error(`Not found: ${selector} “${words}” ${inside}`);
         return spot;
     };

@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PadFile } from '../../shared/types.ts';
 import { attempt, closePads, start } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
+import { padSide } from '../lib/drawers.ts';
 import { useEditorName } from '../lib/editor.ts';
 import { when } from '../lib/format.ts';
 import { Markdown } from '../lib/markdown.tsx';
 import { notice, useStore } from '../lib/store.ts';
 import { focusTerminal } from '../lib/terminal-registry.ts';
+import { useOptions } from '../map/options.ts';
 import { useWorkspace } from '../workspace/useWorkspace.ts';
 import { Button, CloseButton } from '../ui/Button.tsx';
 import { Choice } from '../ui/Choice.tsx';
@@ -78,6 +80,9 @@ export function PadDrawer() {
     const [isReading, setReading] = useState(false);
     const { text, write } = usePad(name);
     const isEmpty = !text.trim();
+    const { masterSide } = useOptions();
+    const isMasterOpen = useStore((state) => state.isMasterOpen);
+    const isGitHubOpen = useStore((state) => state.isGitHubOpen);
     const editor = useEditorName();
     useEffect(() => {
         const load = () => void api.request('pads').then(setFiles);
@@ -98,7 +103,7 @@ export function PadDrawer() {
         } else await start('claude', project, project ? t.overview.project2(project, text.trim()) : text.trim());
     };
     return (
-        <aside className="pads" aria-label={t.overview.notepads2}>
+        <aside className="pads" data-side={padSide({ masterSide, isMasterOpen, isGitHubOpen })} aria-label={t.overview.notepads2}>
             <header>
                 <h2>{t.overview.notepads}</h2>
                 <select aria-label={t.overview.whichNotepad} value={name} onChange={(event) => setName(event.target.value)}>
