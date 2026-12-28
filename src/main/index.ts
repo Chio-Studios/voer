@@ -27,6 +27,9 @@ import { OrderLog } from './devices/order-log.ts';
 import { Orders } from './devices/Orders.ts';
 import { Inbox } from './devices/Inbox.ts';
 import { Operators, windowsBuild } from './devices/Operators.ts';
+import { RemoteWork } from './devices/RemoteWork.ts';
+import { WindowWork } from './devices/WindowWork.ts';
+import { diffOverview, filePatch, readCommits, repoOf } from './projects/git.ts';
 import { RemoteTerminals } from './devices/RemoteTerminals.ts';
 import { HERE } from './claude/SizeKeeper.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
@@ -205,6 +208,17 @@ function start(): void {
         onChange: (list) => hub.setShared({ operators: list }),
         onVisit: (deviceName, title) => notices.visit(deviceName, title),
     });
+    const operating = operators;
+    new WindowWork(devices, {
+        state: () => hub.snapshot(),
+        windowFor: (link, window) => operating.windowFor(link, window),
+        isRepo: (path) => repoOf(path) === path,
+        work: (sessionId) => hub.transcripts.work(sessionId),
+        diff: diffOverview,
+        patch: filePatch,
+        commits: readCommits,
+        step: (sessionId, step) => hub.transcripts.step(sessionId, step),
+    });
     const remoteTerminals = new RemoteTerminals(devices, (name, payload) => windows.emit(name, payload));
     hub.elsewhere = new MasterDevices(devices, shared, orders);
     powerMonitor.on('resume', () => devices.wake());
@@ -250,7 +264,7 @@ function start(): void {
     app.on('quit', () => noteQuit('quit'));
     // macOS shows an app as open as long as anything it started is alive. So it goes last.
     finishBeforeQuit(app, finish);
-    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork: new RemoteWork(devices) });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();

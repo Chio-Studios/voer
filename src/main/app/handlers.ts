@@ -15,6 +15,7 @@ import { readRepoLabels } from '../github/issues.ts';
 import { deviceHandlers } from '../devices/handlers.ts';
 import type { Devices } from '../devices/Devices.ts';
 import type { Orders } from '../devices/Orders.ts';
+import type { RemoteWork } from '../devices/RemoteWork.ts';
 import type { RemoteTerminals } from '../devices/RemoteTerminals.ts';
 import { HERE } from '../claude/SizeKeeper.ts';
 import { isRemoteTerminal } from '../../shared/devices.ts';
@@ -57,15 +58,17 @@ export interface HandlerParts {
     shared: SharedSessions;
     orders: Orders;
     remoteTerminals: RemoteTerminals;
+    remoteWork: RemoteWork;
 }
 
-function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals }: HandlerParts): Handlers {
+function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork }: HandlerParts): Handlers {
     const known = createKnown(() => hub.snapshot());
     const workOf = async (scope: DiffScope, sessionId?: string) => (scope === 'session' && sessionId ? ((await hub.transcripts.work(sessionId)) ?? undefined) : undefined);
     let followed: View | null = null;
+    const terminalsOf = (id: string) => (isRemoteTerminal(id) ? remoteTerminals : hub.terminals);
     return {
         ...desk.handlers,
-        ...deviceHandlers(devices, shared, orders, remoteTerminals),
+        ...deviceHandlers(devices, shared, orders, remoteTerminals, remoteWork),
         handOver: (id, text) => hub.handOver(id, String(text).slice(0, 100_000)),
         snapshot: () => hub.snapshot(),
         openMaster: () => hub.openMaster(),
@@ -83,7 +86,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         devScripts: (project) => devScripts(known.repo(project)),
         startDev: (project, script) => hub.startDev(known.repo(project), script),
         stopService: (pid, port) => hub.stopService(pid, port),
-        insertText: (id, text) => hub.terminals.insert(id, text),
+        insertText: (id, text) => terminalsOf(id).insert(id, text),
         startTerminal: async (id, cols, rows) => {
             if (!isRemoteTerminal(id)) return hub.terminals.start(id, cols, rows, HERE);
             // It draws itself with events, also again after a broken connection.
@@ -96,7 +99,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         startRelay: (id) => hub.relays.start(id),
         goRelay: (id, prompt, isForced) => hub.relays.go(id, String(prompt), isForced === true),
         cancelRelay: (id) => hub.relays.cancel(id),
-        sendText: (id, text) => hub.terminals.send(id, text),
+        sendText: (id, text) => terminalsOf(id).send(id, text),
         viewSessions: (sessionIds) => hub.sessions.view(sessionIds),
         sessionDetail: (sessionId) => hub.transcripts.watch(sessionId),
         workerReport: (sessionId) => hub.transcripts.report(sessionId),

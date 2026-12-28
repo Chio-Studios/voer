@@ -4,7 +4,7 @@ What is new in each version. The section of a version becomes the text of its re
 
 ## 0.3.0
 
-- **Operate your other device:** once you allow it there, a session of the other device opens as a real window: type, press Esc, answer questions of Claude, use `/` commands and the plain terminal. Pictures and files you paste or drop are copied across. A switch of its own for each device, off until you turn it on. The device that is operated shows which window is open and can end it at once
+- **Operate your other device:** once you allow it there, a session of the other device opens as a real window: type, press Esc, answer questions of Claude, use `/` commands and the plain terminal. Pictures and files you paste or drop are copied across. The diff with its commits, what is in each step and the context are there as well, and comments in the diff go to Claude over there. A switch of its own for each device, off until you turn it on. The device that is operated shows which window is open and can end it at once
 
 ## 0.2.0
 

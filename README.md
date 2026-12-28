@@ -88,7 +88,7 @@ The map shows the most important issues and PRs, a click on its “GitHub” hea
 - **Limit warning** at 80 and 95 percent of the five hours, earlier if many workers run at the same time
 - **Team:** all subagents of all sessions with task, state, duration, usage and report; stop them or tell them something
 - **Hand control** through the camera, analyzed only on this Mac
-- **Your own devices:** connects Vör on two computers in the same local network, encrypted and only after you compared a code. The sessions of the other one are on your map too, to read along. If you allow it there, you can also give them tasks, and so can the master. With a second switch you operate it fully: its sessions open as real windows with their terminal, and you can paste pictures and files
+- **Your own devices:** connects Vör on two computers in the same local network, encrypted and only after you compared a code. The sessions of the other one are on your map too, to read along. If you allow it there, you can also give them tasks, and so can the master. With a second switch you operate it fully: its sessions open as real windows with their terminal, diff and steps, and you can paste pictures and files
 - **English and German:** follows the language of your Mac, can be changed in the settings
 - **All shortcuts** are in the settings under “Keys”
 

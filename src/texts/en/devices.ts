@@ -109,6 +109,8 @@ export const devices: typeof Form = {
     windowFailed: 'The window could not be opened there.',
     fileTooLarge: (name: string | number) => `“${name}” is too large, at most 50 MB can be sent.`,
     fileFailed: (name: string | number) => `“${name}” did not arrive. Perhaps there is no space left over there or operating is off.`,
+    patchCut: 'The rest is only visible on the other device',
+    workFailed: 'The other device could not show this.',
     unreal: (versions: string | number) => `Unreal ${versions}`,
     simulator: 'iPhone simulator',
     projectCount: (amount: string | number) => `${amount} projects`,
@@ -141,5 +143,5 @@ export const devices: typeof Form = {
     hintOn: 'Devices: on, none connected',
     hintConnected: (names: string | number) => `Devices: connected with ${names}`,
     otherDevices: 'Your own devices',
-    otherDevicesFact: 'Only if you turn it on, and only in the local network: device name, Mac or Windows, port and signs of life, plus your open sessions with title, state, project, folder, last message, last step and figures, the whole conversation if you or the master opens it there, when the master asks also the ten latest ended ones, your projects with folder and branch, whether Unreal and the iPhone simulator are there and Claude asks first, and tasks you send across. If you let a device fully operate this one, also everything in the terminals of these sessions, and the other way around what you type and the files you paste. Encrypted and directly to paired devices.',
+    otherDevicesFact: 'Only if you turn it on, and only in the local network: device name, Mac or Windows, port and signs of life, plus your open sessions with title, state, project, folder, last message, last step and figures, the whole conversation if you or the master opens it there, when the master asks also the ten latest ended ones, your projects with folder and branch, whether Unreal and the iPhone simulator are there and Claude asks first, and tasks you send across. If you let a device fully operate this one, also everything in the terminals of these sessions, their changes and commits, the content of their steps, context, limits and cost, and the other way around what you type and the files you paste. Encrypted and directly to paired devices.',
 };

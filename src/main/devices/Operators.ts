@@ -122,6 +122,11 @@ export class Operators {
         return found.sort((a, b) => a.terminalId.localeCompare(b.terminalId));
     }
 
+    /** The window, if this device may use it right now. */
+    windowFor(link: Link, window: string): OpenTerminal | undefined {
+        return this.devices.mayOperate(link.id) ? this.windowOf(window) : undefined;
+    }
+
     private readonly key = (link: Link, view: string) => `${link.id} ${view}`;
 
     /** Only Claude windows with a session the other device sees anyway: not the master and no worker. */

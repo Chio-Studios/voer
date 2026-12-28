@@ -1,13 +1,14 @@
 import type { Requests } from '../../shared/api.ts';
 import type { Devices } from './Devices.ts';
 import type { Orders } from './Orders.ts';
+import type { RemoteWork } from './RemoteWork.ts';
 import type { RemoteTerminals } from './RemoteTerminals.ts';
 import type { SharedSessions } from './SharedSessions.ts';
 
-type DeviceRequests = 'devicesState' | 'switchDevices' | 'renameDevice' | 'openPairing' | 'pairDevice' | 'confirmPairing' | 'cancelPairing' | 'testDevice' | 'unpairDevice' | 'watchRemote' | 'allowDevice' | 'sendRemote' | 'startRemote' | 'allowOperating' | 'leaveTerminal' | 'terminalDrawn' | 'sendFile';
+type DeviceRequests = 'devicesState' | 'switchDevices' | 'renameDevice' | 'openPairing' | 'pairDevice' | 'confirmPairing' | 'cancelPairing' | 'testDevice' | 'unpairDevice' | 'watchRemote' | 'allowDevice' | 'sendRemote' | 'startRemote' | 'allowOperating' | 'leaveTerminal' | 'terminalDrawn' | 'sendFile' | 'remoteInfo' | 'remoteDiff' | 'remotePatch' | 'remoteCommits' | 'remoteStep';
 type Handlers = { [K in DeviceRequests]: (...args: Parameters<Requests[K]>) => ReturnType<Requests[K]> | Promise<ReturnType<Requests[K]>> };
 
-export const deviceHandlers = (devices: Devices, shared: SharedSessions, orders: Orders, terminals: RemoteTerminals): Handlers => ({
+export const deviceHandlers = (devices: Devices, shared: SharedSessions, orders: Orders, terminals: RemoteTerminals, work: RemoteWork): Handlers => ({
     devicesState: () => devices.state(),
     switchDevices: (isOn) => devices.switch(isOn === true),
     renameDevice: (name) => devices.rename(String(name)),
@@ -31,5 +32,10 @@ export const deviceHandlers = (devices: Devices, shared: SharedSessions, orders:
     allowOperating: (id, isAllowed) => devices.allowOperating(String(id), isAllowed === true),
     leaveTerminal: (id) => terminals.leave(String(id)),
     terminalDrawn: (id, got) => terminals.drawn(String(id), Number(got)),
+    remoteInfo: (window) => work.info(String(window)),
+    remoteDiff: (window, repo, scope) => work.diff(String(window), String(repo), scope),
+    remotePatch: (window, repo, scope, path) => work.patch(String(window), String(repo), scope, String(path)),
+    remoteCommits: (window, repo, amount) => work.commits(String(window), String(repo), Number(amount)),
+    remoteStep: (window, step) => work.step(String(window), String(step)),
     sendFile: (id, name, data) => terminals.sendFile(String(id), String(name), new Uint8Array(data)),
 });

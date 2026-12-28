@@ -3,7 +3,7 @@ import type { AboutInfo } from './about.ts';
 import type { AwaySpan, SpanWork } from './away.ts';
 import type { DayPlan, DayReview } from './day.ts';
 import type { MailState, UpdateState } from './desk.ts';
-import type { DevicesState, DeviceTest, OrderAnswer } from './devices.ts';
+import type { DevicesState, DeviceTest, OrderAnswer, WindowInfo } from './devices.ts';
 import type { BoardColumn, BoardPlace, BoardWish, GitHubDetail, GitHubIssue, GitHubLabel, GitHubTask, IssueDraft, IssueState, TaskComment } from './github.ts';
 import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
@@ -239,6 +239,12 @@ export interface Requests {
     leaveTerminal: (terminalId: string) => void;
     /** So much of a terminal on another device is on the screen, only then more comes. */
     terminalDrawn: (terminalId: string, got: number) => void;
+    /** What Claude has done in a window of another device; `window` is its device and its id. */
+    remoteInfo: (window: string) => WindowInfo;
+    remoteDiff: (window: string, repo: string, scope: DiffScope) => DiffOverview;
+    remotePatch: (window: string, repo: string, scope: DiffScope, path: string) => string;
+    remoteCommits: (window: string, repo: string, amount: number) => CommitList;
+    remoteStep: (window: string, stepId: string) => StepDetail;
     /** Copies a file to the device of this terminal. The answer is its path there. */
     sendFile: (terminalId: string, name: string, data: ArrayBuffer) => { path: string; system: System };
 }

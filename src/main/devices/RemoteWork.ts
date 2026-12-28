@@ -1,0 +1,91 @@
+import type { SharedRepo, WindowInfo } from '../../shared/devices.ts';
+import type { ClaudeStatus, CommitList, DiffFile, DiffOverview, DiffScope, Limit, ListedCommit, StepDetail } from '../../shared/types.ts';
+import { t } from '../../texts/index.ts';
+import { isFields, textOf, type Fields } from '../lib/fields.ts';
+import type { Devices } from './Devices.ts';
+import { amount, line, moment } from './SharedSessions.ts';
+
+const STATUS: DiffFile['status'][] = ['added', 'modified', 'deleted', 'renamed', 'untracked'];
+const KINDS: CommitList['kind'][] = ['unpushed', 'pushed', 'alone'];
+const LONGEST_PATH = 4000;
+const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isFields) : []);
+
+function readLimit(value: unknown): Limit | undefined {
+    return isFields(value) ? { used: Math.min(100, amount(value.used)), resetsAt: moment(value.resetsAt) } : undefined;
+}
+
+function readStatus(value: unknown): ClaudeStatus | undefined {
+    if (!isFields(value)) return undefined;
+    const [fiveHours, week] = [readLimit(value.fiveHours), readLimit(value.week)];
+    return {
+        sessionId: line(value.sessionId, 80),
+        updatedAt: moment(value.updatedAt),
+        model: line(value.model, 80),
+        effort: line(value.effort, 40),
+        contextUsed: Math.min(100, amount(value.contextUsed)),
+        contextTokens: amount(value.contextTokens),
+        contextSize: amount(value.contextSize),
+        cost: amount(value.cost),
+        durationMs: amount(value.durationMs),
+        added: amount(value.added),
+        removed: amount(value.removed),
+        ...(fiveHours ? { fiveHours } : {}),
+        ...(week ? { week } : {}),
+        ...(isFields(value.cache) ? { cache: { isWarm: value.cache.isWarm === true, expiresAt: moment(value.cache.expiresAt) } } : {}),
+    };
+}
+
+const readRepo = (entry: Fields): SharedRepo => ({ path: line(entry.path, LONGEST_PATH), name: line(entry.name, 200), branch: line(entry.branch, 200), changed: amount(entry.changed), ahead: amount(entry.ahead) });
+
+const readFile = (entry: Fields): DiffFile => ({ path: line(entry.path, LONGEST_PATH), status: STATUS.find((known) => known === entry.status) ?? 'modified', added: amount(entry.added), removed: amount(entry.removed), binary: entry.binary === true });
+
+function readCommit(entry: Fields): ListedCommit[] {
+    const sha = textOf(entry.sha);
+    return /^[0-9a-f]{40,64}$/.test(sha) ? [{ sha, subject: line(entry.subject, 500), author: line(entry.author, 200), at: moment(entry.at), isMerge: entry.isMerge === true }] : [];
+}
+
+/** What Claude has done in a window of another device. Nothing about the shape of the answers is certain. */
+export class RemoteWork {
+    private readonly devices: Devices;
+
+    constructor(devices: Devices) {
+        this.devices = devices;
+    }
+
+    async info(window: string): Promise<WindowInfo> {
+        const { repos, status } = await this.ask(window, 'window-info');
+        const known = readStatus(status);
+        return { repos: listOf(repos).map(readRepo).filter(({ path }) => path !== ''), ...(known ? { status: known } : {}) };
+    }
+
+    async diff(window: string, repo: string, scope: DiffScope): Promise<DiffOverview> {
+        const { title, files } = await this.ask(window, 'window-diff', { repo, scope });
+        return { repo, scope, title: line(title, 500), files: listOf(files).map(readFile) };
+    }
+
+    async patch(window: string, repo: string, scope: DiffScope, path: string): Promise<string> {
+        const { text, isCut } = await this.ask(window, 'window-patch', { repo, scope, path });
+        return isCut === true ? `${textOf(text)}\n@@ ${t.devices.patchCut} @@` : textOf(text);
+    }
+
+    async commits(window: string, repo: string, wanted: number): Promise<CommitList> {
+        const { kind, commits, total } = await this.ask(window, 'window-commits', { repo, amount: wanted });
+        return { kind: KINDS.find((known) => known === kind) ?? 'alone', commits: listOf(commits).flatMap(readCommit), total: amount(total) };
+    }
+
+    async step(window: string, step: string): Promise<StepDetail> {
+        const { input, output } = await this.ask(window, 'window-step', { step });
+        return { input: textOf(input), output: textOf(output) };
+    }
+
+    private async ask(key: string, name: string, body: Fields = {}): Promise<Fields> {
+        const cut = key.indexOf('/');
+        const link = this.devices.link(key.slice(0, cut));
+        if (!link) throw new Error(t.devices.notConnected);
+        try {
+            return await link.ask(name, { ...body, window: key.slice(cut + 1) });
+        } catch {
+            throw new Error(t.devices.workFailed);
+        }
+    }
+}

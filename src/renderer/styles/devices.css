@@ -130,6 +130,10 @@
 .devices-hint[data-operated] {
     color: var(--alert);
 }
+.remote-state {
+    font-size: 12px;
+    color: var(--fg3);
+}
 .operated {
     flex: none;
     border-top: 0;

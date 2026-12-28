@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DiffFile, DiffScope } from '../../shared/types.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
+import { useWorkSource } from '../lib/work-source.ts';
 import { useEditorName } from '../lib/editor.ts';
 import { highlight, splitAt, type Token } from '../lib/syntax.ts';
 import { parsePatch, type DiffLine, type ReviewComment } from '../lib/diff.ts';
@@ -26,17 +27,18 @@ interface FileDiffProps {
 
 function usePatch({ repo, scope, sessionId, file }: Pick<FileDiffProps, 'repo' | 'scope' | 'sessionId' | 'file'>, isWanted: boolean): DiffLine[] | undefined {
     const [lines, setLines] = useState<DiffLine[]>();
+    const source = useWorkSource();
     useEffect(() => {
         if (!isWanted || file.binary) return;
         let isCurrent = true;
-        void attempt(() => api.request('patch', repo, scope, file.path, sessionId)).then((patch) => {
+        void attempt(() => source.patch(repo, scope, file.path, sessionId)).then((patch) => {
             if (isCurrent && patch !== undefined) setLines(parsePatch(patch));
         });
         return () => {
             isCurrent = false;
         };
         // After every comparison `file` is only a new object if something in the diff has changed.
-    }, [repo, scope, sessionId, file, isWanted]);
+    }, [source, repo, scope, sessionId, file, isWanted]);
     return lines;
 }
 
@@ -86,6 +88,7 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
         return () => observer.disconnect();
     }, []);
     const editor = useEditorName();
+    const isHere = useWorkSource().elsewhere === undefined;
     const isShown = isOpen && !isSeen;
     return (
         <article ref={box} className="file" data-path={file.path}>
@@ -94,9 +97,11 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
                     {file.path}
                 </Button>
                 {STATUS[file.status] && <em>{STATUS[file.status]}</em>}
-                <Button icon="edit" title={t.panels.openIn(editor)} onClick={() => void attempt(() => api.request('openInEditor', `${repo}/${file.path}`, lines?.find((line) => line.kind === 'add')?.newLine))}>
-                    {t.panels.open}
-                </Button>
+                {isHere && (
+                    <Button icon="edit" title={t.panels.openIn(editor)} onClick={() => void attempt(() => api.request('openInEditor', `${repo}/${file.path}`, lines?.find((line) => line.kind === 'add')?.newLine))}>
+                        {t.panels.open}
+                    </Button>
+                )}
                 <label>
                     <input type="checkbox" checked={isSeen} onChange={onSeen} /> {t.panels.viewed2}
                 </label>

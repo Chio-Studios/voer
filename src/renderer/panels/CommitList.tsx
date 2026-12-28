@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommitList as Commits, ListedCommit } from '../../shared/types.ts';
-import { api, errorText } from '../lib/api.ts';
+import { errorText } from '../lib/api.ts';
+import { useWorkSource } from '../lib/work-source.ts';
 import { count, when } from '../lib/format.ts';
 import { Loading } from '../lib/Loading.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -56,10 +57,11 @@ interface CommitListProps {
 export function CommitList({ repo, isActive, amount, opened, onMore, onShow }: CommitListProps) {
     const [list, setList] = useState<Commits>();
     const [error, setError] = useState('');
+    const source = useWorkSource();
     const load = useCallback(
         async (isCurrent: () => boolean) => {
             try {
-                const next = await api.request('commits', repo, amount);
+                const next = await source.commits(repo, amount);
                 if (!isCurrent()) return;
                 setList((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
                 setError('');
@@ -67,7 +69,7 @@ export function CommitList({ repo, isActive, amount, opened, onMore, onShow }: C
                 if (isCurrent()) setError(errorText(reason));
             }
         },
-        [repo, amount],
+        [repo, amount, source],
     );
     useEffect(() => {
         if (!isActive) return;

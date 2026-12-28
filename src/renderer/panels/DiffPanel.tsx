@@ -1,8 +1,9 @@
 import { lastPart } from '../../shared/paths.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DiffFile, DiffOverview, DiffScope } from '../../shared/types.ts';
-import { api, errorText } from '../lib/api.ts';
+import { errorText } from '../lib/api.ts';
 import { reviewText, type ReviewComment } from '../lib/diff.ts';
+import { useWorkSource, type WorkSource } from '../lib/work-source.ts';
 import { count } from '../lib/format.ts';
 import { Loading } from '../lib/Loading.tsx';
 import { notice, useStore } from '../lib/store.ts';
@@ -39,21 +40,21 @@ interface DiffPanelProps {
 const projectScopes = () => allScopes().filter(([scope]) => scope !== 'session');
 
 /** What is shown the first time: the repo the session last worked on, or the first state that contains something. */
-async function firstFilled(repos: string[], sessionId: string | undefined): Promise<DiffOverview | undefined> {
+async function firstFilled(source: WorkSource, repos: string[], sessionId: string | undefined): Promise<DiffOverview | undefined> {
     const [first] = repos;
     if (!first) return undefined;
     if (sessionId) {
         for (const repo of repos) {
-            const overview = await api.request('diff', repo, 'session', sessionId);
+            const overview = await source.diff(repo, 'session', sessionId);
             if (overview.files.length > 0) return overview;
         }
-        return api.request('diff', first, 'session', sessionId);
+        return source.diff(first, 'session', sessionId);
     }
     for (const [scope] of projectScopes()) {
-        const overview = await api.request('diff', first, scope);
+        const overview = await source.diff(first, scope);
         if (overview.files.length > 0) return overview;
     }
-    return api.request('diff', first, 'working');
+    return source.diff(first, 'working');
 }
 
 /** The list of commits is not a diff, so it is only a choice here. */
@@ -67,6 +68,7 @@ interface Choices {
 function useDiff(repos: string[], sessionId: string | undefined, isActive: boolean, commit: string | undefined) {
     const [overview, setOverview] = useState<DiffOverview>();
     const [error, setError] = useState('');
+    const source = useWorkSource();
     const [choices, setChoices] = useState<Choices>(() => startWith(repos, commit));
     const context = `${sessionId ?? ''} ${repos.join(' ')}`;
     // As long as nothing is chosen the suggestion may move, until the session changes something for the first time.
@@ -74,7 +76,7 @@ function useDiff(repos: string[], sessionId: string | undefined, isActive: boole
         async (isCurrent: () => boolean) => {
             try {
                 const repo = choices.repo && repos.includes(choices.repo) ? choices.repo : undefined;
-                const next = repo && choices.scope ? await api.request('diff', repo, choices.scope, sessionId) : await firstFilled(repo ? [repo] : repos, sessionId);
+                const next = repo && choices.scope ? await source.diff(repo, choices.scope, sessionId) : await firstFilled(source, repo ? [repo] : repos, sessionId);
                 if (!isCurrent()) return;
                 if (next && next.files.length > 0 && !choices.scope) setChoices({ repo: next.repo, scope: next.scope });
                 setOverview((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
@@ -83,7 +85,7 @@ function useDiff(repos: string[], sessionId: string | undefined, isActive: boole
                 if (isCurrent()) setError(errorText(reason));
             }
         },
-        [context, choices],
+        [context, choices, source],
     );
     useEffect(() => {
         setChoices(startWith(repos, commit));
@@ -118,7 +120,8 @@ function DiffFacts({ files }: { files: DiffFile[] }) {
 }
 
 export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert, onClose }: DiffPanelProps) {
-    const projects = useStore((state) => state.data.projects);
+    const own = useStore((state) => state.data.projects);
+    const projects = useWorkSource().elsewhere ?? own;
     const { overview, error, choose } = useDiff(repos, sessionId, isActive, commit);
     const tabs: [Tab, string][] = [...(sessionId ? allScopes() : projectScopes()), ['commits', t.panels.commitList], ...(commit ? [[`commit:${commit}`, t.panels.selectedCommit] satisfies [Tab, string]] : [])];
     /** `list`: the commits are shown. Otherwise the one opened from there, empty without one. */
@@ -134,7 +137,7 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
     const files = listed.isOpen || isLoadingCommit ? [] : (overview?.files ?? []);
     const project = projects.find((entry) => entry.path === repo);
     const amounts: Partial<Record<Tab, number>> = { working: project?.changed ?? 0, unpushed: project?.ahead ?? 0 };
-    const nameOf = (path: string) => projects.find((project) => project.path === path)?.name ?? lastPart(path);
+    const nameOf = (path: string) => projects.find((project) => project.path === path)?.name || lastPart(path);
 
     const chooseTab = (tab: Tab) => {
         setListed(tab === 'commits' ? { ...NOT_LISTED, isOpen: true } : NOT_LISTED);

@@ -4,12 +4,15 @@ import type { System } from '../../shared/platform.ts';
 import { pieces, type TerminalSize } from '../../shared/terminal.ts';
 import { t } from '../../texts/index.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
+import { asPaste } from '../claude/terminals.ts';
 import type { Devices } from './Devices.ts';
 import type { Link } from './Link.ts';
 
 const LONGEST_INPUT = 16_000;
 const MOST_INPUT = 1_000_000;
 const FILE_PART = 256_000;
+/** Claude Code needs a moment until pasted text is in the input. */
+const PASTE_TAKES = 250;
 const LONGEST_MODES = 2000;
 /** Four times what a device sends without being asked to go on. Whoever sends more does not keep to it. */
 const MOST_UNDRAWN = 1_000_000;
@@ -101,6 +104,20 @@ export class RemoteTerminals {
         const link = this.devices.link(deviceId);
         if (!link || !this.shown.get(id)?.isLive || data.length > MOST_INPUT) return;
         for (const piece of pieces(data, LONGEST_INPUT)) link.tell('terminal-type', { view, data: piece });
+    }
+
+    /** Text for Claude over there. `false` if its window is not open here. */
+    insert(id: string, text: string): boolean {
+        const { deviceId } = placeOf(id);
+        if (!this.devices.link(deviceId) || !this.shown.get(id)?.isLive) return false;
+        this.write(id, asPaste(text));
+        return true;
+    }
+
+    send(id: string, text: string): boolean {
+        if (!this.insert(id, text)) return false;
+        setTimeout(() => this.write(id, '\r'), PASTE_TAKES);
+        return true;
     }
 
     resize(id: string, cols: number, rows: number): void {

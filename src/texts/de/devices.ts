@@ -107,6 +107,8 @@ export const devices = {
     windowFailed: 'Das Fenster ließ sich dort nicht öffnen.',
     fileTooLarge: (name: string | number) => `„${name}“ ist zu groß, höchstens 50 MB gehen hinüber.`,
     fileFailed: (name: string | number) => `„${name}“ kam nicht an. Vielleicht ist dort kein Platz mehr oder das Bedienen aus.`,
+    patchCut: 'Der Rest ist nur auf dem anderen Gerät zu sehen',
+    workFailed: 'Das andere Gerät konnte das nicht zeigen.',
     unreal: (versions: string | number) => `Unreal ${versions}`,
     simulator: 'iPhone-Simulator',
     projectCount: (amount: string | number) => `${amount} Projekte`,
@@ -139,5 +141,5 @@ export const devices = {
     hintOn: 'Geräte: eingeschaltet, keins verbunden',
     hintConnected: (names: string | number) => `Geräte: verbunden mit ${names}`,
     otherDevices: 'Eigene Geräte',
-    otherDevicesFact: 'Nur wenn du es einschaltest, und nur im lokalen Netz: Gerätename, Mac oder Windows, Port und Lebenszeichen, dazu deine offenen Sessions mit Titel, Stand, Projekt, Ordner, letzter Nachricht, letztem Schritt und Kennzahlen, das ganze Gespräch, wenn du oder der Master es dort öffnet, auf Nachfrage des Masters auch die zehn letzten beendeten, deine Projekte mit Ordner und Zweig, ob Unreal und der iPhone-Simulator da sind und Claude vorher fragt, und Aufträge, die du hinüberschickst. Erlaubst du einem Gerät, ganz zu bedienen, auch alles, was in den Terminals dieser Sessions steht, und in der anderen Richtung, was du tippst und die Dateien, die du einfügst. Verschlüsselt und direkt an gekoppelte Geräte.',
+    otherDevicesFact: 'Nur wenn du es einschaltest, und nur im lokalen Netz: Gerätename, Mac oder Windows, Port und Lebenszeichen, dazu deine offenen Sessions mit Titel, Stand, Projekt, Ordner, letzter Nachricht, letztem Schritt und Kennzahlen, das ganze Gespräch, wenn du oder der Master es dort öffnet, auf Nachfrage des Masters auch die zehn letzten beendeten, deine Projekte mit Ordner und Zweig, ob Unreal und der iPhone-Simulator da sind und Claude vorher fragt, und Aufträge, die du hinüberschickst. Erlaubst du einem Gerät, ganz zu bedienen, auch alles, was in den Terminals dieser Sessions steht, ihre Änderungen und Commits, der Inhalt ihrer Schritte, Kontext, Limits und Kosten, und in der anderen Richtung, was du tippst und die Dateien, die du einfügst. Verschlüsselt und direkt an gekoppelte Geräte.',
 };

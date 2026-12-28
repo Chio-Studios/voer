@@ -22,8 +22,8 @@ const ENDED_TAKES = 3000;
 const STATES: SessionState[] = ['busy', 'asks', 'done', 'ready', 'paused', 'ended'];
 const LATEST = 8.64e15;
 /** What a date can hold, everything above breaks when it is written out. */
-const moment = (value: unknown) => Math.min(LATEST, amount(value));
-const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+export const moment = (value: unknown) => Math.min(LATEST, amount(value));
+export const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 /** Line breaks in a title would let it look like something of its own, for a person as well as for Claude. */
 export const line = (value: unknown, most: number) => textOf(value).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, most);
 const short = (value: unknown, most: number) => textOf(value).slice(0, most);

@@ -1,5 +1,5 @@
 import type { System } from './platform.ts';
-import type { SessionState, SessionSummary } from './types.ts';
+import type { ClaudeStatus, SessionState, SessionSummary } from './types.ts';
 
 /** Where a device listens unless something else is already there. */
 export const DEVICE_PORT = 47_610;
@@ -98,6 +98,21 @@ export type WindowPart = 'claude' | 'shell';
 /** Names a terminal on another device. Own ones never contain a slash. */
 export const remoteTerminal = (deviceId: string, window: string, part: WindowPart) => `${deviceId}/${window}/${part}`;
 export const isRemoteTerminal = (id: string) => id.includes('/');
+
+export interface SharedRepo {
+    path: string;
+    name: string;
+    branch: string;
+    /** Files not committed, and commits not pushed. */
+    changed: number;
+    ahead: number;
+}
+
+/** What belongs to a window over there, only for a device that may operate it. */
+export interface WindowInfo {
+    repos: SharedRepo[];
+    status?: ClaudeStatus;
+}
 
 /** Another device has a window of this computer open and may type there. */
 export interface Operator {

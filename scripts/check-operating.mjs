@@ -49,6 +49,21 @@ await runChecks(85_000, async () => {
     check('with what is on its screen', await here.until(`${screen}.trim().length > 40`), await here.run(screen));
     if (process.env.VOER_LOOK) console.log(await size(here));
     await here.picture('2-window');
+    const diff = `(document.querySelector('.remote-window .diff')?.innerText ?? '')`;
+    check('the diff shows what this session has changed there', await here.until(`${diff}.includes('src/cart/Cart.tsx') && document.querySelectorAll('.remote-window .diff .line.add').length > 0`), await here.run(diff));
+    check('and the context is below the window', await here.until(`!!document.querySelector('.remote-window .value-context')`));
+    await here.picture('2b-diff');
+    await here.run(`[...document.querySelectorAll('.remote-window .diff .choice button')].at(-1).click()`);
+    check('its commits are listed', await here.until(`document.querySelectorAll('.remote-window .commits li').length > 0`), await here.run(diff));
+    await here.picture('2c-commits');
+    await here.run(`document.querySelector('.remote-window .commits li button').click()`);
+    check('and one of them opens', await here.until(`document.querySelectorAll('.remote-window .diff .line').length > 0 && !document.querySelector('.remote-window .commits')`), await here.run(diff));
+    await here.run(`[...document.querySelectorAll('.remote-window + *, .remote-window .statusbar button')].find((button) => /Ablauf/.test(button.textContent)).click()`);
+    await here.until(`document.querySelectorAll('.remote-window .steps .step button').length > 0`);
+    await here.run(`document.querySelector('.remote-window .steps .step button').click()`);
+    check('a step shows what is in it', await here.until(`(document.querySelector('.remote-window .step-detail pre')?.textContent ?? '') !== ''`));
+    await here.picture('2d-steps');
+    await here.run(`document.querySelector('.remote-window .xterm-helper-textarea').focus()`);
 
     const session = id.split('/')[1];
     const windowThere = await there.run(`workspace.request('snapshot').then((data) => data.terminals.find((terminal) => terminal.sessionId === '${session}').id)`);

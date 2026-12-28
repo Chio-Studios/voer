@@ -1,0 +1,117 @@
+import type { SharedRepo, WindowInfo } from '../../shared/devices.ts';
+import type { ClaudeStatus, CommitList, DiffOverview, DiffScope, OpenTerminal, Snapshot, StepDetail } from '../../shared/types.ts';
+import type { SessionWork } from '../claude/session-work.ts';
+import { textOf, type Fields } from '../lib/fields.ts';
+import type { Devices } from './Devices.ts';
+import type { Link } from './Link.ts';
+
+const MOST_REPOS = 20;
+const MOST_FILES = 2000;
+const MOST_COMMITS = 1000;
+/** In bytes as they are sent, well below what fits into one message. */
+const LONGEST_TEXT = 800_000;
+const SCOPE = /^(?:session|working|unpushed|commit|commit:[0-9a-f]{40,64})$/;
+
+const isScope = (value: string): value is DiffScope => SCOPE.test(value);
+const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+
+/** The beginning of a text that still fits, cut between two lines. */
+export function fitting(text: string, most = LONGEST_TEXT): { text: string; isCut: boolean } {
+    if (text.length < most / 6 || sizeOf(text) <= most) return { text, isCut: false };
+    let [from, to] = [0, Math.min(text.length, most)];
+    while (from < to) {
+        const middle = Math.ceil((from + to) / 2);
+        if (sizeOf(text.slice(0, middle)) <= most) from = middle;
+        else to = middle - 1;
+    }
+    const line = text.lastIndexOf('\n', from);
+    return { text: text.slice(0, line > 0 ? line : from), isCut: true };
+}
+
+/** As many of the first entries as fit. */
+function fittingList<T>(list: T[], most: number): T[] {
+    let size = 0;
+    const end = list.slice(0, most).findIndex((entry) => (size += sizeOf(entry) + 1) > LONGEST_TEXT);
+    return list.slice(0, end < 0 ? most : end);
+}
+
+export interface WindowWorkAccess {
+    state: () => Pick<Snapshot, 'sessions' | 'projects' | 'statuses'>;
+    /** The window if this device may use it, checked anew for every question. */
+    windowFor: (link: Link, window: string) => OpenTerminal | undefined;
+    isRepo: (path: string) => boolean;
+    work: (sessionId: string) => Promise<SessionWork | null>;
+    diff: (repo: string, scope: DiffScope, work?: SessionWork) => Promise<DiffOverview>;
+    patch: (repo: string, scope: DiffScope, path: string, work?: SessionWork) => Promise<string>;
+    commits: (repo: string, amount: number) => Promise<CommitList>;
+    step: (sessionId: string, stepId: string) => Promise<StepDetail | null>;
+}
+
+/** What Claude has done in a window of this computer, for a device that may operate it. Only to look at, only the repos of that session. */
+export class WindowWork {
+    private readonly access: WindowWorkAccess;
+
+    constructor(devices: Devices, access: WindowWorkAccess) {
+        this.access = access;
+        devices.add({
+            actions: {
+                'window-info': (link, body) => ({ ...this.info(this.windowOf(link, body)) }),
+                'window-diff': async (link, body) => {
+                    const { repo, scope, work } = await this.compared(link, body);
+                    const overview = await access.diff(repo, scope, work);
+                    return { ...overview, files: fittingList(overview.files, MOST_FILES) };
+                },
+                'window-patch': async (link, body) => {
+                    const { repo, scope, work } = await this.compared(link, body);
+                    return fitting(await access.patch(repo, scope, textOf(body.path), work));
+                },
+                'window-commits': async (link, body) => {
+                    const list = await access.commits(this.repoOf(this.windowOf(link, body), body), Math.min(MOST_COMMITS, Number(body.amount) || 1));
+                    return { ...list, commits: fittingList(list.commits, MOST_COMMITS) };
+                },
+                'window-step': async (link, body) => {
+                    const { sessionId = '' } = this.windowOf(link, body);
+                    const step = await access.step(sessionId, textOf(body.step));
+                    const half = LONGEST_TEXT / 2;
+                    return { input: fitting(step?.input ?? '', half).text, output: fitting(step?.output ?? '', half).text };
+                },
+            },
+        });
+    }
+
+    private windowOf(link: Link, body: Fields): OpenTerminal {
+        const window = this.access.windowFor(link, textOf(body.window));
+        if (!window) throw new Error('gone');
+        return window;
+    }
+
+    /** The same as in the window on this computer, see `useWorkspace`. */
+    private reposOf({ sessionId, project, cwd }: OpenTerminal): string[] {
+        const worked = this.access.state().sessions.find((session) => session.id === sessionId)?.repos;
+        return [...new Set([...(project ? [project] : []), ...(worked ?? [cwd])])].filter((path) => this.access.isRepo(path)).slice(0, MOST_REPOS);
+    }
+
+    private repoOf(window: OpenTerminal, body: Fields): string {
+        const repo = this.reposOf(window).find((path) => path === body.repo);
+        if (!repo) throw new Error('unknown repo');
+        return repo;
+    }
+
+    private async compared(link: Link, body: Fields): Promise<{ repo: string; scope: DiffScope; work?: SessionWork }> {
+        const window = this.windowOf(link, body);
+        const [repo, scope] = [this.repoOf(window, body), textOf(body.scope)];
+        if (!isScope(scope)) throw new Error('unknown scope');
+        const work = scope === 'session' && window.sessionId ? await this.access.work(window.sessionId) : null;
+        return { repo, scope, ...(work ? { work } : {}) };
+    }
+
+    private info(window: OpenTerminal): WindowInfo {
+        const { projects, statuses } = this.access.state();
+        const status: ClaudeStatus | undefined = statuses.find((entry) => entry.sessionId === window.sessionId);
+        const repos = this.reposOf(window).map((path): SharedRepo => {
+            const project = projects.find((entry) => entry.path === path);
+            return { path, name: project?.name ?? '', branch: project?.branch ?? '', changed: project?.changed ?? 0, ahead: project?.ahead ?? 0 };
+        });
+        return { repos, ...(status ? { status } : {}) };
+    }
+}
