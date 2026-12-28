@@ -10,9 +10,14 @@ export interface WidgetEntry {
     config: Record<string, unknown>;
 }
 
+/** Characters in the details of a widget. More is not kept, so the form does not save it in the first place. */
+export const MOST_CONFIG = 200_000;
+export const MOST_TEXT = 20_000;
+
 /** Blocks of a custom widget. */
 export type Block = { id: string; label: string } & (
-    | { type: 'text' }
+    /** Older texts are not marked and stay exactly as they were written, until someone edits them. */
+    | { type: 'text'; isMarkdown?: true }
     | { type: 'value'; url: string; path: string; unit: string }
     | { type: 'bar'; url: string; path: string; most: number }
     | { type: 'list'; url: string; path: string; field: string }
@@ -32,7 +37,7 @@ export function readBlocks(value: unknown): Block[] {
         const base = { id: words(raw.id), label: words(raw.label) };
         const source = { url: words(raw.url), path: words(raw.path) };
         if (!base.id) return [];
-        if (raw.type === 'text') return [{ ...base, type: 'text' }];
+        if (raw.type === 'text') return [{ ...base, type: 'text', ...(raw.isMarkdown === true ? { isMarkdown: true as const } : {}) }];
         if (raw.type === 'value') return [{ ...base, ...source, type: 'value', unit: words(raw.unit) }];
         if (raw.type === 'bar') return [{ ...base, ...source, type: 'bar', most: Number(raw.most) || 100 }];
         if (raw.type === 'list') return [{ ...base, ...source, type: 'list', field: words(raw.field) }];

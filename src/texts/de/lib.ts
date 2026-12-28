@@ -93,4 +93,6 @@ export const lib = {
     noResult: 'ohne Ergebnis, nicht mehr zu finden',
     wokenUp: 'aufgewacht',
     failed: 'fehlgeschlagen',
+    ticked: 'erledigt',
+    notTicked: 'offen',
 };

@@ -135,6 +135,41 @@
 .block-editor fieldset .chips {
     grid-column: 1 / -1;
 }
+.text-editor {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 8px;
+    min-width: 0;
+}
+.text-editor textarea {
+    width: 100%;
+    min-height: 74px;
+    max-height: 340px;
+    padding: 9px 11px;
+    field-sizing: content;
+    resize: none;
+    background: var(--bg);
+    border: 1px solid var(--strong);
+    border-radius: var(--control);
+    color: var(--fg);
+    font: 13px/1.55 var(--sans);
+}
+.text-editor > small {
+    font-weight: 400;
+    color: var(--fg3);
+}
+.text-preview {
+    max-height: 300px;
+    padding: 6px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--control);
+    font-weight: 400;
+}
+.text-warning {
+    margin: 0;
+    color: var(--alert);
+}
 .block-editor legend {
     padding: 0 6px;
     font-size: 12px;

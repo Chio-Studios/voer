@@ -70,7 +70,7 @@ export function newBlock(type: BlockType): Block {
     if (type === 'list') return { ...base, type, url: '', path: '', field: '' };
     if (type === 'command') return { ...base, type, command: '', project: '' };
     if (type === 'link') return { ...base, type, url: '' };
-    return { ...base, type: 'text' };
+    return { ...base, type: 'text', isMarkdown: true };
 }
 
 export function newWidget(kind: WidgetKind): WidgetEntry {
