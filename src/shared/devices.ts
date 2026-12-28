@@ -79,6 +79,9 @@ export interface RemoteSession extends SharedSession {
     isAway: boolean;
 }
 
+/** What is waiting for an answer or a look over there. Without a connection nobody knows whether it still is. */
+export const waitingThere = (remotes: RemoteSession[]) => remotes.filter(({ state, isAway }) => !isAway && (state === 'asks' || state === 'done'));
+
 export const remoteKey = (deviceId: string, sessionId: string) => `${deviceId}/${sessionId}`;
 
 export interface SharedProject {

@@ -46,6 +46,7 @@ const MASTER_SAYS = new Set<Tab['state']>(['busy', 'asks', 'done', 'paused']);
 /** Open sessions are on the map; here only what is currently visible. */
 export function TopBar() {
     const sessions = useStore((state) => state.data.sessions);
+    const remotes = useStore((state) => state.data.remotes);
     const terminals = useStore((state) => state.data.terminals);
     const view = useStore((state) => state.view);
     const beside = useStore((state) => state.beside);
@@ -58,7 +59,7 @@ export function TopBar() {
     const tabs = useMemo(() => openTabs({ sessions, terminals }), [sessions, terminals]);
     const shown = [view, beside].flatMap((entry) => tabs.find((tab) => tab.view.id === entry?.id) ?? []);
     const github = useStore((state) => state.data.github);
-    const waiting = useMemo(() => waitingItems({ sessions, terminals, github }).length, [sessions, terminals, github]);
+    const waiting = useMemo(() => waitingItems({ sessions, remotes, terminals, github }).length, [sessions, remotes, terminals, github]);
     const [closing, setClosing] = useState<Tab>();
     const arePadsOpen = useStore((state) => state.arePadsOpen);
     const isGitHubOpen = useStore((state) => state.isGitHubOpen);

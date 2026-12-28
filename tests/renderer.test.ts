@@ -6,6 +6,7 @@ import { consoleSources } from '../src/renderer/lib/console.ts';
 import { ownRepos, pickSimulator, splitServices } from '../src/shared/scope.ts';
 import { highlight, splitAt } from '../src/renderer/lib/syntax.ts';
 import { markedText, readMarked } from '../src/renderer/lib/marking.ts';
+import { waitingAmount } from '../src/main/app/waiting-amount.ts';
 import { waitingItems } from '../src/renderer/lib/waiting.ts';
 import { linePoints, SPAN } from '../src/renderer/system/history.ts';
 import { cacheLeft, current, level } from '../src/renderer/panels/claude-values.ts';
@@ -278,14 +279,28 @@ test('What was marked on a page is checked and shortened', () => {
     assert.match(markedText('Größer machen', 'http://localhost:1/', marked, '/tmp/a.png'), /^Größer machen\n[\s\S]*Bauteil: Knopf[\s\S]*a\.png$/);
 });
 
+const pull = { repo: 'a/b', number: 1, title: 'x', url: 'u1', branch: 'z', author: 'ich', isDraft: false, checks: 'failed' as const, checkCount: { green: 0, all: 1 }, review: 'open' as const, openThreads: 2, isMine: true, wantsReview: false, hasConflict: false, labels: [], comments: 0, additions: 0, deletions: 0, files: 0, createdAt: 0, updatedAt: 0 };
+
 test('What is waiting: sessions before PRs, other people’s PRs only if a review is requested', () => {
-    const pull = { repo: 'a/b', number: 1, title: 'x', url: 'u1', branch: 'z', author: 'ich', isDraft: false, checks: 'failed' as const, checkCount: { green: 0, all: 1 }, review: 'open' as const, openThreads: 2, isMine: true, wantsReview: false, hasConflict: false, labels: [], comments: 0, additions: 0, deletions: 0, files: 0, createdAt: 0, updatedAt: 0 };
     const data = sampleData();
     const github = { ...data.github, pulls: [pull, { ...pull, url: 'u2', isMine: false }, { ...pull, url: 'u3', checks: 'ok' as const, openThreads: 0 }] };
     const terminals = [{ id: 't', kind: 'claude' as const, cwd: '/', title: '', sessionId: 's11', running: true }];
-    const items = waitingItems({ sessions: data.sessions, terminals, github });
+    const items = waitingItems({ ...data, terminals, github });
     assert.deepEqual(items.map(({ key }) => key), ['t', 'u1']);
     assert.equal(items[1]?.reason, 'Checks rot, 2 offene Kommentare');
+});
+
+test('Waiting for you: sessions of a connected device count too, between the own ones and GitHub', () => {
+    const data = sampleData();
+    const [own] = data.sessions;
+    assert.ok(own);
+    const remote = (id: string, state: SessionSummary['state'], isAway = false) => ({ ...own, id, state, key: `d/${id}`, deviceId: 'd', deviceName: 'Laptop', isAway, project: '', folder: '', github: '', workers: 0, lastStep: 'Welche Farbe?' });
+    const remotes = [remote('asks', 'asks'), remote('done', 'done'), remote('busy', 'busy'), remote('ready', 'ready'), remote('away', 'asks', true)];
+    const terminals = [{ id: 't', kind: 'claude' as const, cwd: '/', title: '', sessionId: 's11', running: true }];
+    const items = waitingItems({ ...data, remotes, terminals, github: { ...data.github, pulls: [pull] } });
+    assert.deepEqual(items.map(({ key }) => key), ['t', 'd/asks', 'd/done', 'u1']);
+    assert.equal(waitingAmount({ sessions: [{ ...own, state: 'asks' }, { ...own, state: 'busy' }], remotes }), 3);
+    assert.deepEqual(items.slice(1, 3).map(({ reason, view }) => [reason, view]), [['Laptop, Fragt: Welche Farbe?', { kind: 'remote', id: 'd/asks' }], ['Laptop, Fertig', { kind: 'remote', id: 'd/done' }]]);
 });
 
 test('Usage only counts the last seven days', () => {

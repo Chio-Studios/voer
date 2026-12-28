@@ -86,7 +86,10 @@ function start(): void {
         bounds: (name) => hub.store.bounds(name),
         saveBounds: (name, bounds) => hub.store.saveBounds(name, bounds),
         mayClose: (window) => mayClose(window, hub.sessions.busyCount()),
-        onFocus: () => hub.sessions.seeViewed(),
+        onFocus: () => {
+            hub.sessions.seeViewed();
+            shared?.seeWatched();
+        },
         onDetachedClosed: (kind) => hub.saveSettings({ detached: hub.store.settings.detached.filter((entry) => entry !== kind) }),
     });
     // Synchronous, because the storage of the interface has to be right before its first line runs.
@@ -101,7 +104,7 @@ function start(): void {
                 windows.emit('snapshot', part);
                 if (part.statuses) notices.limit(hub.snapshot());
                 if (part.speech) Menu.setApplicationMenu(menu());
-                if (part.sessions) notices.countWaiting(part.sessions);
+                if (part.sessions || part.remotes) notices.countWaiting(hub.snapshot());
                 if (part.sessions || part.statuses || part.projects) shared?.changed();
                 if (part.projects || part.simulators) orders?.changed();
             },
@@ -140,6 +143,7 @@ function start(): void {
         detail: (sessionId) => hub.transcripts.watch(sessionId),
         onRemotes: (remotes) => hub.setShared({ remotes }),
         onDetail: (detail) => windows.emit('detail', detail),
+        isFocused: () => windows.isFocused(),
     });
     const log = new OrderLog(join(data, 'devices/orders.json'), (entries) => hub.setShared({ orders: entries }));
     hub.setShared({ orders: log.shown });
