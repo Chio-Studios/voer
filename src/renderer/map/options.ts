@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import type { SoundPack } from '../vendor/helios-audio.js';
 import type { TaskFilter, TaskOrder } from '../lib/task-order.ts';
+import type { Side } from '../lib/drawers.ts';
 import type { NodeKind, SortKey } from './graph.ts';
 import { t } from '../../texts/index.ts';
 
 export type Layout = 'map' | 'orbit' | 'matrix' | 'table';
-export type MasterSide = 'left' | 'right';
 export type TableKind = Exclude<NodeKind, 'folder' | 'tool'>;
 
 export interface MapOptions {
@@ -45,8 +45,8 @@ export interface MapOptions {
     hearsAll: boolean;
     /** The camera move when the app starts. */
     intro: boolean;
-    /** Where the master opens. */
-    masterSide: MasterSide;
+    /** Where the master opens, GitHub always opens opposite. */
+    masterSide: Side;
     /** Cards moved by hand, as a share of the area. */
     moved: Record<string, { x: number; y: number; isPlace?: boolean }>;
 }

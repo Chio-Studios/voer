@@ -4,6 +4,12 @@ What is new in each version. The section of a version becomes the text of its re
 
 ## 0.3.0
 
+- **GitHub is calm now:** ⌘G shows what needs you first, with the reason, and below it one line per issue and PR, folded by project. Details open beside the list, ↑ and ↓ go through it
+- **GitHub window like the master:** drag its width, open it on the left or right, or pin it. It always lies opposite the master, so both fit at the same time
+- **Map:** the GitHub column only shows what needs you, everything else is behind “View all”
+
+## 0.2.1
+
 - **Operate your other device:** once you allow it there, a session of the other device opens as a real window: type, press Esc, answer questions of Claude, use `/` commands and the plain terminal. Pictures and files you paste or drop are copied across. The diff with its commits, what is in each step and the context are there as well, and comments in the diff go to Claude over there. The preview shows the dev servers of that session under their own address, and reloads like at home. A switch of its own for each device, off until you turn it on. The device that is operated shows which window is open and can end it at once
 - **Knowledge and files between your devices:** share chosen folders with a device, reading and writing apart, nothing at first. Before anything goes across you see what is new, the same or different, and nothing is replaced without the difference in view and a way back. Keys and `.env` files never go along
 - **Claude looks there too:** every session can list, search and read what is shared, and compare the conventions, rules and skills of both devices. What it wants to bring or send waits for your click

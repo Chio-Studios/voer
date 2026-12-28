@@ -28,6 +28,7 @@
 @import './hands.css';
 @import './widget-extras.css';
 @import './github.css';
+@import './github-list.css';
 @import './charts.css';
 @import './widget-sizes.css';
 @import './docker.css';
@@ -41,6 +42,7 @@
 @import './push.css';
 @import './day.css';
 @import './stage.css';
+@import './drawer.css';
 @import './master.css';
 @import './team.css';
 @import './settings.css';

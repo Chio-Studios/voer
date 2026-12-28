@@ -14,8 +14,15 @@ button.label {
     background: none;
     pointer-events: auto;
 }
-button.label::after {
+button.label[data-action='tasks']::after {
     content: ' ▾';
+}
+button.label[data-action='github'] {
+    padding: 5px 11px;
+    margin: 0;
+    border-color: var(--strong);
+    background: var(--surface);
+    color: var(--fg2);
 }
 button.label:hover,
 button.label:focus-visible {

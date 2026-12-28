@@ -4,7 +4,7 @@ import { handControl } from '../hands/HandControl.ts';
 import { api } from '../lib/api.ts';
 import { resumable } from '../workplace/places.ts';
 import { resumeWorkplace } from '../workplace/workplace.ts';
-import { onLeaveWindow, showView } from '../lib/actions.ts';
+import { onLeaveWindow, openAllGitHub, openGitHubAt, showView, takesGitHubEscape } from '../lib/actions.ts';
 import { PACKS, sounds } from '../lib/sound.ts';
 import { sessionOf } from '../lib/seen.ts';
 import { getState, setState, useStore, type View } from '../lib/store.ts';
@@ -103,7 +103,7 @@ export function MapView() {
     const workplaces = useStore((state) => state.workplaces);
     const resumeKey = useMemo(() => [...resumable(workplaces, sessions, projects)].join('\n'), [workplaces, sessions, projects]);
     const places = useMemo(() => book.update(seatsOf({ sessions, remotes, terminals }), ready, Date.now()), [sessions, remotes, terminals, ready, now]);
-    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.taskFilter, showsUpdates: options.showsUpdates }, places }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey, places]);
+    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.layout === 'map' ? 'all' : options.taskFilter, showsUpdates: options.showsUpdates }, places }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.layout, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey, places]);
     useEffect(() => localStorage.setItem(PLACES, JSON.stringify(places)), [places]);
 
     useEffect(() => {
@@ -117,6 +117,7 @@ export function MapView() {
                 onFocus: (node) => setHud({ node }),
                 onZoom: (zoom) => setHud({ zoom: Math.round(zoom * 100) / 100 }),
                 onHeading: openTaskMenu,
+                onGitHub: (task) => (task ? openGitHubAt(task) : openAllGitHub()),
                 onHub: (hub) => setOptions({ hub }),
                 onMenu: (node, x, y) => openNodeMenu(node, x, y),
                 onLeave: () => setState({ view: null, beside: null }),
@@ -210,7 +211,7 @@ export function MapView() {
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (getState().view || getState().overlay || getState().menu || (event.key === 'Escape' && getState().isGitHubOpen) || isInMaster(event.target) || event.metaKey || event.ctrlKey || event.altKey || (isTyping(event.target) && event.key !== 'Escape')) return;
+            if (getState().view || getState().overlay || getState().menu || (event.key === 'Escape' && takesGitHubEscape()) || isInMaster(event.target) || event.metaKey || event.ctrlKey || event.altKey || (isTyping(event.target) && event.key !== 'Escape')) return;
             const current = getOptions();
             const keys: Record<string, () => void> = {
                 arrowleft: () => engine.current?.walk(-1, 0),

@@ -81,7 +81,7 @@ export const settings: typeof Form = {
     time: 'Time',
     theMasterIsTheSession: 'The master is the session without a project. It sees all the others, can send them tasks and start new ones. ⌘L brings it up from anywhere. Changes apply the next time it starts.',
     masterSide: 'Side',
-    masterSideNote: 'Where the master opens. Applies right away, you can also switch it in its title bar. If it stands on the right, the notepads open on the left.',
+    masterSideNote: 'Where the master opens. Applies right away, you can also switch it in its title bar. GitHub always opens opposite, the notepads make way.',
     name: 'Name',
     that: 'That is what it is called there.',
     automatic2: 'Automatic',

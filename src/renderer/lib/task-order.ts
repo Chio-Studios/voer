@@ -17,8 +17,8 @@ export const taskOrders = (): [TaskOrder, string][] => [
 
 export const taskFilters = (): [TaskFilter, string][] => [
     ['all', t.project.everything],
-    ['issue', t.project.onlyIssues],
     ['pull', t.project.onlyPrs],
+    ['issue', t.project.onlyIssues],
 ];
 
 export const isPull = (entry: TaskEntry): entry is GitHubPull => 'checks' in entry;

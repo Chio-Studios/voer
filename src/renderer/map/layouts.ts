@@ -23,8 +23,8 @@ export interface Label {
     text: string;
     x: number;
     y: number;
-    /** Opens a menu on a click. */
-    action?: 'tasks';
+    /** `tasks` opens a menu, `github` everything that is open. */
+    action?: 'tasks' | 'github';
 }
 
 export interface Ring {
@@ -63,6 +63,9 @@ export const TABLE_HEAD = 34;
 const TOP = 0.075;
 const MAX_SESSIONS = 18;
 const MAX_TASKS = 24;
+const TASK_WIDTH = 230;
+/** Room for the button below the tasks. */
+const ALL_TASKS_LINE = 34;
 /** Share of the rows in the grid that issues and PRs get at most as long as there are sessions. */
 const TASK_ROWS = 0.4;
 /** Sessions get the same room whatever else is shown, so that their cards never change size because of it. */
@@ -158,6 +161,13 @@ export function grid(amount: number, area: Rect, aspect = 2.1, stagger = 0): Rec
     });
 }
 
+/** One below the other from the top, each as tall as it needs. With many of them more columns, then they get lower. */
+export function stack(amount: number, area: Rect, width: number): Rect[] {
+    const columns = columnsFor(amount, area, width, LINE_HEIGHT);
+    const pitch = Math.min(FULL_CARD + GAP, area.h / Math.max(1, Math.ceil(amount / columns)));
+    return Array.from({ length: amount }, (_, index) => ({ x: area.x + (index % columns) * (area.w / columns), y: area.y + Math.floor(index / columns) * pitch, w: (area.w / columns) * 0.94, h: pitch - Math.min(GAP, pitch * 0.22) }));
+}
+
 function matches(options: MapOptions): (node: MapNode) => boolean {
     const words = options.filter.toLowerCase().split(/\s+/).filter(Boolean);
     return (node) => words.every((word) => node.search.includes(word));
@@ -228,8 +238,8 @@ export function focusGrid(main: number, rest: number, area: Rect, { card, line }
 function mapView(graph: Graph, options: MapOptions, { width, height }: Size): Arrangement {
     const result = empty();
     const fits = matches(options);
-    const tasks = graph.nodes.filter((node) => node.kind === 'task' && fits(node));
-    // Without the heading nobody could change the selection back.
+    // Everything else is in the GitHub drawer. The filter of the map still finds it here.
+    const tasks = graph.nodes.filter((node) => node.kind === 'task' && fits(node) && (options.filter !== '' || isWaiting(node)));
     const hasTasks = tasks.length > 0 || (options.filter === '' && graph.openTasks > 0);
     const tools = graph.nodes.filter((node) => node.kind === 'tool' && fits(node));
     const hasNotes = graph.nodes.some((node) => node.kind === 'folder');
@@ -250,7 +260,10 @@ function mapView(graph: Graph, options: MapOptions, { width, height }: Size): Ar
     const active = projects.filter((node) => node.isActive).slice(0, MAX_PROJECTS);
     place([...active, ...projects.filter((node) => !active.includes(node))], focusGrid(active.length, projects.length - active.length, zone(zones.projects), { card: 170, line: 110 }));
     const shownTasks = tasks.slice(0, MAX_TASKS);
-    place(shownTasks, grid(shownTasks.length, zone(zones.tasks), width < NARROW ? 3.4 : 2.4));
+    const taskArea = zone(zones.tasks);
+    const taskRects = stack(shownTasks.length, { ...taskArea, h: taskArea.h - ALL_TASKS_LINE }, TASK_WIDTH);
+    place(shownTasks, taskRects);
+    const belowTasks = Math.max(taskArea.y, ...taskRects.map(({ y, h }) => y + h + GAP));
     place(tools, toolGrid(tools.map(({ weight = 1, need }) => ({ weight, ...(need ? { need } : {}) })), zone(zones.tools)));
     const notes = Map.groupBy(
         graph.nodes.filter((node) => node.kind === 'note' && fits(node)),
@@ -266,7 +279,8 @@ function mapView(graph: Graph, options: MapOptions, { width, height }: Size): Ar
     result.labels = [
         { text: t.map.sessions2, x: width * SESSIONS.from, y: height * 0.03 },
         { text: t.map.projects, x: width * zones.projects[0], y: height * 0.03 },
-        ...(hasTasks ? [{ action: 'tasks' as const, text: tasks.length > MAX_TASKS ? t.map.githubOf(MAX_TASKS, tasks.length) : 'GitHub', x: width * zones.tasks[0], y: height * 0.03 }] : []),
+        ...(hasTasks ? [{ action: 'tasks' as const, text: options.filter === '' && tasks.length > 0 ? t.map.githubNeedsYou : tasks.length > MAX_TASKS ? t.map.githubOf(MAX_TASKS, tasks.length) : 'GitHub', x: width * zones.tasks[0], y: height * 0.03 }] : []),
+        ...(hasTasks && graph.openTasks > 0 ? [{ action: 'github' as const, text: t.map.viewAll(graph.openTasks), x: width * zones.tasks[0], y: belowTasks }] : []),
         ...(tools.length > 0 ? [{ text: t.map.widgets, x: width * zones.tools[0], y: height * 0.03 }] : []),
         ...(hasNotes ? [{ text: t.map.knowledge, x: width * zones.notes[0], y: height * 0.03 }] : []),
     ];

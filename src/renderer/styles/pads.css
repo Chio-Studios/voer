@@ -12,6 +12,11 @@
     box-shadow: -24px 0 60px var(--shadow);
     animation: slide-left 0.16s ease-out;
 }
+.pads[data-side='left'] {
+    inset: var(--gap) auto var(--gap) var(--gap);
+    box-shadow: 24px 0 60px var(--shadow);
+    animation-name: slide;
+}
 @keyframes slide-left {
     from {
         transform: translateX(24px);

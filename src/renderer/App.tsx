@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRODUCT } from '../shared/product.ts';
-import { closeGitHub, goBack } from './lib/actions.ts';
+import { goBack, leaveGitHub, takesGitHubEscape } from './lib/actions.ts';
 import { hearApp } from './lib/app-sounds.ts';
 import { api } from './lib/api.ts';
 import { seenSessions } from './lib/seen.ts';
@@ -79,7 +79,6 @@ export function App() {
     const arePadsOpen = useStore((state) => state.arePadsOpen);
     const isMasterOpen = useStore((state) => state.isMasterOpen);
     const isGitHubOpen = useStore((state) => state.isGitHubOpen);
-    const gitHubFilter = useStore((state) => state.gitHubFilter);
     const menu = useStore((state) => state.menu);
     const handover = useStore((state) => state.handover);
     const beside = useStore((state) => (state.view ? state.beside : null));
@@ -116,7 +115,7 @@ export function App() {
         const leave = () => {
             const { view: current, overlay: open } = getState();
             if (getState().handover) return;
-            if (!open && !getState().menu && getState().isGitHubOpen) return closeGitHub();
+            if (!open && !getState().menu && takesGitHubEscape()) return leaveGitHub();
             // In a Claude window Esc belongs to Claude Code, it interrupts the work there.
             if (!open && current && isPlace(current) && !getState().menu) goBack();
         };
@@ -145,8 +144,8 @@ export function App() {
                 ))}
                 {view && !isSession(view) && <PlaceLayer view={view} half={beside ? 'left' : undefined} />}
                 {beside && !isSession(beside) && <PlaceLayer view={beside} half="right" />}
-                {isGitHubOpen && <GitHubDrawer key={gitHubFilter} />}
             </main>
+            {isGitHubOpen && <GitHubDrawer />}
             {arePadsOpen && <PadDrawer />}
             </div>
             {(overlay === 'finder' || overlay === 'beside') && <Finder key={overlay} isBeside={overlay === 'beside'} />}

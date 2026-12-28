@@ -25,7 +25,7 @@ import type { BackgroundShell, OpenTerminal, Service, SessionSummary } from '../
 import { parsePatch, reviewText } from '../src/renderer/lib/diff.ts';
 import { seenSessions } from '../src/renderer/lib/seen.ts';
 import { openTabs } from '../src/renderer/lib/tabs.ts';
-import type { Project } from '../src/shared/types.ts';
+import type { Project, Snapshot } from '../src/shared/types.ts';
 import { attentionGoals, part, screenRect, type Body } from '../src/renderer/map/attention.ts';
 import { WheelGesture, zoomDelta } from '../src/renderer/lib/scroll.ts';
 import { newBlock, newWidget, swapWidgets } from '../src/renderer/widgets/kinds.ts';
@@ -385,7 +385,8 @@ test('GitHub is in every view and hangs on its project', () => {
         for (const layout of ['map', 'orbit', 'matrix', 'table'] as const) {
             const { targets } = arrange(graph, { ...getOptions(), layout, hub: '/p/3', table: 'task' }, size);
             const tasks = [...targets.keys()].filter((id) => graph.byId.get(id)?.kind === 'task');
-            assert.ok(tasks.length > 2, `${layout} ${size.width}: ${tasks.length} tasks`);
+            // The map only shows what needs you, everything else is in the GitHub window.
+            assert.ok(layout === 'map' ? tasks.length === 1 : tasks.length > 2, `${layout} ${size.width}: ${tasks.length} tasks`);
             if (layout !== 'orbit') assert.ok(targets.has(pull.url), `${layout} ${size.width}: the PR is missing`);
             const shown = [...targets.values()].filter((target) => !target.parent).map((target) => target.rect);
             for (const [index, a] of shown.entries()) for (const b of shown.slice(index + 1)) assert.ok(!overlap(a, b), `${layout} ${size.width}: cards overlap`);
@@ -626,20 +627,25 @@ test('GitHub: automatic update PRs are quiet unless their checks are red', () =>
     assert.equal(isQuietUpdate(issueOf(1, { author: 'renovate' })), false);
 });
 
-test('Map: selection and order of issues and PRs, the heading can still be clicked', () => {
+test('Map: the GitHub column only shows what needs you, below it everything opens', () => {
     const data = sampleData();
-    const github = { ...data.github, pulls: [pullOf(5), pullOf(6, { author: 'dependabot' })], issues: Array.from({ length: 30 }, (_, index) => issueOf(index + 10)) };
-    const heading = (taskChoice: { order: 'important' | 'newest'; filter: 'all' | 'issue' | 'pull'; showsUpdates: boolean }) => {
-        const graph = buildGraph({ ...data, github }, 0, { taskChoice });
-        const { labels, targets } = arrange(graph, { ...getOptions(), layout: 'map' }, { width: 2560, height: 1300 });
-        const shown = graph.nodes.filter((node) => node.kind === 'task' && targets.has(node.id));
-        return [labels.find(({ action }) => action === 'tasks')?.text, shown[0]?.task?.number];
+    const pulls = [pullOf(5), pullOf(6, { author: 'dependabot' }), pullOf(7, { wantsReview: true }), pullOf(8, { isMine: true, checks: 'failed' })];
+    const issues = Array.from({ length: 30 }, (_, index) => issueOf(index + 10));
+    const column = (given: Partial<Snapshot['github']>, filter = '') => {
+        const graph = buildGraph({ ...data, github: { ...data.github, pulls: [], issues: [], ...given } }, 0, { taskChoice: { order: 'important', filter: 'all', showsUpdates: false } });
+        const { labels, targets } = arrange(graph, { ...getOptions(), layout: 'map', filter }, { width: 2560, height: 1300 });
+        const rects = graph.nodes.flatMap((node) => (node.kind === 'task' && targets.has(node.id) ? [{ number: node.task?.number, rect: targets.get(node.id)?.rect }] : []));
+        return { heading: labels.find(({ action }) => action === 'tasks')?.text, all: labels.find(({ action }) => action === 'github'), numbers: rects.map(({ number }) => number), lowest: Math.max(0, ...rects.map(({ rect }) => (rect ? rect.y + rect.h : 0))) };
     };
-    assert.deepEqual(heading({ order: 'important', filter: 'all', showsUpdates: false }), ['GitHub, 24 von 31', 5]);
-    assert.deepEqual(heading({ order: 'newest', filter: 'all', showsUpdates: true }), ['GitHub, 24 von 32', 39]);
-    assert.deepEqual(heading({ order: 'important', filter: 'pull', showsUpdates: false }), ['GitHub', 5]);
-    const onlyUpdates = buildGraph({ ...data, github: { ...github, pulls: [pullOf(6, { author: 'dependabot' })], issues: [] } }, 0, { taskChoice: { order: 'important', filter: 'all', showsUpdates: false } });
-    assert.ok(arrange(onlyUpdates, { ...getOptions(), layout: 'map' }, { width: 2560, height: 1300 }).labels.some(({ action }) => action === 'tasks'));
+    const full = column({ pulls, issues });
+    assert.deepEqual([full.heading, full.all?.text, full.numbers], ['GitHub, braucht dich', 'Alle 34 ansehen', [7, 8]]);
+    assert.ok(full.all && full.all.y > full.lowest && full.all.y < 700);
+    const calm = column({ issues });
+    assert.deepEqual([calm.heading, calm.all?.text, calm.numbers], ['GitHub', 'Alle 30 ansehen', []]);
+    assert.deepEqual([column({}).heading, column({}).all], [undefined, undefined]);
+    assert.deepEqual(column({ pulls, issues }, 'issue 12').numbers, [12]);
+    const many = column({ pulls: Array.from({ length: 24 }, (_, index) => pullOf(index + 1, { wantsReview: true })) });
+    assert.ok(many.numbers.length === 24 && many.all && many.all.y >= many.lowest && many.all.y < 1300);
 });
 
 test('Intro: the beam finds everything before it unfolds, and every card ends exactly in its place', () => {

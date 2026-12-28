@@ -73,7 +73,7 @@ If Claude has written a prompt for another project, two clicks take it to the ri
 
 ### Start issues directly
 
-The map shows the most important issues and PRs, a click on its “GitHub” heading changes order and selection. ⌘G opens all PRs, issues, roadmaps and builds. “Start” puts the task into a new session, in its own Git worktree if you like.
+The map shows the PRs that need something from you, “View all” or ⌘G opens all PRs, issues, builds and roadmaps in a window on the left or right, on top or pinned beside. “Start” puts the task into a new session, in its own Git worktree if you like.
 
 ![An issue is started in a worktree of its own](docs/images/issue.webp)
 

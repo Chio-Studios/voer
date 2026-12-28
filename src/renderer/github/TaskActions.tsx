@@ -14,7 +14,7 @@ import { t } from '../../texts/index.ts';
 const drafts = new Map<string, string>();
 
 /** The status on every roadmap this entry is on. Without permission for roadmaps the row is simply missing. */
-export function BoardStatus({ task }: { task: GitHubTask }) {
+export function BoardStatus({ task, onMoved }: { task: GitHubTask; onMoved?: ((place: BoardPlace) => void) | undefined }) {
     const { kind, repo, number, title } = task;
     const [places, setPlaces] = useState<BoardPlace[]>([]);
     const [isSaving, setSaving] = useState(false);
@@ -35,6 +35,7 @@ export function BoardStatus({ task }: { task: GitHubTask }) {
         setSaving(false);
         if (!isDone) return;
         setPlaces((current) => current.map((entry) => (entry.item === item ? { ...entry, option } : entry)));
+        onMoved?.({ ...place, option });
         notice(t.project.isNowIn2(number, place.options.find(({ id }) => id === option)?.name ?? ''));
     };
     return places.map((place) => (
