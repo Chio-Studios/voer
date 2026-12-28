@@ -36,6 +36,9 @@ const FINE_MAIL = /@(?:[\w-]+\.)*example\.(?:com|org|net)$|^git@|@\dx\.\w+$|@use
 const HOME = /\/Users\/([A-Za-z][\w.-]+)/g;
 const PICTURE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.heic']);
 
+/** Merged on GitHub with the public details of the account before the hidden address was set for merges. Decided to stay, because rewriting `main` would be worse. */
+const KNOWN_AUTHOR = '25e181cbc7e156c68d763cd105ce1b236fa4614b';
+
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const gitValue = (name) => {
     try {
@@ -129,10 +132,12 @@ for (const file of files) {
 
 if (isFinal && !folder) {
     for (const path of git('ls-files').split('\n')) if (INTERNAL.test(path)) say(errors, path, 'internal document is still tracked');
-    const log = git('log', '--all', '--format=%h%x00%an <%ae>%x00%cn <%ce>%x00%B%x01').split('\x01').map((entry) => entry.trim()).filter(Boolean);
+    const log = git('log', '--all', '--format=%H%x00%an <%ae>%x00%cn <%ce>%x00%B%x01').split('\x01').map((entry) => entry.trim()).filter(Boolean);
     if (log.length > 1) say(hints, 'history', `${log.length} commits, a fresh repo starts with one`);
     for (const entry of log) {
-        const [hash, author, committer, message] = entry.split('\0');
+        const [full, named, committer, message] = entry.split('\0');
+        const hash = full.slice(0, 7);
+        const author = full === KNOWN_AUTHOR ? '' : named;
         for (const [what, text] of Object.entries({ author, committer, message })) checkText(`commit ${hash} ${what}`, text ?? '', true);
         for (const person of new Set([author, committer])) for (const [mail] of (person ?? '').matchAll(MAIL)) if (!FINE_MAIL.test(mail)) say(errors, `commit ${hash}`, 'mail address', mail);
     }
