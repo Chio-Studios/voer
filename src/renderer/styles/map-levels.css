@@ -103,6 +103,23 @@
         transform: scaleX(0);
     }
 }
+/* From the old value to the new one. */
+.card :is(.track i, .micro i, .days-chart i, .share-bar i) {
+    transition: width 0.3s ease-out, height 0.3s ease-out, flex-grow 0.3s ease-out;
+}
+.card .gh-tag {
+    transition: color 0.3s, background-color 0.3s, border-color 0.3s;
+}
+.card[data-shift],
+.card[data-shift] :is(.glyph, .eyebrow, .title, .line-title, .line-pill) {
+    transition: color 0.4s, background-color 0.4s, border-color 0.4s, stroke 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .card * {
+        transition: none !important;
+    }
+}
 @keyframes print {
     from {
         clip-path: inset(0 100% 0 0);

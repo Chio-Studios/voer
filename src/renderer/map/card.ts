@@ -1,5 +1,6 @@
 import { hostOf } from '../widgets/hosts.ts';
 import type { Bar, CardContent, MapNode } from './graph.ts';
+import { morph, Pace } from './morph.ts';
 import { t } from '../../texts/index.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -77,6 +78,7 @@ function mixChart(bars: Bar[]): HTMLElement {
     const parts = bars.map((bar, index) => ({ bar, index, amount: Number(bar.text) })).filter(({ amount }) => amount > 0);
     const segments = parts.map(({ bar, index, amount }) => {
         const segment = tinted(el('i', ''), mixColor(index));
+        segment.dataset.key = bar.short;
         segment.style.flexGrow = String(amount);
         segment.title = `${bar.name}: ${bar.text}`;
         return segment;
@@ -182,6 +184,9 @@ function line(content: CardContent): HTMLElement {
     return el('div', 'line-view', glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
 }
 
+const FADE = 220;
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+
 export interface CardState {
     attention: number;
     isPrimary: boolean;
@@ -197,6 +202,9 @@ export class Card {
     private look = '';
     private box = '';
     private kind = '';
+    private shown = '';
+    private readonly pace = new Pace();
+    private shift: ReturnType<typeof setTimeout> | undefined;
     private need: number | undefined;
 
     constructor(node: MapNode) {
@@ -214,8 +222,29 @@ export class Card {
         if (key === this.content) return;
         this.content = key;
         this.element.setAttribute('aria-label', [node.content.title, node.content.device].filter(Boolean).join(', '));
-        if (node.kind === 'tool') this.element.replaceChildren(el('i', 'glow'), hostOf(node.id));
-        else this.element.replaceChildren(el('i', 'glow'), line(node.content), body(node.content));
+        if (!this.element.firstChild) this.element.append(el('i', 'glow'), ...(node.kind === 'tool' ? [hostOf(node.id)] : [line(node.content), body(node.content)]));
+        else if (node.kind !== 'tool') this.renew(node.content);
+    }
+
+    /** Only what is different moves, everything else stays as it is. */
+    private renew(content: CardContent): void {
+        const { changed, moved, added } = morph(this.element, [el('i', 'glow'), line(content), body(content)]);
+        if (this.element.hidden) return;
+        const restless = this.pace.restless(new Set([...changed, ...moved, ...added]), performance.now());
+        // Bars glide by themselves, see map-levels.css.
+        for (const part of moved) if (restless.has(part)) for (const glide of part.getAnimations()) glide.finish();
+        if (calm?.matches) return;
+        for (const part of new Set([...changed, ...added])) if (!restless.has(part) && part.checkVisibility()) part.animate({ opacity: [0.2, 1] }, { duration: FADE, easing: 'ease-out' });
+    }
+
+    /** The colors of a state go over into those of the next one. Everywhere else, such as under the mouse, they are there at once. */
+    private changeState(): void {
+        if (this.shown !== '' && this.shown !== this.kind) {
+            this.element.toggleAttribute('data-shift', true);
+            clearTimeout(this.shift);
+            this.shift = setTimeout(() => this.element.removeAttribute('data-shift'), FADE * 2);
+        }
+        this.shown = this.kind;
     }
 
     place(x: number, y: number, w: number, h: number, state: CardState): void {
@@ -233,6 +262,7 @@ export class Card {
         const look = `${this.kind}${state.isPrimary ? ' primary' : ''}${state.isNeighbor ? ' neighbor' : ''}${state.isOpenFolder ? ' open' : ''}${state.isQuiet ? ' quiet' : ''}|${depth}`;
         if (look === this.look) return;
         this.look = look;
+        this.changeState();
         this.element.className = look.split('|')[0] ?? '';
         style.zIndex = String(state.isOpenFolder ? 0 : depth + 1);
     }
