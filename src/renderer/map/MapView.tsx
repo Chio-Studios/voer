@@ -250,7 +250,7 @@ export function MapView() {
             <MapBar onShow={show} />
             <div className="map-row">
             {hasColumns && <Widgets side={isWide ? 'left' : 'all'} />}
-            <div ref={box} className={`map ${options.layout}`}>
+            <div ref={box} className={`map ${options.layout}`} data-shapes={options.shapes}>
                 <canvas ref={back} />
                 <div ref={labels} className="labels" />
                 <div ref={cards} className="cards" />

@@ -161,6 +161,14 @@ function radar(bars: Bar[]): SVGElement {
 
 const deviceSign = ({ device }: CardContent) => (device ? [el('span', 'device-sign', glyph('device'), el('span', '', device))] : []);
 
+/** Only the calm list shows it. */
+function initial({ glyph: kind, title }: CardContent): HTMLElement[] {
+    if (kind !== 'project') return [];
+    const letter = el('i', 'initial', [...title][0]?.toUpperCase() ?? '');
+    letter.ariaHidden = 'true';
+    return [letter];
+}
+
 function body(content: CardContent): HTMLElement {
     const { bars, chart, chips } = content;
     const isMix = chart === 'mix' && bars.length > 0;
@@ -169,6 +177,7 @@ function body(content: CardContent): HTMLElement {
     return el(
         'div',
         'body',
+        ...initial(content),
         el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), ...deviceSign(content), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
         el('div', 'title', content.title),
         el('div', 'meta lod1', content.meta),
@@ -185,7 +194,7 @@ function body(content: CardContent): HTMLElement {
 }
 
 function line(content: CardContent): HTMLElement {
-    return el('div', 'line-view', glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
+    return el('div', 'line-view', ...initial(content), glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
 }
 
 const FADE = 220;
@@ -235,7 +244,7 @@ export class Card {
         this.need = node.need;
         const hasOtherState = node.state !== this.state;
         this.state = node.state;
-        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''} ${node.remote ? 'remote' : ''} ${node.remote === 'away' ? 'away' : ''}`;
+        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''} ${node.remote ? 'remote' : ''} ${node.remote === 'away' ? 'away' : ''} ${node.isGood ? 'good' : ''}`;
         this.element.toggleAttribute('data-mark', node.color !== undefined);
         this.element.style.setProperty('--mark', node.color ?? '');
         const key = JSON.stringify(node.content);
