@@ -244,6 +244,8 @@ export const settings: typeof Form = {
     cueHero: 'You are needed',
     fewColors: 'Fewer colors',
     fewColorsNote: 'Only the accent color and warnings stay colored, everything else turns gray. Works with every look. Diff and terminal keep their colors.',
+    projectColorsFact: 'Project colors',
+    projectColorsFactNote: 'Stored in .voer.json in the folder of the project, written only after your click. Git ignores the file on this computer, it is not uploaded.',
     shapes: 'Shapes on the map',
     shapesNote: 'What projects, GitHub and knowledge look like. Sessions stay cards.',
     foldersAndNotes: 'Folders and notes',

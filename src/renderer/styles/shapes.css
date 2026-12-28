@@ -339,3 +339,15 @@
             var(--face);
     }
 }
+/* A long title must not push the reason away. */
+@container card (min-width: 150px) and (min-height: 112px) {
+    .map[data-shapes]:not(.table) .card.task:is(.asks, .done) .claim {
+        flex: none;
+        -webkit-line-clamp: 2;
+    }
+}
+@container card (min-width: 150px) and (min-height: 112px) and (max-height: 165px) {
+    .map[data-shapes]:not(.table) .card.task:is(.asks, .done) .body {
+        gap: 3px;
+    }
+}

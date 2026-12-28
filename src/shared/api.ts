@@ -1,3 +1,4 @@
+import type { ProjectColor } from './project-color.ts';
 import type { System } from './platform.ts';
 import type { AboutInfo } from './about.ts';
 import type { AwaySpan, SpanWork } from './away.ts';
@@ -170,6 +171,8 @@ export interface Requests {
     /** For the window the page belongs to; the detached preview switches there for it. */
     openInPreview: (url: string, view: View) => void;
     saveSettings: (patch: Partial<Settings>) => Settings;
+    /** Empty makes it automatic again. A worktree changes the color of its main project. */
+    setProjectColor: (path: string, color: ProjectColor | '') => void;
     /** A picture of the preview, on request only a crop. */
     capturePreview: (webContentsId: number, area?: { x: number; y: number; width: number; height: number }) => string;
     /** Keeps the image stream running and has to come every few seconds. The first time with the last image as the answer. */

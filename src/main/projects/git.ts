@@ -4,6 +4,7 @@ import type { CommitList, DiffFile, DiffOverview, DiffScope, ListedCommit, Proje
 import { repoName } from '../github/github.ts';
 import { run } from '../lib/run.ts';
 import { nameOfRepo } from './layout.ts';
+import { readProjectColor } from './project-file.ts';
 import { countBranches } from './branches.ts';
 import { isTouched, type SessionWork } from '../claude/session-work.ts';
 import { joinMoved, markOf, readPicture, readRaw } from './diff-image.ts';
@@ -110,7 +111,8 @@ export async function readProject(path: string): Promise<Project> {
     const [, time = '0', subject = ''] = /^(\d+) (.*)$/.exec(last) ?? [];
     const main = worktreeOf(path);
     const branches = main ? undefined : await countBranches(path).catch(() => undefined);
-    return { path, ...(main ? { worktreeOf: main } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent) };
+    const color = readProjectColor(main ?? path);
+    return { path, ...(main ? { worktreeOf: main } : {}), ...(color ? { color } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent) };
 }
 
 interface Compared {

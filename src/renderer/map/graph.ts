@@ -37,6 +37,8 @@ export interface CardContent {
     title: string;
     claim: string;
     meta: string;
+    /** `meta` is the name of the project the card has its color from. */
+    isProject?: boolean;
     /** Small colored details, for example labels or what is still open. */
     chips: { name: string; color: string }[];
     /** What the workers of a session are doing, most urgent first. Only shown where there is no room for `chips`. */
@@ -147,7 +149,8 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
     const status = data.statuses.find((entry) => entry.sessionId === session.id);
     const span = Math.max(0, session.updatedAt - session.startedAt);
     const nameOf = (path: string) => data.projects.find((entry) => entry.path === path)?.name ?? '';
-    const projects = session.repos.map(nameOf).filter(Boolean);
+    // The one that gives the card its color comes first.
+    const projects = [...new Set([...(project ? [project] : []), ...session.repos])].map(nameOf).filter(Boolean);
     const workers = workersOf(data.sessions, session.id);
     const team = teamChips(workers, now);
     const isLeadOpen = data.sessions.some((entry) => entry.id === session.lead && entry.state !== 'ended');
@@ -168,6 +171,7 @@ function sessionNode(session: SessionSummary, data: Snapshot, project: string | 
             title: session.title,
             claim: session.state === 'busy' || session.state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.task ?? projects.join(', '),
+            ...(!session.task && project ? { isProject: true } : {}),
             chips: session.lead ? workerChips(session, now) : [...outsideChips(data.orders, session.id), ...team],
             ...(status && session.state !== 'ended' ? { context: status.contextUsed / 100 } : {}),
             chart: 'mix',
@@ -206,6 +210,7 @@ function remoteNode(session: RemoteSession, projects: Snapshot['projects']): Map
             title: session.title,
             claim: state === 'busy' || state === 'asks' ? session.lastStep : plain(session.lastText),
             meta: session.project,
+            ...(project ? { isProject: true } : {}),
             chips: session.workers > 0 ? [{ name: t.devices.workers(session.workers), color: 'var(--accent)' }] : [],
             ...(session.context === undefined ? {} : { context: session.context / 100 }),
             chart: 'mix',

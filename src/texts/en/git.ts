@@ -60,6 +60,7 @@ export const git: typeof Form = {
     unknownCommit: 'Unknown commit',
     n1CommitNotPushed: '1 commit not pushed',
     commitsNotPushed: (count: string | number) => `${count} commits not pushed`,
+    colorCannotBeChanged: (file: string) => `${file} in this project cannot be changed, so its color stays.`,
     path: 'Path is not in the repo',
     noStateToCompareWith: 'No state to compare with',
     settingsUnreadable: 'The Git settings of this repo can’t be read completely, so it is left alone.',

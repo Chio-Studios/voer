@@ -242,6 +242,8 @@ export const settings = {
     cueHero: 'Du wirst gebraucht',
     fewColors: 'Weniger Farben',
     fewColorsNote: 'Nur die Akzentfarbe und Warnungen bleiben farbig, alles andere wird grau. Geht mit jeder Optik. Diff und Terminal behalten ihre Farben.',
+    projectColorsFact: 'Projektfarben',
+    projectColorsFactNote: 'Stehen in .voer.json im Ordner des Projekts, geschrieben nur nach deinem Klick. Git übergeht die Datei auf diesem Computer, sie wird nicht hochgeladen.',
     shapes: 'Formen auf der Karte',
     shapesNote: 'Wie Projekte, GitHub und Wissen aussehen. Sessions bleiben Karten.',
     foldersAndNotes: 'Ordner und Zettel',

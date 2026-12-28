@@ -58,6 +58,7 @@ export const git = {
     unknownCommit: 'Unbekannter Commit',
     n1CommitNotPushed: '1 Commit nicht gepusht',
     commitsNotPushed: (count: string | number) => `${count} Commits nicht gepusht`,
+    colorCannotBeChanged: (file: string) => `${file} in diesem Projekt lässt sich nicht ändern, deshalb bleibt die Farbe.`,
     path: 'Pfad liegt nicht im Repo',
     noStateToCompareWith: 'Kein Stand zum Vergleichen',
     settingsUnreadable: 'Die Git-Einstellungen dieses Repos lassen sich nicht vollständig lesen, deshalb wird es nicht angefasst.',

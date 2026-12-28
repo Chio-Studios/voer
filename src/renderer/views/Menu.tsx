@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api } from '../lib/api.ts';
-import { projectColors } from '../lib/colors.ts';
+import { PROJECT_COLORS, type ProjectColor } from '../../shared/project-color.ts';
+import { attempt } from '../lib/actions.ts';
+import { chosenColor, colorNames } from '../lib/colors.ts';
 import { setState, useStore, type MenuState } from '../lib/store.ts';
 import { Button, CloseButton } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
@@ -12,19 +14,20 @@ const close = () => setState({ menu: null });
 function Colors({ path }: { path: string }) {
     const { projects, settings } = useStore((state) => state.data);
     const name = projects.find((project) => project.path === path)?.name;
-    const pick = (color?: string) => {
-        const { [path]: _old, ...others } = settings.projectColors;
-        void api.request('saveSettings', { projectColors: color ? { ...others, [path]: color } : others });
+    const names = colorNames();
+    const chosen = chosenColor({ projects, settings }, path);
+    const pick = (color: ProjectColor | '') => {
+        void attempt(() => api.request('setProjectColor', path, color));
         close();
     };
     return (
         <div className="menu-colors" role="group" aria-label={t.panels.projectColor}>
             <span>{t.panels.colorFor} {name}</span>
             <div>
-                {projectColors().map(([key, label]) => (
-                    <Button key={key} role="menuitemradio" aria-checked={settings.projectColors[path] === key} aria-label={label} title={label} style={{ background: `var(--project-${key})` }} onClick={() => pick(key)} />
+                {PROJECT_COLORS.map((color) => (
+                    <Button key={color} role="menuitemradio" aria-checked={chosen === color} aria-label={names[color]} title={names[color]} style={{ background: `var(--project-${color})` }} onClick={() => pick(color)} />
                 ))}
-                <CloseButton role="menuitem" className="none" aria-label={t.panels.automaticColor} title={t.panels.automaticColor} onClick={() => pick()} />
+                <CloseButton role="menuitem" className="none" aria-label={t.panels.automaticColor} title={t.panels.automaticColor} onClick={() => pick('')} />
             </div>
         </div>
     );

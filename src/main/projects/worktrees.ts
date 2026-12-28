@@ -1,8 +1,10 @@
-import { appendFileSync, copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { copyFileSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import type { GitHubTask } from '../../shared/github.ts';
+import { excludeHere } from './exclude.ts';
 import { projectName, repoOf, worktreeOf } from './git.ts';
 import { WORKTREES, worktreesBeside } from './layout.ts';
+import { PROJECT_FILE } from './project-file.ts';
 import { worktreesOf } from './projects.ts';
 import { platform } from '../platform/index.ts';
 import { run } from '../lib/run.ts';
@@ -76,11 +78,7 @@ async function hideWorktrees(folder: string, workspace: string): Promise<void> {
     const shared = join(workspace, WORKTREES);
     const hidden = inFolder(folder, shared) ? shared : folder;
     const outer = repoOf(dirname(hidden));
-    if (!outer || (await succeeds(outer, 'check-ignore', '-q', join(hidden, 'x')))) return;
-    const file = (await run('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: outer })).trim();
-    const path = isAbsolute(file) ? file : join(outer, file);
-    mkdirSync(dirname(path), { recursive: true });
-    appendFileSync(path, `\n/${relative(outer, hidden).split(sep).join('/').replace(/[\\*?[\]]/g, '\\$&')}/\n`);
+    if (outer) await excludeHere(outer, relative(outer, hidden).split(sep).join('/'), true);
 }
 
 /** Where a new branch starts from. If the branch is further along on the server than here, the server counts. */
@@ -141,7 +139,8 @@ export async function localFiles(repo: string): Promise<string[]> {
     const places = entries.filter((path) => !REBUILT.test(path)).map((path) => `:(literal)${path}`);
     if (places.length === 0) return [];
     const wanted = await run('git', ['ls-files', '-z', '--others', '--ignored', '--exclude-from=.worktreeinclude', '--', ...places.slice(0, 4000)], { cwd: repo });
-    return wanted.split('\0').filter(Boolean).slice(0, MOST_COPIES);
+    // Worktrees follow the one of the main folder, a copy would only grow old.
+    return wanted.split('\0').filter((path) => path && path !== PROJECT_FILE).slice(0, MOST_COPIES);
 }
 
 async function copyLocalFiles(from: string, to: string): Promise<void> {

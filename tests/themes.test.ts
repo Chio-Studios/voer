@@ -51,6 +51,21 @@ test('Shapes: folders and notes are readable in every look and with every color 
     }
 });
 
+test('Sessions: the color of the project lies under the text without making it hard to read', () => {
+    const css = readFileSync(new URL('../src/renderer/styles/session-color.css', import.meta.url), 'utf8');
+    const share = (pattern: RegExp) => Number(pattern.exec(css)?.[1]) / 100;
+    const [face, lit, name] = [share(/--face: color-mix\(in srgb, var\(--mark\) (\d+)%, var\(--surface\)\)/), share(/--face: color-mix\(in srgb, var\(--mark\) (\d+)%, var\(--focus\)\)/), share(/var\(--mark\) (\d+)%, var\(--fg\)\)/)];
+    const [pill, word] = [share(/var\(--state\) (\d+)%, var\(--surface\)\)/), share(/var\(--state\) (\d+)%, var\(--fg\)\)/)];
+    for (const set of sets) {
+        const tokens = tokensOf(set);
+        for (const color of [...Object.keys(tokens).filter((entry) => entry.startsWith('project-')), 'fg3'])
+            for (const under of [mix(tokens[color], tokens.surface, face), mix(tokens[color], tokens.focus, lit)])
+                for (const [what, text] of [['fg', tokens.fg], ['fg2', tokens.fg2], ['name', mix(tokens[color], tokens.fg, name)]] as const) assert.ok(contrast(text, under) >= 4.5, `${set}: ${what} on ${color}, ${contrast(text, under).toFixed(2)}`);
+        for (const state of ['accent', 'green', 'alert', 'fg3']) assert.ok(contrast(mix(tokens[state], tokens.fg, word), mix(tokens[state], tokens.surface, pill)) >= 4.5, `${set}: ${state}`);
+        assert.ok(contrast(tokens.canvas, tokens.alert) >= 4.5, `${set}: asks`);
+    }
+});
+
 test('Shapes: in a dark look the paper stays dimmer than its text would be', () => {
     for (const set of sets.filter((entry) => tokensOf(entry).scheme !== 'light')) assert.ok(light(tokensOf(set).paper ?? '') < 0.6, set);
 });

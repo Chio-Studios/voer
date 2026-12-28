@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { app, dialog, ipcMain, shell } from 'electron';
+import { isProjectColor } from '../../shared/project-color.ts';
 import type { RequestName, Requests } from '../../shared/api.ts';
 import type { DiffScope, View } from '../../shared/types.ts';
 import { plainOutput } from '../claude/background.ts';
@@ -212,6 +213,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
             windows.emit('openPage', { url, at: Date.now(), viewId: view.id });
             windows.show('preview');
         },
+        setProjectColor: (path, color) => hub.setProjectColor(known.repo(String(path)), isProjectColor(color) ? color : undefined),
         saveSettings: (patch) => {
             const settings = hub.saveSettings(patch);
             windows.arrange(settings);

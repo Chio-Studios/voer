@@ -82,6 +82,7 @@ export const panels: typeof Form = {
     openIn2: (editorName: string | number) => `Open in ${editorName}`,
     openOnGithub: 'Open on GitHub',
     projectColor: 'Project color',
+    color: 'Color',
     colorFor: 'Color for',
     automaticColor: 'Automatic color',
     problem: 'problem',

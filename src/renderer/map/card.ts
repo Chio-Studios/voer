@@ -182,7 +182,7 @@ function body(content: CardContent): HTMLElement {
         ...initial(content),
         el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), ...teamNote(content), ...deviceSign(content), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
         el('div', 'title', content.title),
-        el('div', 'meta lod1', content.meta),
+        el('div', `meta lod1${content.isProject ? ' of-project' : ''}`, content.meta),
         ...(chips.length ? [chipRow(chips)] : []),
         ...(content.canResume ? [resumeButton()] : []),
         el('div', 'claim lod1', content.claim),
@@ -196,7 +196,7 @@ function body(content: CardContent): HTMLElement {
 }
 
 function line(content: CardContent): HTMLElement {
-    return el('div', 'line-view', ...initial(content), glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...teamNote(content), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
+    return el('div', 'line-view', ...initial(content), glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...teamNote(content), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', `line-meta${content.isProject ? ' of-project' : ''}`, content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
 }
 
 const FADE = 220;

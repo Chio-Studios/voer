@@ -80,6 +80,7 @@ export const panels = {
     openIn2: (editorName: string | number) => `In ${editorName} öffnen`,
     openOnGithub: 'Auf GitHub öffnen',
     projectColor: 'Projektfarbe',
+    color: 'Farbe',
     colorFor: 'Farbe für',
     automaticColor: 'Automatische Farbe',
     problem: 'Problem',

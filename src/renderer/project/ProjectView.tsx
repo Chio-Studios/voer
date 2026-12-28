@@ -4,6 +4,7 @@ import type { Project } from '../../shared/types.ts';
 import { attempt, showView, start } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { BUILD_COLORS, BUILD_TEXT, buildState } from '../lib/builds.ts';
+import { projectColor } from '../lib/colors.ts';
 import { useEditorName } from '../lib/editor.ts';
 import { count, gigabytes, shortPath, when } from '../lib/format.ts';
 import { setState, useStore } from '../lib/store.ts';
@@ -95,6 +96,24 @@ function Facts({ project, main, disk, size }: Pick<HeadProps, 'project' | 'main'
     );
 }
 
+function ColorButton({ project }: { project: Project }) {
+    const color = useStore((state) => projectColor(state.data, project.path));
+    return (
+        <Button
+            className="project-color"
+            aria-haspopup="menu"
+            title={t.panels.projectColor}
+            onClick={(event) => {
+                const { left, bottom } = event.currentTarget.getBoundingClientRect();
+                setState({ menu: { x: left, y: bottom + 4, title: t.panels.projectColor, items: [], colorFor: project.path } });
+            }}
+        >
+            <i className="dot" style={{ background: color ?? 'var(--fg3)' }} />
+            {t.panels.color}
+        </Button>
+    );
+}
+
 function Head({ project, main, disk, size, isBeside, hasDiff, onDiff }: HeadProps) {
     const home = useStore((state) => state.data.home);
     const editor = useEditorName();
@@ -117,6 +136,7 @@ function Head({ project, main, disk, size, isBeside, hasDiff, onDiff }: HeadProp
             <header>
                 <BackButton isBeside={isBeside} />
                 <h2>{project.name}</h2>
+                <ColorButton project={project} />
                 <small>{shortPath(project.path, home)}</small>
                 {project !== main && (
                     <Button variant="link" onClick={() => showView({ kind: 'project', id: main.path })}>

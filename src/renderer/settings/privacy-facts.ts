@@ -8,6 +8,7 @@ export interface PrivacyFact {
 export const STAYS_HERE: PrivacyFact[] = [
     { get title() { return t.settings.camera; }, get text() { return t.settings.offUntilYouTurn; } },
     { get title() { return t.settings.transcriptsNotesAndImages; }, get text() { return t.settings.theAppOnlyReads; } },
+    { get title() { return t.settings.projectColorsFact; }, get text() { return t.settings.projectColorsFactNote; } },
     { get title() { return t.settings.keys2; }, get text() { return t.settings.storedEncryptedOnThisMac; } },
     { get title() { return t.settings.statistics; }, get text() { return t.settings.theAppCollectsNoUsage; } },
 ];

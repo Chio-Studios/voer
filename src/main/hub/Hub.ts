@@ -1,16 +1,18 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ProjectColor } from '../../shared/project-color.ts';
 import type { AwaySpan, SpanWork } from '../../shared/away.ts';
 import type { DayReview } from '../../shared/day.ts';
 import type { GitHubState, GitHubTask, NewIssue } from '../../shared/github.ts';
 import type { BackgroundShell, DayProject, OpenTerminal, Project, Service, SessionDetail, SessionSummary, Settings, ShownPage, Skill, Snapshot } from '../../shared/types.ts';
 import { pickSpeech, type Speech } from '../../shared/speech.ts';
-import { setSpeech } from '../../texts/index.ts';
+import { SpokenError, setSpeech } from '../../texts/index.ts';
 import { readSpanWorks } from '../away/span-work.ts';
 import { backgroundShells, readOutput, stopShell } from '../claude/background.ts';
 import { ClaudeStatusFiles, originalStatusLine } from '../claude/claude-status.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
-import { projectName } from '../projects/git.ts';
+import { projectName, worktreeOf } from '../projects/git.ts';
+import { PROJECT_FILE, readProjectColor, writeProjectColor } from '../projects/project-file.ts';
 import { GitHubFeed } from '../github/github-feed.ts';
 import { IssueWatch } from '../github/issues.ts';
 import { readNotes } from '../widgets/knowledge.ts';
@@ -394,6 +396,20 @@ export class Hub {
         if (patch.knowledgeRoots || patch.hiddenFolders) this.refreshNotes();
         if (patch.projectRoots && settings.isSetUp) void this.refreshProjects().then(() => this.github.refresh());
         return settings;
+    }
+
+    /** Stored with the project if possible, otherwise in the settings. */
+    async setProjectColor(path: string, color: ProjectColor | undefined): Promise<void> {
+        const main = worktreeOf(path) ?? path;
+        const isStored = await writeProjectColor(main, color);
+        const isOf = (project: Project) => project.path === main || project.worktreeOf === main;
+        const own = new Set([main, path, ...this.stand.current.projects.filter(isOf).map((project) => project.path)]);
+        const others = Object.fromEntries(Object.entries(this.store.settings.projectColors).filter(([key]) => !own.has(key)));
+        this.saveSettings({ projectColors: isStored || !color ? others : { ...others, [main]: color } });
+        const stored = readProjectColor(main);
+        this.publish({ projects: this.stand.current.projects.map(({ color: old, ...project }) => (isOf(project) ? { ...project, ...(stored ? { color: stored } : {}) } : { ...project, ...(old ? { color: old } : {}) })) });
+        // The file counts first, so the choice would have no effect.
+        if (stored && stored !== color) throw new SpokenError(() => t.git.colorCannotBeChanged(PROJECT_FILE));
     }
 
     fixProblem(id: string): OpenTerminal {

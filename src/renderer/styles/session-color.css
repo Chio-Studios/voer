@@ -1,0 +1,65 @@
+/* The area of a session is its project, form and word at the top are its state. So neither can be taken for the other. */
+.map .card.session[data-mark] {
+    --face: color-mix(in srgb, var(--mark) 13%, var(--surface));
+    --rim: color-mix(in srgb, var(--mark) 42%, var(--surface));
+    /* The faintest text would be too close to the tint. */
+    --fg3: var(--fg2);
+    --border: color-mix(in srgb, var(--mark) 26%, var(--surface));
+    --strong: var(--rim);
+    background: var(--face);
+    border: 1px solid var(--rim);
+    border-top: 3px solid var(--mark);
+    &.neighbor {
+        --face: color-mix(in srgb, var(--mark) 18%, var(--focus));
+        --rim: color-mix(in srgb, var(--mark) 75%, var(--surface));
+    }
+    &.primary {
+        --face: color-mix(in srgb, var(--mark) 18%, var(--focus));
+        --rim: var(--tone);
+    }
+    &:is(.asks, .done):not(.primary) {
+        --rim: color-mix(in srgb, var(--alert) 70%, var(--surface));
+    }
+    > .glow {
+        display: none;
+    }
+    .of-project {
+        font-weight: 600;
+        color: color-mix(in srgb, var(--mark) 55%, var(--fg));
+    }
+}
+/* Flat rows: a band at the side is easier to follow with the eye. */
+@container card (max-height: 51px) {
+    .map .card.session[data-mark]::before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 3px;
+        background: var(--mark);
+    }
+}
+.map .card.session:not(.away) {
+    --state: var(--fg3);
+    &.busy {
+        --state: var(--accent);
+    }
+    &.ready {
+        --state: var(--green);
+    }
+    &:is(.asks, .done, .stuck) {
+        --state: var(--alert);
+    }
+    .head > .eyebrow,
+    .line-pill {
+        padding: 0 7px;
+        background: color-mix(in srgb, var(--state) 20%, var(--surface));
+        border: 0;
+        border-radius: 8px;
+        color: color-mix(in srgb, var(--state) 55%, var(--fg));
+    }
+    /* Whoever waits for the person stands out from every color of a project. */
+    &:is(.asks, .done) :is(.head > .eyebrow, .line-pill) {
+        background: var(--alert);
+        color: var(--canvas);
+    }
+}

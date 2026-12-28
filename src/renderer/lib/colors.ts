@@ -1,17 +1,8 @@
+import { isProjectColor, type ProjectColor } from '../../shared/project-color.ts';
 import type { Snapshot } from '../../shared/types.ts';
 import { t } from '../../texts/index.ts';
 
-/** The colors a project can be given. The values are in tokens.css. */
-export const projectColors = (): [key: string, name: string][] => [
-    ['red', t.lib.red2],
-    ['orange', t.lib.orange],
-    ['yellow', t.lib.yellow],
-    ['green', t.lib.green2],
-    ['teal', t.lib.teal],
-    ['blue', t.lib.blue],
-    ['violet', t.lib.violet],
-    ['pink', t.lib.pink],
-];
+export const colorNames = (): Record<ProjectColor, string> => ({ red: t.lib.red2, orange: t.lib.orange, yellow: t.lib.yellow, green: t.lib.green2, teal: t.lib.teal, blue: t.lib.blue, violet: t.lib.violet, pink: t.lib.pink });
 
 /** Order in which colors are assigned. Neighbors are far apart. */
 const SPREAD = ['blue', 'orange', 'violet', 'teal', 'pink', 'yellow', 'red', 'green'];
@@ -44,12 +35,20 @@ function automatic(projects: Snapshot['projects'], path: string): string | undef
     return seats[path];
 }
 
-/** CSS color of a project; a worktree carries that of its main project as long as it has none of its own. */
-export function projectColor({ projects, settings }: Pick<Snapshot, 'projects' | 'settings'>, path: string | undefined): string | undefined {
+type Colored = Pick<Snapshot, 'projects' | 'settings'>;
+
+/** What the person has chosen. What is stored with the project counts first, then the settings; a worktree follows its main project. */
+export function chosenColor({ projects, settings }: Colored, path: string): string | undefined {
+    const project = projects.find((entry) => entry.path === path);
+    return project?.color ?? settings.projectColors[path] ?? (project?.worktreeOf ? settings.projectColors[project.worktreeOf] : undefined);
+}
+
+/** CSS color of a project. */
+export function projectColor(data: Colored, path: string | undefined): string | undefined {
     if (!path) return undefined;
-    const main = projects.find((project) => project.path === path)?.worktreeOf;
-    const key = settings.projectColors[path] ?? (main ? settings.projectColors[main] : undefined) ?? automatic(projects, main ?? path);
+    const chosen = chosenColor(data, path);
     // Every session starts in the start folder, a color for it would not distinguish anything.
-    if (path === settings.workspace && !settings.projectColors[path]) return undefined;
-    return projectColors().some(([known]) => known === key) ? `var(--project-${key})` : undefined;
+    if (path === data.settings.workspace && !chosen) return undefined;
+    const key = chosen ?? automatic(data.projects, data.projects.find((project) => project.path === path)?.worktreeOf ?? path);
+    return isProjectColor(key) ? `var(--project-${key})` : undefined;
 }

@@ -1,3 +1,4 @@
+import type { ProjectColor } from './project-color.ts';
 import type { AppIcon } from './app-icons.ts';
 import type { Theme } from './themes.ts';
 import type { LanguageChoice, Speech } from './speech.ts';
@@ -121,6 +122,8 @@ export interface Project {
     /** Main project, if this is a Git worktree. */
     worktreeOf?: string;
     name: string;
+    /** Chosen by the person and stored with the project, worktrees have that of their main folder. */
+    color?: ProjectColor;
     /** `owner/name` on GitHub, otherwise empty. */
     github: string;
     group: string;
