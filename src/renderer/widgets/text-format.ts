@@ -11,7 +11,10 @@ export interface TextEdit {
 const HEADING = /^\s*#{1,6}\s+/;
 const POINT = /^\s*(?:[-*]|\d+\.)\s+(?:\[[ xX]\]\s+)?/;
 const PREFIX: Record<Exclude<TextFormat, 'bold'>, string> = { big: '# ', middle: '## ', small: '### ', list: '- ' };
-const isBold = (words: string) => /^\*\*[^*]+\*\*$/.test(words);
+const starsIn = (words: string) => words.split('**').length - 1;
+const isBold = (words: string) => words.length > 4 && words.startsWith('**') && words.endsWith('**') && starsIn(words.slice(2, -2)) === 0;
+/** Bold words inside would otherwise turn around. */
+const bold = (words: string) => `**${words.replaceAll('**', '')}**`;
 const startOf = (line: string) => HEADING.exec(line)?.[0] ?? POINT.exec(line)?.[0] ?? '';
 
 /** Changes only the lines that have words. If all of them already look like this, they become normal again. */
@@ -27,17 +30,30 @@ function boldLine(line: string): [start: string, words: string, rest: string] {
     return [start, words, line.slice(start.length + words.length)];
 }
 
-export function formatText(text: string, start: number, end: number, format: TextFormat): TextEdit {
+/** Only part of a line. `undefined` if the whole line is meant, also when the selection begins or ends within bold words. */
+function boldPart(text: string, lineStart: number, start: number, end: number): TextEdit | undefined {
     const words = text.slice(start, end);
-    // Part of a line: only that becomes bold. If it already is, the stars around it go.
-    if (format === 'bold' && words.trim() && !words.includes('\n')) {
-        const [left, right] = [start + words.length - words.trimStart().length, end - (words.length - words.trimEnd().length)];
-        const inner = text.slice(left, right);
-        if (isBold(inner)) return { from: left, to: right, insert: inner.slice(2, -2), selection: [left, right - 4] };
-        if (text.slice(left - 2, left) === '**' && text.slice(right, right + 2) === '**' && left >= 2) return { from: left - 2, to: right + 2, insert: inner, selection: [left - 2, right - 2] };
-        return { from: left, to: right, insert: `**${inner}**`, selection: [left + 2, right + 2] };
+    if (!words.trim() || words.includes('\n')) return undefined;
+    const line = text.slice(lineStart).split('\n', 1)[0] ?? '';
+    // “# ” and “- ” have to stay in front of the stars.
+    const left = Math.max(start + words.length - words.trimStart().length, lineStart + startOf(line).length);
+    const right = end - (words.length - words.trimEnd().length);
+    if (left >= right) return undefined;
+    const inner = text.slice(left, right);
+    if (isBold(inner)) return { from: left, to: right, insert: inner.slice(2, -2), selection: [left, right - 4] };
+    const isWithin = starsIn(text.slice(lineStart, left)) % 2 === 1;
+    if (isWithin && starsIn(inner) === 0 && text.slice(left - 2, left) === '**' && text.slice(right, right + 2) === '**') return { from: left - 2, to: right + 2, insert: inner, selection: [left - 2, right - 2] };
+    if (isWithin || starsIn(inner) % 2 === 1) return undefined;
+    const insert = bold(inner);
+    return { from: left, to: right, insert, selection: [left + 2, left + insert.length - 2] };
+}
+
+export function formatText(text: string, start: number, end: number, format: TextFormat): TextEdit {
+    const from = start === 0 ? 0 : text.lastIndexOf('\n', start - 1) + 1;
+    if (format === 'bold') {
+        const part = boldPart(text, from, start, end);
+        if (part) return part;
     }
-    const from = text.lastIndexOf('\n', start - 1) + 1;
     // A selection that ends right behind a line break does not mean the next line.
     const last = end > start && text[end - 1] === '\n' ? end - 1 : end;
     const next = text.indexOf('\n', last);
@@ -49,7 +65,7 @@ export function formatText(text: string, start: number, end: number, format: Tex
     };
     const changed =
         format === 'bold'
-            ? eachLine(lines, (line) => isBold(boldLine(line)[1]), (line) => (boldLine(line)[1] ? change(line, (inner) => `**${inner}**`) : line), (line) => change(line, (inner) => inner.slice(2, -2)))
+            ? eachLine(lines, (line) => isBold(boldLine(line)[1]), (line) => (boldLine(line)[1] ? change(line, bold) : line), (line) => change(line, (inner) => inner.slice(2, -2)))
             : eachLine(
                   lines,
                   (line) => (format === 'list' ? POINT.test(line) : line.startsWith(PREFIX[format])),

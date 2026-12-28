@@ -39,6 +39,26 @@ test('Text: bold for words, without a selection for the line, and back', () => {
     assert.equal(press('[- a\n- b]', 'bold'), '[- **a**\n- **b**]');
 });
 
+test('Text: size and then bold, with the line still selected, and back', () => {
+    assert.equal(press('[# Titel]', 'bold'), '# **[Titel]**');
+    assert.equal(press('# **[Titel]**', 'bold'), '# [Titel]');
+    assert.equal(press('[- Milch]', 'bold'), '- **[Milch]**');
+    assert.equal(press('[# **Titel**]', 'bold'), '# [Titel]');
+});
+
+test('Text: bold where something is bold or slanted already', () => {
+    assert.equal(press('Ein **Wort** hi|er', 'bold'), '**Ein Wort hier**|');
+    assert.equal(press('**Ein Wort hier**|', 'bold'), 'Ein Wort hier|');
+    assert.equal(press('**Ein [Wort] hier**', 'bold'), '[Ein Wort hier]');
+    assert.equal(press('[Ein **Wo]rt** hier', 'bold'), '[**Ein Wort hier**]');
+    assert.equal(press('*x*|', 'bold'), '***x***|');
+    assert.equal(press('***x***|', 'bold'), '*x*|');
+});
+
+test('Text: an empty first line', () => {
+    assert.equal(press('|\nabc', 'big'), '# |\nabc');
+});
+
 test('Own text: lines, boxes and breaks, and nothing at the top gets lost', () => {
     const blocks = parseBlocks('---\noben\n---\n# Groß\neins\nzwei\n- [ ] offen\n- [x] fertig\n- Punkt', true);
     assert.deepEqual(blocks.map(({ kind }) => kind), ['rule', 'text', 'rule', 'heading', 'text', 'list']);
