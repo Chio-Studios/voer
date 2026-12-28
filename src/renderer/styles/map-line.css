@@ -28,9 +28,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.line-title {
+.line-name {
+    display: flex;
     flex: 1 1 auto;
+    gap: 8px;
+    align-items: center;
     min-width: 0;
+}
+.line-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     font-weight: 600;
 }

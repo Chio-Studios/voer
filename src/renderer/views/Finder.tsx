@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { RemoteSession } from '../../shared/devices.ts';
 import type { SearchHit, View } from '../../shared/types.ts';
 import { showBeside, showView, viewOfSession } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { when } from '../lib/format.ts';
 import { setState, useStore } from '../lib/store.ts';
+import { DeviceSign } from './DeviceSign.tsx';
 import { Picker, type PickerItem } from './Picker.tsx';
 import { t } from '../../texts/index.ts';
 
@@ -25,6 +27,15 @@ function useHits(query: string): { query: string; hits: SearchHit[] } {
     return found;
 }
 
+function DeviceNote({ session }: { session: RemoteSession }) {
+    return (
+        <>
+            {session.isAway && `${t.devices.awayShort} `}
+            <DeviceSign name={session.deviceName} />
+        </>
+    );
+}
+
 /** `isBeside`: the choice opens beside what is open. Otherwise that works with ⌘ and Enter or ⌘ and click. */
 export function Finder({ isBeside = false }: { isBeside?: boolean }) {
     const open = (view: View, isWanted: boolean) => (isBeside || isWanted ? showBeside(view) : showView(view));
@@ -35,7 +46,7 @@ export function Finder({ isBeside = false }: { isBeside?: boolean }) {
         const isOpen = (state: string) => state !== 'ended';
         return [
             ...[...sessions].sort((a, b) => Number(isOpen(b.state)) - Number(isOpen(a.state))).map((session) => ({ key: session.id, group: isOpen(session.state) ? t.panels.open2 : t.panels.earlierSessions, title: session.title, note: when(session.updatedAt), search: `${session.title} ${session.lastText} ${session.repos.join(' ')}`, icon: <i className={`dot ${session.state}`} />, choose: (isWanted: boolean) => open(viewOfSession(session), isWanted) })),
-            ...remotes.map((session) => ({ key: session.key, group: t.devices.otherDevices, title: session.title, note: session.isAway ? `${session.deviceName}, ${t.devices.awayShort}` : session.deviceName, search: `${session.title} ${session.lastText} ${session.project} ${session.deviceName}`, icon: <i className={`dot ${session.isAway ? '' : session.state}`} />, choose: (isWanted: boolean) => open({ kind: 'remote', id: session.key }, isWanted) })),
+            ...remotes.map((session) => ({ key: session.key, group: t.devices.otherDevices, title: session.title, note: <DeviceNote session={session} />, search: `${session.title} ${session.lastText} ${session.project} ${session.deviceName}`, icon: <i className={`dot ${session.isAway ? '' : session.state}`} />, choose: (isWanted: boolean) => open({ kind: 'remote', id: session.key }, isWanted) })),
             ...projects.map((project) => ({ key: project.path, group: t.panels.projects, title: project.name, note: project.branch, search: `${project.name} ${project.path}`, choose: (isWanted: boolean) => open({ kind: 'project', id: project.path }, isWanted) })),
             ...notes.map((note) => ({ key: note.id, group: t.panels.knowledge, title: note.title, note: note.folder, search: `${note.title} ${note.folder} ${note.excerpt}`, choose: (isWanted: boolean) => open({ kind: 'note', id: note.id }, isWanted) })),
         ];

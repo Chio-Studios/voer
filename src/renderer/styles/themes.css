@@ -248,6 +248,7 @@
         background: var(--bg) !important;
     }
 }
+/* `:where`: the edge of a card shows its state and project in every look, a look must not win over it. */
 :root:is([data-theme='nordic'], [data-theme='plain-light'], [data-theme='plain-dark'], [data-theme='dusk']) {
     .label {
         font-family: var(--sans);
@@ -264,7 +265,7 @@
     .island {
         border-color: transparent;
     }
-    .card {
+    :where(&) .card {
         border-color: var(--border);
         border-radius: 12px;
     }
@@ -273,7 +274,7 @@
     .topbar {
         background: var(--surface);
     }
-    .card {
+    :where(&) .card {
         border-color: var(--border);
         border-radius: 8px;
     }
@@ -304,7 +305,7 @@
     .island {
         border-color: transparent;
     }
-    .card {
+    :where(&) .card {
         border-color: transparent;
         border-radius: 16px;
     }
