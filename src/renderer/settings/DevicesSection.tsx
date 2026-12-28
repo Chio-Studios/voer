@@ -48,7 +48,7 @@ function OrderRow({ order }: { order: Order }) {
         <li>
             <b>{order.refusal ? t.devices.orderRefused(order.deviceName, t.devices.orderReasons[order.refusal]) : heading}</b>
             {order.count && ` ${t.devices.times(order.count)}`} <time>{when(order.at)}</time>
-            {order.state && <small>{order.state === 'waiting' ? t.devices.orderWaits : t.devices.orderDropped}</small>}
+            {order.state && <small>{order.state === 'waiting' ? t.devices.orderWaits : order.state === 'left' ? t.devices.orderLeft : t.devices.orderDropped}</small>}
             <p>{order.text}</p>
         </li>
     );

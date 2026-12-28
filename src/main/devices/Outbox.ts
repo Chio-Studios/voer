@@ -5,6 +5,9 @@ const PASTE_TAKES = 250;
 /** `shell`: nothing to do, only something in the background is still running. */
 const RESTING = ['idle', 'shell'];
 
+/** `sent`: Enter was pressed or was not wanted. `dropped`: it never went in. `left`: it is in the input, and nobody pressed Enter. */
+export type Outcome = 'sent' | 'dropped' | 'left';
+
 interface OutboxAccess {
     /** Read from Claude Code at this very moment, not from the last round. Empty if it is not running or has not reported. */
     statusNow: (terminalId: string) => string;
@@ -15,8 +18,9 @@ interface OutboxAccess {
     mayWork: (deviceId: string) => boolean;
     paste: (terminalId: string, text: string) => void;
     enter: (terminalId: string) => void;
-    /** `isSent`: Enter was pressed or was not wanted. Otherwise it never became a task. */
-    onDone: (orderId: string, isSent: boolean) => void;
+    /** When someone last typed there. */
+    touchedAt: (terminalId: string) => number;
+    onDone: (orderId: string, outcome: Outcome) => void;
 }
 
 export interface Parcel {
@@ -36,6 +40,8 @@ export class Outbox {
     private parcels: Parcel[] = [];
     private timer: ReturnType<typeof setTimeout> | undefined;
     private isBusy = false;
+    /** In the input, but not sent yet. */
+    private pasted: Parcel | undefined;
     private readonly access: OutboxAccess;
     private readonly every: number;
 
@@ -60,7 +66,7 @@ export class Outbox {
     drop(deviceId: string): void {
         const gone = this.parcels.filter((parcel) => parcel.deviceId === deviceId);
         this.parcels = this.parcels.filter((parcel) => parcel.deviceId !== deviceId);
-        for (const { orderId } of gone) this.access.onDone(orderId, false);
+        for (const parcel of gone) this.access.onDone(parcel.orderId, parcel === this.pasted ? 'left' : 'dropped');
     }
 
     private rests({ terminalId }: Parcel): boolean {
@@ -87,7 +93,7 @@ export class Outbox {
             const tried = new Set<string>();
             for (const parcel of [...this.parcels]) {
                 if (!this.parcels.includes(parcel)) continue;
-                if (!this.access.exists(parcel.terminalId) || !this.access.mayWork(parcel.deviceId)) this.finish(parcel, false);
+                if (!this.access.exists(parcel.terminalId) || !this.access.mayWork(parcel.deviceId)) this.finish(parcel, 'dropped');
                 // In their order, one at a time per session.
                 else if (!tried.has(parcel.terminalId)) {
                     tried.add(parcel.terminalId);
@@ -102,17 +108,21 @@ export class Outbox {
     private async bring(parcel: Parcel): Promise<void> {
         const { terminalId, deviceId, text, isSent } = parcel;
         this.access.paste(terminalId, text);
-        if (!isSent) return this.finish(parcel, true);
+        if (!isSent) return this.finish(parcel, 'sent');
+        this.pasted = parcel;
+        const touchedAt = this.access.touchedAt(terminalId);
         await new Promise((done) => setTimeout(done, PASTE_TAKES));
+        this.pasted = undefined;
         // Dropped in the meantime, then the outcome is already known.
         if (!this.parcels.includes(parcel)) return;
-        const isFine = this.access.mayWork(deviceId) && this.rests(parcel);
+        // What the person has typed behind it in the meantime is not part of the task.
+        const isFine = this.access.mayWork(deviceId) && this.rests(parcel) && this.access.touchedAt(terminalId) === touchedAt;
         if (isFine) this.access.enter(terminalId);
-        this.finish(parcel, isFine);
+        this.finish(parcel, isFine ? 'sent' : 'left');
     }
 
-    private finish(parcel: Parcel, isSent: boolean): void {
+    private finish(parcel: Parcel, outcome: Outcome): void {
         this.parcels = this.parcels.filter((entry) => entry !== parcel);
-        this.access.onDone(parcel.orderId, isSent);
+        this.access.onDone(parcel.orderId, outcome);
     }
 }

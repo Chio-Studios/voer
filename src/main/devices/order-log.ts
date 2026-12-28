@@ -1,4 +1,5 @@
 import type { Order, OrderAnswer } from '../../shared/devices.ts';
+import type { Outcome } from './Outbox.ts';
 import { isFields, textOf } from '../lib/fields.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 
@@ -7,6 +8,7 @@ const MOST = 300;
 const MOST_KNOWN = 5000;
 /** As many as the interface shows. */
 const SHOWN = 50;
+const OFTEN = 20;
 
 const isOrder = (value: unknown): value is Order => isFields(value) && typeof value.id === 'string' && typeof value.at === 'number' && typeof value.deviceId === 'string' && typeof value.deviceName === 'string' && (value.kind === 'send' || value.kind === 'start') && typeof value.title === 'string' && typeof value.text === 'string';
 
@@ -47,16 +49,18 @@ export class OrderLog {
             const oldest = this.known.keys().next().value;
             if (this.known.size > MOST_KNOWN && oldest !== undefined) this.known.delete(oldest);
         }
-        this.keep();
+        // The number goes up in any case, but whoever keeps asking must not keep the disk and the interface busy.
+        const count = (before?.count ?? 0) + 1;
+        if (!before || count < OFTEN || count % OFTEN === 0) this.keep();
         return !before;
     }
 
     /** A waiting task has gone in, or never will. */
-    settle(id: string, isSent: boolean): void {
+    settle(id: string, outcome: Outcome): void {
         this.entries = this.entries.map((entry) => {
             if (entry.id !== id || entry.refusal) return entry;
             const { state: _state, ...rest } = entry;
-            return isSent ? rest : { ...rest, state: 'dropped' };
+            return outcome === 'sent' ? rest : { ...rest, state: outcome };
         });
         this.keep();
     }

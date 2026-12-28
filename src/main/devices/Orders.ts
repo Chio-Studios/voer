@@ -116,7 +116,7 @@ export class Orders {
         if (known) return known;
         const text = textOf(body.text).trim();
         const answer = this.carryOut(link, id, kind, kind === 'send' ? textOf(body.session) : textOf(body.project), text, body);
-        const order: Order = { id, at: Date.now(), deviceId: link.id, deviceName: this.devices.nameOf(link.id), kind, title: answer.title ?? '', text, ...(answer.session ? { session: answer.session } : {}), ...(answer.refusal ? { refusal: answer.refusal } : {}), ...(!answer.refusal && text ? { state: 'waiting' as const } : {}) };
+        const order: Order = { id, at: Date.now(), deviceId: link.id, deviceName: this.devices.nameOf(link.id), kind, title: answer.title ?? '', text: text.slice(0, LONGEST), ...(answer.session ? { session: answer.session } : {}), ...(answer.refusal ? { refusal: answer.refusal } : {}), ...(!answer.refusal && text ? { state: 'waiting' as const } : {}) };
         if (this.log.add(order)) this.access.onOrder(order);
         return answer;
     }

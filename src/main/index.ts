@@ -149,7 +149,8 @@ function start(): void {
         mayWork: (deviceId) => devices.mayWork(deviceId),
         paste: (terminalId, text) => void hub.terminals.insert(terminalId, text),
         enter: (terminalId) => hub.terminals.enter(terminalId),
-        onDone: (orderId, isSent) => log.settle(orderId, isSent),
+        touchedAt: (terminalId) => hub.terminals.touchedAt(terminalId),
+        onDone: (orderId, outcome) => log.settle(orderId, outcome),
     });
     orders = new Orders(devices, log, outbox, {
         sessions: () => hub.snapshot().sessions,

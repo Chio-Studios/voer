@@ -124,6 +124,7 @@ export interface Order {
     refusal?: OrderRefusal;
     /** How often in a row the same was refused. */
     count?: number;
-    /** `waiting`: not yet in the input. `dropped`: never sent, because the permission, the session or the app was gone before. */
-    state?: 'waiting' | 'dropped';
+    /** `waiting`: not yet in the input. `dropped`: never sent, because the permission, the session or the app was gone before.
+     *  `left`: in the input, but not sent, because something changed right before Enter. */
+    state?: 'waiting' | 'dropped' | 'left';
 }

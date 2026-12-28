@@ -103,6 +103,7 @@ export const devices = {
     sent: 'Angekommen.',
     sentWaits: 'Angekommen. Der Auftrag geht hinein, sobald Claude dort fertig ist.',
     orderWaits: 'wartet, bis Claude fertig und die Eingabe leer ist',
+    orderLeft: 'nicht abgeschickt, steht noch im Eingabefeld der Session',
     orderDropped: 'nicht mehr ausgeführt',
     times: (amount: string | number) => `(${amount} mal)`,
     notAllowed: (device: string | number) => `Schreiben geht erst, wenn du es auf ${device} erlaubst: Einstellungen, Geräte, „Aufträge annehmen“.`,

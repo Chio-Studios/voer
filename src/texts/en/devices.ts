@@ -105,6 +105,7 @@ export const devices: typeof Form = {
     sent: 'Arrived.',
     sentWaits: 'Arrived. The task goes in as soon as Claude is done there.',
     orderWaits: 'waits until Claude is done and the input is empty',
+    orderLeft: 'not sent, still in the input of the session',
     orderDropped: 'no longer carried out',
     times: (amount: string | number) => `(${amount} times)`,
     notAllowed: (device: string | number) => `You can only write once you allow it on ${device}: settings, devices, “Accept tasks”.`,
