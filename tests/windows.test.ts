@@ -179,7 +179,7 @@ test('Windows: one project has one path, however it is written', () => {
 test('Problems: the command to install GitHub CLI fits the system', () => {
     assert.match(windows.setup.install.github, /^winget .*gh auth login$/);
     const { fix } = explainGitHub('spawn gh ENOENT');
-    assert.equal(fix?.kind === 'command' && fix.command, 'brew install gh && gh auth login --scopes project');
+    assert.equal(fix?.kind === 'command' && fix.command, process.platform === 'win32' ? 'winget install --id GitHub.cli -e; gh auth login --scopes project' : 'brew install gh && gh auth login --scopes project');
 });
 
 test('Folders: the memory of Claude is recognized on both systems', () => {
