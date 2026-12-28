@@ -6,7 +6,7 @@ import { run } from '../lib/run.ts';
 import { nameOfRepo } from './layout.ts';
 import { countBranches } from './branches.ts';
 import { isTouched, type SessionWork } from '../claude/session-work.ts';
-import { joinMoved, markOf, readPicture } from './diff-image.ts';
+import { joinMoved, markOf, readPicture, readRaw } from './diff-image.ts';
 import type { ImageSide } from '../../shared/diff-image.ts';
 import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
@@ -160,11 +160,12 @@ export async function diffOverview(repo: string, scope: DiffScope, work?: Sessio
     const isWanted = (path: string) => scope !== 'session' || (work !== undefined && isTouched(work, repo, path));
     if (!range) return { repo, scope, title: t.git.noStateToCompareWith, files: [] };
     const ends = range.to ? [range.from, range.to] : [range.from];
-    const [names, numbers, untracked] = await Promise.all([
-        git(repo, 'diff', ...DIFF, '--name-status', '-z', ...ends),
+    const [raw, numbers, untracked] = await Promise.all([
+        git(repo, 'diff', ...DIFF, '--raw', '--no-abbrev', '-z', ...ends),
         git(repo, 'diff', ...DIFF, '--numstat', '-z', ...ends),
         range.to ? '' : git(repo, 'ls-files', '--others', '--exclude-standard', '-z'),
     ]);
+    const { names, contents } = readRaw(raw);
     const added = untracked
         .split('\0')
         .filter((path) => path && !path.endsWith('/') && isWanted(path))
@@ -174,10 +175,10 @@ export async function diffOverview(repo: string, scope: DiffScope, work?: Sessio
             return { path, status: 'untracked', added: content === undefined ? 0 : linesOf(content).length, removed: 0, binary: content === undefined };
         });
     const found = [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].map((file) => {
-        const mark = range.to ? undefined : markOf(repo, file);
+        const mark = markOf(repo, file, contents.get(file.path));
         return mark ? { ...file, mark } : file;
     });
-    return { repo, scope, title: range.title, files: (await joinMoved(repo, range, found)).sort((a, b) => a.path.localeCompare(b.path)) };
+    return { repo, scope, title: range.title, files: (await joinMoved(repo, found, contents)).sort((a, b) => a.path.localeCompare(b.path)) };
 }
 
 const MOST_COMMITS = 1000;

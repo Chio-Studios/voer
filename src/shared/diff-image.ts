@@ -1,8 +1,8 @@
 /** The version before the change or the one after it. */
 export type ImageSide = 'before' | 'after';
 
-/** `lfs`: only its placeholder is there. `other`: not a picture the app can show, or a device that does not know this yet. */
-export type NoImage = 'lfs' | 'large' | 'other';
+/** `failed`: may work the next time. `lfs`: only its placeholder is there. `other`: not a picture the app can show, or a device that does not know this yet. */
+export type NoImage = 'lfs' | 'large' | 'other' | 'failed';
 
 /** A picture from the diff as a `data:` address, or why there is none. */
 export type DiffImage = { url: string; size: number } | { reason: NoImage; size: number };

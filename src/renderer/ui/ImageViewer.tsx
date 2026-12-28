@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
 import { t } from '../../texts/index.ts';
 
+/** Up to here single dots are what counts, blurred they could not be seen. */
+const SMALL = 96;
+
 interface ImageViewerProps {
     /** Empty as long as the image is still loading. */
     url: string;
@@ -34,7 +37,7 @@ export function ImageViewer({ url, label, caption, index, amount, isOnPattern = 
     }, [index, amount, onStep, onClose]);
     return createPortal(
         <div className="gallery" role="dialog" aria-label={t.lib.images} onClick={onClose}>
-            {url && <img src={url} alt={label} className={isOnPattern ? 'on-pattern' : undefined} />}
+            {url && <img src={url} alt={label} className={isOnPattern ? 'on-pattern' : undefined} onLoad={({ currentTarget }) => currentTarget.classList.toggle('is-small', isOnPattern && currentTarget.naturalWidth > 0 && currentTarget.naturalWidth <= SMALL)} />}
             <footer onClick={(event) => event.stopPropagation()}>
                 <Button disabled={index === 0} onClick={() => onStep(index - 1)}>
                     {t.lib.back}

@@ -114,8 +114,14 @@ await runChecks(85_000, async () => {
     await there.run(`${file('assets/logo.png')}.querySelectorAll('.picture')[1].click()`);
     check('a click enlarges it', await there.until(`/Nachher/.test(document.querySelector('.gallery footer')?.textContent)`));
     await sleep(300);
+    check('also a small one', await there.run(`document.querySelector('.gallery img').offsetHeight > 500`));
     await there.picture('i3-large');
     await there.run(`document.querySelector('.gallery').click()`);
+
+    await show(there, 'assets/badge.svg');
+    await there.until(`${file('assets/badge.svg')}.querySelectorAll('img').length === 2`);
+    await sleep(400);
+    await there.picture('i6-svg-moved');
 
     await open(here, `document.querySelector('.card.remote[data-id*="11111111-1111"]')`);
     await here.until(`!!document.querySelector('.remote-window .diff')`);

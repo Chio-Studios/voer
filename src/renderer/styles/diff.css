@@ -275,6 +275,12 @@ input[type='checkbox'] {
 .image-diff [data-kind='deleted'] img {
     opacity: 0.55;
 }
+.gallery img.is-small {
+    image-rendering: pixelated;
+}
 .gallery img.on-pattern {
+    /* Small ones grow as well, an icon is what one wants to see closer. */
+    width: min(90vw, 1400px);
+    height: 74vh;
     background: repeating-conic-gradient(var(--pattern-a) 0 25%, var(--pattern-b) 0 50%) 0 0 / 16px 16px;
 }

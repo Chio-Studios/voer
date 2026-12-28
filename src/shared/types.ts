@@ -148,7 +148,7 @@ export interface DiffFile {
     binary: boolean;
     /** A picture that was only moved: its path before. */
     movedFrom?: string;
-    /** Only for pictures in the working folder: another text means another version. */
+    /** Only for pictures: another text means another version, before or after. */
     mark?: string;
 }
 

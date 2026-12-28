@@ -133,3 +133,72 @@ test('Git LFS: the picture if it was fetched, otherwise said plainly', async () 
     writeFileSync(stored, png('real'));
     assert.equal(await see('commit', 'a.png', 'after'), 'image/png real');
 });
+
+test('A file in the place of a folder with pictures does not take the diff down', async () => {
+    const { folder, put, commit, see } = repo();
+    put('icons/a.png', png('one'));
+    put('a.txt', 'one');
+    commit('first');
+    rmSync(join(folder, 'icons'), { recursive: true });
+    put('icons', 'now a file');
+    put('a.txt', 'two');
+    assert.deepEqual((await diffOverview(folder, 'working')).files.map(({ path, status }) => [path, status]), [['a.txt', 'modified'], ['icons', 'untracked'], ['icons/a.png', 'deleted']]);
+    assert.deepEqual([await see('working', 'icons/a.png', 'before'), await see('working', 'icons/a.png', 'after')], ['image/png one', 'nothing']);
+});
+
+test('Every other version has another mark: amended, committed on top, and staged in between', async () => {
+    const { folder, put, commit, git } = repo();
+    put('a.png', png('one'));
+    const first = commit('first');
+    git('update-ref', 'refs/remotes/origin/main', first);
+    git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    const markIn = async (scope: DiffScope) => (await diffOverview(folder, scope)).files.find(({ path }) => path === 'a.png')?.mark ?? '';
+    const marks: string[][] = [];
+    const note = async () => marks.push([await markIn('unpushed'), await markIn('commit')]);
+    put('a.png', png('two'));
+    commit('same name');
+    await note();
+    put('a.png', png('three'));
+    git('add', '-A');
+    git('commit', '-q', '--amend', '--no-edit');
+    await note();
+    put('a.png', png('four'));
+    commit('same name');
+    await note();
+    assert.equal(new Set(marks.map(([unpushed]) => unpushed)).size, 3);
+    assert.equal(new Set(marks.map(([, last]) => last)).size, 3);
+    put('a.png', png('five'));
+    git('add', '-A');
+    put('a.png', png('six'));
+    const before = await markIn('working');
+    git('commit', '-qm', 'only what was staged');
+    assert.notEqual(await markIn('working'), before);
+});
+
+test('Moved with the same content: those with the same name belong together, and nothing is moved from itself', async () => {
+    const { folder, put, commit, git } = repo();
+    for (const name of ['a', 'b', 'c']) put(`icons/${name}.png`, png('same'));
+    put('stays.png', png('stays'));
+    commit('first');
+    renameSync(join(folder, 'icons'), join(folder, 'img'));
+    renameSync(join(folder, 'img/c.png'), join(folder, 'img/z.png'));
+    git('rm', '-q', '--cached', 'stays.png');
+    const list = async (scope: DiffScope) => (await diffOverview(folder, scope)).files.map(({ path, status, movedFrom }) => [path, status, movedFrom ?? '']);
+    const moved = [['img/a.png', 'renamed', 'icons/a.png'], ['img/b.png', 'renamed', 'icons/b.png'], ['img/z.png', 'renamed', 'icons/c.png']];
+    assert.deepEqual(await list('working'), [...moved, ['stays.png', 'deleted', ''], ['stays.png', 'untracked', '']]);
+    commit('moved');
+    assert.deepEqual((await list('commit')).slice(0, 3), moved);
+});
+
+test('A whole folder of moved pictures: all are recognized, and the second time nothing is read again', async () => {
+    const { folder, put, commit } = repo();
+    for (let index = 0; index < 200; index++) put(`icons/${index}.png`, png(`number ${index}`));
+    commit('first');
+    renameSync(join(folder, 'icons'), join(folder, 'img'));
+    const { files } = await diffOverview(folder, 'working');
+    assert.equal(files.length, 200);
+    assert.ok(files.every(({ status, path, movedFrom }) => status === 'renamed' && movedFrom === path.replace('img', 'icons')));
+    const since = performance.now();
+    await diffOverview(folder, 'working');
+    assert.ok(performance.now() - since < 1500);
+});

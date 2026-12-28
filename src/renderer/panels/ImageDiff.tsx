@@ -11,6 +11,7 @@ import { t } from '../../texts/index.ts';
 /** Each one starts Git and is held in memory, so a folder full of pictures must not load at once. */
 const inTurn = limited(3);
 const NEAR = '500px 0px';
+const AGAIN_AFTER = 5000;
 
 type Kind = 'before' | 'after' | 'new' | 'deleted' | 'moved';
 interface Side {
@@ -38,19 +39,28 @@ interface Wanted {
 function useImage({ repo, scope, sessionId, file }: Wanted, side: ImageSide, isNear: boolean): [Loaded, () => void] {
     const [image, setImage] = useState<Loaded>();
     const source: WorkSource = useWorkSource();
+    const [round, setRound] = useState(0);
+    // The object is a new one as soon as anything in the diff changes, the picture only with another version.
+    const version = [file.path, file.status, file.mark, file.movedFrom].join('\n');
     useEffect(() => {
         // Far away it is let go again. How high it was stays, otherwise the page would jump.
         if (!isNear) return setImage(undefined);
         let isCurrent = true;
         void inTurn(async () => {
             if (!isCurrent) return;
-            const next = await source.image(repo, scope, file.path, side, sessionId).catch((): DiffImage => ({ reason: 'other', size: 0 }));
+            const next = await source.image(repo, scope, file.path, side, sessionId).catch((): DiffImage => ({ reason: 'failed', size: 0 }));
             if (isCurrent) setImage(next);
         });
         return () => {
             isCurrent = false;
         };
-    }, [source, repo, scope, sessionId, file, side, isNear]);
+    }, [source, repo, scope, sessionId, version, side, isNear, round]);
+    const hasFailed = image ? 'reason' in image && image.reason === 'failed' : false;
+    useEffect(() => {
+        if (!hasFailed) return;
+        const timer = setInterval(() => setRound((current) => current + 1), AGAIN_AFTER);
+        return () => clearInterval(timer);
+    }, [hasFailed]);
     return [image, useCallback(() => setImage({ reason: 'other', size: 0 }), [])];
 }
 

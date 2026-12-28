@@ -1,5 +1,6 @@
 import { lastPart } from '../../shared/paths.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isPicture } from '../../shared/diff-image.ts';
 import type { DiffFile, DiffOverview, DiffScope } from '../../shared/types.ts';
 import { errorText } from '../lib/api.ts';
 import { reviewText, type ReviewComment } from '../lib/diff.ts';
@@ -213,8 +214,8 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
                                 <span dir="rtl">
                                     <bdi>{file.path}</bdi>
                                 </span>
-                                {!file.binary && <u>+{file.added}</u>}
-                                {!file.binary && <s>-{file.removed}</s>}
+                                {!(file.binary && isPicture(file.path)) && <u>+{file.added}</u>}
+                                {!(file.binary && isPicture(file.path)) && <s>-{file.removed}</s>}
                             </Button>
                         </li>
                     ))}
