@@ -67,6 +67,8 @@ export class SharedFiles {
                 'share-begin': (link, body) => this.begin(link, body),
                 'share-part': (link, body) => this.part(link, body),
             },
+            // A new connection can be there before the end of the old one is noticed.
+            onUp: (link) => this.drop(link.id),
             onDown: (link) => this.drop(link.id),
             onForget: (id) => {
                 this.drop(id);

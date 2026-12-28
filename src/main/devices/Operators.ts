@@ -93,7 +93,10 @@ export class Operators {
                 'terminal-leave': (link, body) => this.remove((viewer) => viewer.link === link && viewer.view === body.view),
             },
             // A new connection can replace the old one without that one being reported as gone.
-            onUp: (link) => this.remove((viewer) => viewer.link.id === link.id && viewer.link !== link),
+            onUp: (link) => {
+                access.inbox.drop(link.id);
+                this.remove((viewer) => viewer.link.id === link.id && viewer.link !== link);
+            },
             onDown: (link) => {
                 access.inbox.drop(link.id);
                 this.remove((viewer) => viewer.link === link);

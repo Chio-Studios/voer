@@ -32,16 +32,30 @@ const BREAKS: [name: string, how: (mac: Side, pc: Side) => void][] = [
 async function operated() {
     const [mac, pc] = [side('Mac'), side('PC', [claude('w')])];
     const { first: macId, second: pcId } = await pairedSides(mac, pc);
-    // Two connections may have crossed, one of them stays.
-    await moment(80);
+    await settled(mac, pc);
     pc.devices.allowOperating(macId, true);
     const id = `${pcId}/w/claude`;
     await mac.remote.open(id, 80, 24);
     await until(() => mac.screen.resets > 0, 'open');
     return { mac, pc, macId, pcId, id };
 }
+/** Both use the same line, and that for a moment: right after connecting two calls can cross, and one of them is given up. */
+async function settled(mac: Side, pc: Side): Promise<void> {
+    const isSame = () => {
+        const [one, two] = [mac.devices.connected()[0], pc.devices.connected()[0]];
+        return one !== undefined && two !== undefined && socketOf(one).localPort === socketOf(two).remotePort && socketOf(one).remotePort === socketOf(two).localPort;
+    };
+    for (let calm = 0; calm < 6; calm++) {
+        await moment(15);
+        if (!isSame()) {
+            calm = -1;
+            await until(isSame, 'both on the same line');
+        }
+    }
+}
 async function backAfter(mac: Side, pc: Side, before: Link): Promise<void> {
-    await until(() => mac.devices.connected().length === 1 && pc.devices.connected().length === 1 && linkOf(mac) !== before, 'connected again');
+    await until(() => mac.devices.connected().length === 1 && linkOf(mac) !== before, 'connected again');
+    await settled(mac, pc);
 }
 
 for (const [name, breakIt] of BREAKS) {
@@ -99,6 +113,23 @@ for (const [name, breakIt] of BREAKS) {
         assert.equal(readFileSync(path).length, data.length);
     });
 }
+
+test('The new line is there before the end of the old one is noticed: half a file does not take up a place for good', async () => {
+    const { mac, pc, id } = await operated();
+    const inbox = join(root, `inbox-${pc.number}`);
+    for (let round = 0; round < 5; round++) {
+        const sending = mac.remote.sendFile(id, 'large.bin', new Uint8Array(6_000_000)).then(() => 'arrived', () => 'failed');
+        await until(() => existsSync(inbox) && readdirSync(inbox).length > 0, 'begun');
+        // Only this side gives up, the other one still believes in the old line.
+        const [before, there] = [linkOf(mac), socketOf(linkOf(pc))];
+        there.removeAllListeners('end').removeAllListeners('close').removeAllListeners('error').on('error', () => undefined);
+        cut(mac);
+        assert.equal(await sending, 'failed');
+        await backAfter(mac, pc, before);
+    }
+    await until(() => readdirSync(inbox).length === 0, 'half files are gone');
+    assert.ok((await mac.remote.sendFile(id, 'small.bin', new Uint8Array(9))).path);
+});
 
 test('Waking up after a line that died in sleep: asked at once, connected and drawn again, without waiting for the silence', async () => {
     const { mac, pc } = await operated();
