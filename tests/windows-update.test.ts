@@ -96,12 +96,14 @@ test('Windows update: loaded only with a valid seal, although the checksum of th
     await assert.rejects(load(downloads('fremder-schluessel', [foreign.open])), /nicht nachweislich/);
     publish('1.2.0', { seal: 'kaputt' });
     await assert.rejects(load(downloads('kaputt')), /nicht nachweislich/);
+    publish('1.2.0', { seal: 'A'.repeat(200_000) });
+    await assert.rejects(load(downloads('riesig')), /unvollständig/);
     // An old seal beside a new file.
     publish('1.3.0', { seal: ours.seal({ version: '1.2.0', file: 'Voer-1.2.0-windows-x64.zip', sha256: 'a'.repeat(64) }) });
     await assert.rejects(load(downloads('alt')), /nicht nachweislich/);
     publish('1.4.0', { inside: '1.1.0' });
     await assert.rejects(load(downloads('innen-alt')), /nicht nachweislich/);
-    for (const name of ['ohne-schluessel', 'fremder-schluessel', 'kaputt', 'alt', 'innen-alt']) assert.equal(existsSync(join(folder, name)), false, name);
+    for (const name of ['ohne-schluessel', 'fremder-schluessel', 'kaputt', 'riesig', 'alt', 'innen-alt']) assert.equal(existsSync(join(folder, name)), false, name);
 });
 
 test('Windows update: a release without a seal or only for the Mac is none', async () => {

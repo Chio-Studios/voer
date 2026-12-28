@@ -3,7 +3,9 @@
  * The private part goes to 1Password and straight to GitHub, as UPDATE_SIGNING_KEY in the protected environment “release”. It is never
  * shown, never on a command line and never in a file. Only the public part is written, to src/shared/update-keys.ts, and gets committed.
  * Without the copy in 1Password a lost secret on GitHub would mean: everybody has to install Vör by hand once more.
- * Needs `gh` and `op`, both signed in. With --without-backup only `gh`. With --add a second key, for changing it later.
+ * Needs `gh` and `op`, both signed in. With --without-backup only `gh`.
+ * Only for the first key. A second one must not simply replace the secret: installed apps only know the first, so the release that brings
+ * the new public key still has to be sealed with the old one.
  */
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
@@ -22,7 +24,7 @@ const stop = (text) => {
     process.exit(1);
 };
 if (known === undefined) stop('src/shared/update-keys.ts looks different than expected.');
-if (known && !process.argv.includes('--add')) stop('There already is a key. A new one next to it: --add');
+if (known) stop('There already is a key. Replacing it would lock out everybody who has Vör, see the top of this script.');
 
 /** The secret only goes through the input, other programs can read command lines. Answers of the programs are not shown on success. */
 function hand(command, args, input, secret) {
@@ -43,5 +45,5 @@ if (!process.argv.includes('--without-backup')) {
     hand('op', ['item', 'create', '-'], JSON.stringify(note), secret);
 }
 hand('gh', ['secret', 'set', NAME, '--env', 'release', '--repo', REPO], secret, secret);
-writeFileSync(path, source.replace(list, (_all, start, before, end) => `${start}${before.trim() ? `${before.trim().replace(/,$/, '')}, ` : ''}'${open}'${end}`));
+writeFileSync(path, source.replace(list, (_all, start, _before, end) => `${start}'${open}'${end}`));
 console.log(`Done. The private part is ${process.argv.includes('--without-backup') ? '' : 'in 1Password and '}on GitHub, the public one in src/shared/update-keys.ts. Please commit that file.`);

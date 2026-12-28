@@ -55,7 +55,9 @@ jobs:
       - run: node scripts/check-windows.mjs
       - run: node scripts/make-windows.mjs
       - run: node scripts/make-setup.mjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Not for pull requests: nobody should take a foreign setup for ours.
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-setup
           path: release.noindex/upload-windows/*-setup.exe

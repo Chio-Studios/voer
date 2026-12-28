@@ -19,7 +19,7 @@ const MOST_NOTES = 20_000;
 const ANSWERS_WITHIN = 20_000;
 const SUMS = 'SHA256SUMS.txt';
 const SEAL = '.sig';
-const MOST_SEAL = 1000;
+const MOST_TEXT = 100_000;
 
 export interface FoundRelease extends Release {
     zip: string;
@@ -44,6 +44,18 @@ export function readRelease(answer: unknown, arch: string, files = GITHUB.files,
     if (![zip, sums, ...(seal === undefined ? [] : [seal])].every((address) => address.startsWith(`${place}download/`))) return undefined;
     const url = text(answer.html_url);
     return { version, notes: text(answer.body).slice(0, MOST_NOTES), url: url.startsWith(place) ? url : `${place}latest`, zip, sums, file, ...(seal === undefined ? {} : { seal }) };
+}
+
+/** Checksums and seal are a few lines. Whoever sends more has something else in mind. */
+async function smallText(response: Response): Promise<string> {
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for await (const part of response.body ?? []) {
+        size += part.length;
+        if (size > MOST_TEXT) throw new SpokenError(() => t.app.downloadIsIncomplete);
+        parts.push(part);
+    }
+    return Buffer.concat(parts).toString('utf8');
 }
 
 interface DownloadOptions {
@@ -102,7 +114,7 @@ export class Downloads {
         const place = join(folder, release.version);
         mkdirSync(place, { recursive: true, mode: 0o700 });
         try {
-            const sums = await (await this.ask(release.sums, signal)).text();
+            const sums = await smallText(await this.ask(release.sums, signal));
             const expected = sums.split('\n').map((line) => /^([0-9a-f]{64}) {2}(.+)$/.exec(line.trim())).find((match) => match?.[2] === release.file)?.[1];
             const archive = join(folder, release.file);
             if (!expected || (await this.save(release.zip, archive, onProgress, signal)) !== expected) throw new SpokenError(() => t.app.downloadIsIncomplete);
@@ -121,7 +133,7 @@ export class Downloads {
     }
 
     private async checkSeal({ version, file, seal }: FoundRelease, sha256: string, signal: AbortSignal): Promise<void> {
-        const words = seal ? (await (await this.ask(seal, signal)).text()).slice(0, MOST_SEAL) : '';
+        const words = seal ? await smallText(await this.ask(seal, signal)) : '';
         if (!isSealed({ version, file, sha256 }, words, this.options.keys)) throw new SpokenError(() => t.app.downloadIsNotGenuine);
     }
 

@@ -1,6 +1,6 @@
 /*
  * Builds release.noindex/Voer-windows/Voer: a folder with Voer.exe for Windows x64, to copy and start. Works on the Mac and on Windows.
- * There is no installer and no certificate, so Windows warns at the first start, and the file still has the icon of Electron.
+ * scripts/make-setup.mjs makes the setup from it. There is no certificate, so Windows warns at the first start, and the file itself still has the icon of Electron.
  * The package never names the source folder. With --debuggable it can be controlled for checks, see make-app.mjs.
  */
 import { execFileSync } from 'node:child_process';

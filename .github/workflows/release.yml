@@ -1,5 +1,7 @@
 # Set a tag such as v1.2.0 on main. The tag waits for approval in the environment “release”, afterwards a draft with the
 # signed app is there. People and the app itself only see it once someone publishes the draft.
+# Mac and Windows belong together: if one of them fails, there is no draft at all. “sign” and “seal” both wait for the approval, at the
+# same time, because both start after everything is built.
 name: Release
 
 on:
@@ -47,7 +49,8 @@ jobs:
   # Only scripts of this repo and tools from Apple run next to the secrets, no installed package.
   sign:
     if: github.repository == 'Chio-Studios/voer'
-    needs: build
+    # Not before Windows is built either: no code of other packages runs any more once a signed file exists.
+    needs: [build, windows]
     runs-on: macos-latest
     environment: release
     # Apple usually takes minutes, sometimes much longer.
@@ -157,7 +160,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: upload-windows
-          path: upload-windows
+          path: |
+            upload-windows/Voer-*-windows-x64-setup.exe
+            upload-windows/Voer-*-windows-x64.zip
+            upload-windows/Voer-*-windows-x64.zip.sig
+            upload-windows/SHA256SUMS-windows.txt
+          if-no-files-found: error
           retention-days: 7
 
   draft:
@@ -175,13 +183,19 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: upload-windows
-          path: upload
+          path: upload-windows
       - name: Draft with the files, published by hand
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        # Every file by its name, and each side only from its own folder.
         run: |
-          cd upload
-          cat SHA256SUMS-windows.txt >> SHA256SUMS.txt
-          sha256sum --check --strict SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Vör ${GITHUB_REF_NAME#v}" --notes-file NOTES.md ./*.dmg ./*.exe ./*.zip ./*.sig SHA256SUMS.txt
+          version="${GITHUB_REF_NAME#v}"
+          mac=("Voer-$version-arm64.dmg" "Voer-$version-arm64.zip")
+          windows=("Voer-$version-windows-x64-setup.exe" "Voer-$version-windows-x64.zip")
+          mkdir files
+          (cd upload && sha256sum --check --strict SHA256SUMS.txt && cp "${mac[@]}" ../files)
+          (cd upload-windows && sha256sum --check --strict SHA256SUMS-windows.txt && cp "${windows[@]}" "${windows[1]}.sig" ../files)
+          cd files
+          sha256sum "${mac[@]}" "${windows[@]}" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Vör $version" --notes-file ../upload/NOTES.md "${mac[@]}" "${windows[@]}" "${windows[1]}.sig" SHA256SUMS.txt

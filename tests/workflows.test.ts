@@ -34,4 +34,8 @@ test('Workflows: secrets only in the part with the environment “release”, no
     assert.doesNotMatch(job('sign'), /UPDATE_SIGNING_KEY/);
     assert.match(job('draft'), /needs: \[sign, seal\]/);
     assert.match(job('draft'), /--draft/);
+    // No code of other packages runs next to a signed file, and none of its files can take the place of one.
+    assert.match(job('sign'), /needs: \[build, windows\]/);
+    assert.match(job('seal'), /needs: \[build, windows\]/);
+    assert.doesNotMatch(job('draft'), /\*\./);
 });

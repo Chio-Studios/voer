@@ -39,8 +39,7 @@ test('Key for updates: the private part reaches 1Password and GitHub, but neithe
     const [, open = ''] = /\['([^']+)'\]/.exec(read('src/shared/update-keys.ts')) ?? [];
     assert.match(open, /^MCowBQYDK2VwAyEA/);
     assert.equal(run().status, 1);
-    assert.equal(run('--add', '--without-backup').status, 0);
-    assert.match(read('src/shared/update-keys.ts'), /\['MCow[^']+', 'MCow[^']+'\];/);
+    assert.equal(read('gh.input'), secret);
 });
 
 test('Key for updates: if GitHub refuses, the repo stays as it was and the key is not in the message', () => {
@@ -60,13 +59,26 @@ test('Sealing a release: only with a known key, both files there, and the app ac
     const secret = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
     const zip = 'Voer-1.2.0-windows-x64.zip';
     writeFileSync(join(place, zip), 'zip');
-    assert.throws(() => sealFolder(place, secret, '1.2.0', [open]), /Expected the setup/);
+    assert.throws(() => sealFolder(place, secret, '1.2.0', [open]), /Expected only the setup/);
     writeFileSync(join(place, 'Voer-1.2.0-windows-x64-setup.exe'), 'setup');
     assert.throws(() => sealFolder(place, undefined, '1.2.0', [open]), /missing/);
     assert.throws(() => sealFolder(place, secret, '1.2.0', []), /not in src/);
-    assert.throws(() => sealFolder(place, secret, '1.3.0', [open]), /Expected the setup/);
+    assert.throws(() => sealFolder(place, secret, '1.3.0', [open]), /Expected only the setup/);
+    // Something slipped in would end up in the release beside the files for the Mac.
+    writeFileSync(join(place, 'Voer-1.2.0-arm64.dmg'), 'fremd');
+    assert.throws(() => sealFolder(place, secret, '1.2.0', [open]), /found: .*arm64\.dmg/);
+    rmSync(join(place, 'Voer-1.2.0-arm64.dmg'));
     sealFolder(place, secret, '1.2.0', [open]);
     const sha256 = createHash('sha256').update('zip').digest('hex');
     assert.equal(isSealed({ version: '1.2.0', file: zip, sha256 }, readFileSync(join(place, `${zip}.sig`), 'utf8'), [open]), true);
     assert.match(readFileSync(join(place, 'SHA256SUMS-windows.txt'), 'utf8'), new RegExp(`^${sha256}  ${zip}$`, 'm'));
+});
+
+test('Sealing a release: no build for checks, no other commit, no open fuses', async () => {
+    const { checkContent } = (await import('../scripts/seal-update.mjs' as string)) as { checkContent: (content: object, fuses: object, wanted: object) => void };
+    const wanted = { version: '1.2.0', commit: 'abc' };
+    const off = { RunAsNode: false, NodeOptions: false, NodeCliInspect: false };
+    checkContent(wanted, off, wanted);
+    for (const more of [{ version: '1.1.0' }, { commit: 'x' }, { isDebuggable: true }, { source: '/x' }]) assert.throws(() => checkContent({ ...wanted, ...more }, off, wanted));
+    assert.throws(() => checkContent(wanted, { ...off, RunAsNode: true }, wanted), /RunAsNode/);
 });

@@ -118,11 +118,11 @@ try {
     const { version } = await ask(`workspace.request('updateState')`);
     check('App: starts in the installed version', version === first, version);
     const terminal = await ask(`workspace.request('newTerminal', { kind: 'shell' }).then(async ({ id }) => (await workspace.request('startTerminal', id, 100, 30), id))`);
-    await sleep(4000);
+    const output = () => ask(`workspace.request('consoleOutput', 'terminal', '${terminal}')`);
+    await until('Terminal: PowerShell is there', async () => (await output()).includes('PS '), 60);
     await ask(`workspace.write('${terminal}', 'Write-Output ("vo" + "er-" + (40 + 2))\\r')`);
-    await sleep(3000);
-    const output = await ask(`workspace.request('consoleOutput', 'terminal', '${terminal}')`);
-    check('Terminal: PowerShell answers', output.includes('voer-42'), output);
+    await until('Terminal: PowerShell answers', async () => (await output()).includes('voer-42'), 60);
+    await until('Load: measured', () => ask(`workspace.request('snapshot').then(({ system }) => system !== null)`), 60);
     const { disks, problems } = await ask(`workspace.request('snapshot').then(({ system, problems }) => ({ disks: system?.disks, problems }))`);
     check('Load: drives are there', disks?.length > 0 && disks[0].total > 0, JSON.stringify(disks));
     check('Health: nothing about load, services or projects', !problems.some(({ id }) => ['system', 'services', 'projects'].includes(id)), JSON.stringify(problems));
