@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { setFuses } from './fuses.mjs';
 
 const NAME = 'Voer';
@@ -22,7 +23,7 @@ const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root }).toStrin
 
 /** The same version as here, from the same place and with the checksums that came with it. */
 async function download() {
-    const { downloadArtifact } = await import(createRequire(join(electron, 'install.js')).resolve('@electron/get'));
+    const { downloadArtifact } = await import(pathToFileURL(createRequire(join(electron, 'install.js')).resolve('@electron/get')).href);
     const read = (name) => JSON.parse(readFileSync(join(electron, name), 'utf8'));
     return downloadArtifact({ version: read('package.json').version, artifactName: 'electron', checksums: read('checksums.json'), ...TARGET });
 }
@@ -31,7 +32,7 @@ const archive = await download();
 rmSync(outer, { recursive: true, force: true });
 mkdirSync(app, { recursive: true });
 if (process.platform === 'darwin') execFileSync('/usr/bin/ditto', ['-x', '-k', archive, app]);
-else execFileSync('tar', ['-xf', archive, '-C', app]);
+else execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/tar.exe'), ['-xf', archive, '-C', app]);
 renameSync(join(app, 'electron.exe'), join(app, `${NAME}.exe`));
 
 const code = join(app, 'resources/app');
