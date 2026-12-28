@@ -347,7 +347,7 @@ export class Hub {
         if (!shares) throw new Error('There are no other devices.');
         const terminal = this.terminals.list().find((entry) => entry.id === terminalId);
         const session = this.stand.current.sessions.find((entry) => entry.id === terminal?.sessionId);
-        const caller = { terminalId, isMaster: terminal?.role === 'master', name: session?.title ?? terminal?.title ?? '', project: terminal?.project ?? '' };
+        const caller = { terminalId, name: session?.title ?? terminal?.title ?? '', project: terminal?.project ?? '' };
         if (tool === 'list_shared') return shares.list(caller, device, folder);
         if (tool === 'search_shared') return shares.search(caller, device, query);
         if (tool === 'read_shared') return shares.read(caller, device, folder, path, start);

@@ -23,7 +23,7 @@ after(() => {
 });
 
 /** A dev server: pages, large files, uploads and a socket that sends back what it gets. */
-async function devServer(): Promise<number> {
+async function devServer(host = '127.0.0.1'): Promise<number> {
     const server = createServer((incoming, response) => {
         if (incoming.url === '/slow') return void response.write('begin');
         if (incoming.url === '/large') return void response.end(Buffer.alloc(3_000_000, 'x'));
@@ -39,7 +39,7 @@ async function devServer(): Promise<number> {
         socket.on('data', (data) => socket.write(data)).on('error', () => undefined);
     });
     servers.push(server);
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => server.listen(0, host, resolve));
     return (server.address() as AddressInfo).port;
 }
 
@@ -110,7 +110,7 @@ test('A web socket stays open in both directions', async () => {
 test('Other ports over there, no password, and ways back to this computer lead nowhere', async () => {
     const { port, open, proxy, get, tunnel } = await preview();
     const own = await devServer();
-    for (const url of [`http://localhost:${own}/`, `http://127.0.0.1:${own}/`, `http://[::1]:${own}/`, `http://0.0.0.0:${own}/`, `http://x.localhost:${own}/`]) assert.equal((await get(url)).status, 502, url);
+    for (const url of [`http://localhost:${own}/`, `http://127.0.0.1:${own}/`, `http://[::1]:${own}/`, `http://0.0.0.0:${own}/`, `http://x.localhost:${own}/`, `http://[::ffff:127.0.0.1]:${own}/`]) assert.equal((await get(url)).status, 502, url);
     await assert.rejects(tunnel(`localhost:${own}`));
     for (const authorization of ['', 'Basic x', `Basic ${Buffer.from('one:wrong').toString('base64')}`, `Basic ${Buffer.from('two:').toString('base64')}`]) assert.equal((await get(`http://localhost:${port}/`, { authorization })).status, 407);
     assert.equal((await tunnel(`localhost:${port}`, 'Basic x')).status, 407);
@@ -185,10 +185,15 @@ test('Two windows of one project share the sign-ins, and each port goes through 
 test('Pages in the network go directly, this computer under any of its addresses does not', async () => {
     const { get, tunnel } = await preview();
     const [address] = Object.values(networkInterfaces()).flatMap((entries) => entries ?? []).filter(({ family, internal }) => family === 'IPv4' && !internal);
-    const own = await devServer();
+    // Reachable from the network, otherwise nothing would answer anyway.
+    const own = await devServer('0.0.0.0');
     if (address) {
-        assert.equal((await get(`http://${address.address}:${own}/`)).status, 502);
-        await assert.rejects(tunnel(`${address.address}:${own}`));
+        const [a = 0, b = 0, c = 0, d = 0] = address.address.split('.').map(Number);
+        const hex = `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+        for (const host of [address.address, `[::ffff:${address.address}]`, `[::ffff:${hex}]`, `[0:0:0:0:0:FFFF:${hex}]`]) {
+            assert.equal((await get(`http://${host}:${own}/`)).status, 502, host);
+            await assert.rejects(tunnel(`${host}:${own}`), host);
+        }
     }
     // Nothing answers there, but it has to be tried instead of failing beforehand.
     assert.deepEqual(plainHeaders(['Host', 'a', 'Accept', 'b', 'X', '1', 'X', '2']), { Host: 'a', Accept: 'b', X: ['1', '2'] });

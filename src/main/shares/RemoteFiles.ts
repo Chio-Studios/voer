@@ -99,7 +99,7 @@ export class RemoteFiles {
         }
         const whole = Buffer.concat(parts);
         // What has changed in the middle would be neither the old nor the new version.
-        if (hashOf(whole) !== hash || hasKey(whole)) throw new SpokenError(() => t.shares.refused);
+        if (hashOf(whole) !== hash || (await hasKey(whole))) throw new SpokenError(() => t.shares.refused);
         return whole;
     }
 
