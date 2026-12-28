@@ -17,6 +17,7 @@ import { usageDays, usageShares } from '../src/renderer/lib/usage.ts';
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem: () => undefined } });
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { BackgroundShell, OpenTerminal, Service, SessionSummary } from '../src/shared/types.ts';
 import { parsePatch, reviewText } from '../src/renderer/lib/diff.ts';
@@ -89,6 +90,26 @@ test('The start folder does not count as a project of a session, matching notes 
     assert.equal(graph.neighbors.get('/w')?.size, 0);
     assert.equal(graph.byId.get('s8')?.project, '/p/1');
     assert.ok(graph.neighbors.get('/p/3')?.has('/n/projekt3-notiz.md'));
+});
+
+test('A session on another device shows its state like an own one, only without a connection it does not', () => {
+    const data = sampleData();
+    const [own] = data.sessions;
+    assert.ok(own);
+    const states = ['asks', 'done', 'busy', 'ready', 'paused'] as const;
+    const remote = (state: (typeof states)[number], isAway: boolean) => ({ ...own, state, key: `d/${state}${isAway}`, deviceId: 'd', deviceName: 'Laptop', isAway, project: '', folder: '', github: '', workers: 0 });
+    const graph = buildGraph({ ...data, sessions: states.map((state) => ({ ...own, id: state, state })), remotes: states.flatMap((state) => [remote(state, false), remote(state, true)]) }, 0);
+    for (const state of states) {
+        const [here, there, away] = [state, `d/${state}false`, `d/${state}true`].map((id) => graph.byId.get(id));
+        assert.deepEqual([there?.state, there?.content.glyph, there?.content.eyebrow, there?.remote], [here?.state, here?.content.glyph, here?.content.eyebrow, 'here'], state);
+        assert.deepEqual([here?.content.device, there?.content.device, away?.content.device], [undefined, 'Laptop', 'Laptop']);
+        assert.deepEqual([away?.state, away?.content.eyebrow, away?.remote], ['paused', 'nicht verbunden', 'away'], state);
+    }
+});
+
+test('No look takes the color of its state from the edge of a card', () => {
+    const themes = readFileSync(new URL('../src/renderer/styles/themes.css', import.meta.url), 'utf8');
+    for (const [rule, selector = ''] of themes.matchAll(/^ *([^{}\n]*\.card\b[^{}\n]*) \{[^}]*\}/gm)) if (/border(-color)?:/.test(rule)) assert.match(selector, /^:where\(&\) \.card$/);
 });
 
 test('Empty map: the first steps never cover an open session', () => {

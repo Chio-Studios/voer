@@ -4,7 +4,7 @@ import { t } from '../../texts/index.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** Glyphs based on “Continuous UI” (MIT), one per state and kind. */
-type Glyph = CardContent['glyph'] | NonNullable<CardContent['rows']>[number]['icon'];
+type Glyph = CardContent['glyph'] | 'device' | NonNullable<CardContent['rows']>[number]['icon'];
 const GLYPHS: Record<Glyph, string> = {
     busy: 'M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M6 4.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8',
     asks: 'M6 1.2 10.8 6 6 10.8 1.2 6ZM6 3.6V8.4',
@@ -153,6 +153,8 @@ function radar(bars: Bar[]): SVGElement {
     return svg;
 }
 
+const deviceSign = ({ device }: CardContent) => (device ? [el('span', 'device-sign', glyph('device'), el('span', '', device))] : []);
+
 function body(content: CardContent): HTMLElement {
     const { bars, chart, chips } = content;
     const isMix = chart === 'mix' && bars.length > 0;
@@ -161,7 +163,7 @@ function body(content: CardContent): HTMLElement {
     return el(
         'div',
         'body',
-        el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
+        el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), ...deviceSign(content), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
         el('div', 'title', content.title),
         el('div', 'meta lod1', content.meta),
         ...(chips.length ? [chipRow(chips)] : []),
@@ -177,7 +179,7 @@ function body(content: CardContent): HTMLElement {
 }
 
 function line(content: CardContent): HTMLElement {
-    return el('div', 'line-view', glyph(content.glyph), el('span', 'line-title', content.title), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
+    return el('div', 'line-view', glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
 }
 
 export interface CardState {
@@ -205,13 +207,13 @@ export class Card {
 
     update(node: MapNode): void {
         this.need = node.need;
-        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''} ${node.remote ? `remote ${node.remote === 'away' ? 'away' : ''}` : ''}`;
+        this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''} ${node.remote ? 'remote' : ''} ${node.remote === 'away' ? 'away' : ''}`;
         this.element.toggleAttribute('data-mark', node.color !== undefined);
         this.element.style.setProperty('--mark', node.color ?? '');
         const key = JSON.stringify(node.content);
         if (key === this.content) return;
         this.content = key;
-        this.element.setAttribute('aria-label', node.content.title);
+        this.element.setAttribute('aria-label', [node.content.title, node.content.device].filter(Boolean).join(', '));
         if (node.kind === 'tool') this.element.replaceChildren(el('i', 'glow'), hostOf(node.id));
         else this.element.replaceChildren(el('i', 'glow'), line(node.content), body(node.content));
     }

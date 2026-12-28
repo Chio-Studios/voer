@@ -27,8 +27,10 @@ export interface Bar {
 }
 
 export interface CardContent {
-    glyph: SessionState | Exclude<NodeKind, 'task'> | 'issue' | 'pull' | 'device';
+    glyph: SessionState | Exclude<NodeKind, 'task'> | 'issue' | 'pull';
     eyebrow: string;
+    /** Name of the other device a session is on. */
+    device?: string;
     /** Small detail at the top right, for example when. */
     tag: string;
     title: string;
@@ -191,8 +193,9 @@ function remoteNode(session: RemoteSession, projects: Snapshot['projects']): Map
         isOpen: true,
         ...(project ? { project } : {}),
         content: {
-            glyph: 'device',
-            eyebrow: `${deviceName}, ${stateText}`,
+            glyph: isAway ? 'paused' : state,
+            eyebrow: stateText,
+            device: deviceName,
             tag: when(updatedAt),
             title: session.title,
             claim: state === 'busy' || state === 'asks' ? session.lastStep : plain(session.lastText),

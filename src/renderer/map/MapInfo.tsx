@@ -24,7 +24,7 @@ export function MapInfo() {
             <span className={`map-info ${node?.state ?? ''}`} title={HELP[layout]}>
                 {node ? (
                     <>
-                        <b>{node.content.eyebrow}</b> <strong>{node.content.title}</strong> {node.content.foot}
+                        <b>{[node.content.device, node.content.eyebrow].filter(Boolean).join(', ')}</b> <strong>{node.content.title}</strong> {node.content.foot}
                     </>
                 ) : missing.length > 0 ? (
                     <span className="loading-line">{t.map.loading} {missing.join(', ')}</span>

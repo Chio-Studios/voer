@@ -24,6 +24,8 @@ type Emit = <K extends 'terminalData' | 'terminalReset' | 'terminalSize' | 'term
 interface Shown extends TerminalSize {
     /** The other device has begun to draw it. */
     isLive: boolean;
+    /** The connection broke before the other device could say whether it has started. */
+    isStartOpen?: boolean;
     /** Counts the characters that have come, and what of them the interface has not drawn yet. */
     got: number;
     drawn: number;
@@ -78,7 +80,12 @@ export class RemoteTerminals {
         const [link, size] = [this.devices.link(deviceId), this.shown.get(id)];
         if (!link || !size) return;
         const answer: Fields = await link.ask('terminal-watch', { view, cols: size.cols, rows: size.rows, isStart }, START_TAKES).catch(() => ({ refusal: 'failed' }));
-        if (this.devices.link(deviceId) !== link || !this.shown.has(id)) return;
+        const [current, shown] = [this.devices.link(deviceId), this.shown.get(id)];
+        if (!shown) return;
+        // Two connections can cross right after pairing, then the question went down with the one that was given up.
+        if (current && current !== link) return this.ask(id, isStart);
+        if (!current) return void (shown.isStartOpen = isStart);
+        shown.isStartOpen = false;
         const refusal = textOf(answer.refusal);
         if (refusal === 'many') throw new Error(t.devices.tooManyWindows);
         if (refusal && refusal !== 'forbidden') throw new Error(t.devices.windowFailed);
@@ -87,7 +94,7 @@ export class RemoteTerminals {
 
     /** Connected again, or allowed again. */
     private again(link: Link): void {
-        for (const [id, { isLive }] of this.shown) if (!isLive && id.startsWith(`${link.id}/`)) void this.ask(id, false).catch(() => undefined);
+        for (const [id, { isLive, isStartOpen }] of this.shown) if (!isLive && id.startsWith(`${link.id}/`)) void this.ask(id, isStartOpen === true).catch(() => undefined);
     }
 
     private rest(isMeant: (id: string) => boolean): void {

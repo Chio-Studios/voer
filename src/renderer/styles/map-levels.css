@@ -241,7 +241,7 @@
     }
 }
 @container card (min-width: 420px) and (max-height: 51px) {
-    .line-title {
+    .line-name {
         flex: 0 0 34%;
     }
     .line-pill,

@@ -52,10 +52,10 @@ await runChecks(85_000, async () => {
     }
     await Promise.all(sides.map((side) => side.picture('5-connected')));
 
-    const cards = (side) => side.run(`[...document.querySelectorAll('.card.remote')].map((card) => ({ name: card.querySelector('.eyebrow').textContent, title: card.querySelector('.title').textContent, isAway: card.classList.contains('away') }))`);
+    const cards = (side) => side.run(`[...document.querySelectorAll('.card.remote')].map((card) => ({ name: card.querySelector('.body .device-sign').textContent, state: card.querySelector('.eyebrow').textContent, title: card.querySelector('.title').textContent, isAway: card.classList.contains('away') }))`);
     const remotes = `document.querySelectorAll('.card.remote').length > 0`;
     await Promise.all(sides.map((side) => side.until(remotes)));
-    check('sessions of the other one are on the map with its name', (await cards(one)).every(({ name }) => name.startsWith('Desk, ')) && (await cards(two)).every(({ name }) => name.startsWith('Studio, ')) && (await cards(one)).length > 0, await cards(one));
+    check('sessions of the other one are on the map with its name', (await cards(one)).every(({ name }) => name === 'Desk') && (await cards(two)).every(({ name }) => name === 'Studio') && (await cards(one)).length > 0, await cards(one));
     await one.run(`document.querySelector('.settings [aria-label]:is(.panel-icon)').click()`);
     await sleep(600);
     await one.picture('5b-map');
