@@ -9,6 +9,7 @@ import { Choice } from '../ui/Choice.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Columns } from '../workspace/Columns.tsx';
 import { useWidth } from '../workspace/useWidth.ts';
+import { DeviceSign } from './DeviceSign.tsx';
 import { t } from '../../texts/index.ts';
 
 const STEPS_BESIDE = 820;
@@ -31,15 +32,18 @@ export function RemoteWindow({ session, window, detail, isBeside, state }: Remot
     const running = part === 'claude' ? window.isRunning : window.isShellRunning;
     const terminal = useMemo((): OpenTerminal => ({ id: remoteTerminal(deviceId, window.id, part), kind: part, cwd: folder, title, running }), [deviceId, window.id, part, folder, title, running]);
     const heading = (
-        <Choice
-            label={t.panels.whatRunsInTheWindow}
-            value={part}
-            options={[
-                ['claude', <><Icon name="chat" />{t.panels.claudeCode}</>],
-                ['shell', <><Icon name="terminal" />{t.panels.terminal}</>],
-            ]}
-            onChange={setPart}
-        />
+        <>
+            <Choice
+                label={t.panels.whatRunsInTheWindow}
+                value={part}
+                options={[
+                    ['claude', <><Icon name="chat" />{t.panels.claudeCode}</>],
+                    ['shell', <><Icon name="terminal" />{t.panels.terminal}</>],
+                ]}
+                onChange={setPart}
+            />
+            <DeviceSign name={deviceName} />
+        </>
     );
     const hasSteps = panels.steps && width >= STEPS_BESIDE;
     const columns = [
@@ -50,7 +54,7 @@ export function RemoteWindow({ session, window, detail, isBeside, state }: Remot
             min: 380,
             content: (
                 <div className="claude-window">
-                    <TerminalPanel key={terminal.id} terminal={terminal} detail={null} isActive heading={heading} fact={`${deviceName}, ${title}`} />
+                    <TerminalPanel key={terminal.id} terminal={terminal} detail={null} isActive heading={heading} fact={title} />
                     <footer className="claude-bar">
                         <p className="faint">{state}</p>
                     </footer>

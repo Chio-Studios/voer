@@ -9,6 +9,7 @@ import { BackButton } from '../panels/BackButton.tsx';
 import { Conversation } from '../panels/ChatPanel.tsx';
 import { StepsPanel } from '../panels/StepsPanel.tsx';
 import { ViewTools } from '../panels/ViewTools.tsx';
+import { DeviceSign } from './DeviceSign.tsx';
 import { RemoteWindow } from './RemoteWindow.tsx';
 import { RemoteWrite } from './RemoteWrite.tsx';
 import { t } from '../../texts/index.ts';
@@ -73,9 +74,10 @@ export function RemoteView({ id, isBeside = false }: { id: string; isBeside?: bo
                     <>
                         <BackButton isBeside={isBeside} />
                         <h2>{session?.title ?? t.devices.remoteSession}</h2>
+                        {session && <DeviceSign name={session.deviceName} />}
                     </>
                 }
-                fact={session && [session.deviceName, session.project, session.folder].filter(Boolean).join(', ')}
+                fact={session && [session.project, session.folder].filter(Boolean).join(', ')}
                 tools={<ViewTools isBeside={isBeside} />}
             >
                 {dot}
