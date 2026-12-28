@@ -141,7 +141,7 @@ Updates that Vör loads itself are different: each one carries a seal made with 
 
 - **Shortcuts** use Ctrl instead of ⌘. In a terminal, Ctrl and a letter belong to the shell, there it is Ctrl+Shift and the letter
 - **Not there:** the iOS simulator, switching the focus of the system, another app icon and your own status line
-- **Uninstall** in the settings of Windows under “Apps”. Your settings in `%APPDATA%\Voer` and the transcripts of Claude Code stay
+- **Uninstall** in the settings of Windows under “Apps”. If Vör is open, it is closed as soon as you start this. Your settings in `%APPDATA%\Voer` and the transcripts of Claude Code stay
 
 Everything else in this text describes the Mac, most of it is the same. If something is missing or broken, please open an [issue](https://github.com/Chio-Studios/voer/issues).
 
@@ -168,7 +168,7 @@ On Windows `pnpm start` builds and starts it straight from the source folder.
 
 ## Privacy
 
-No telemetry, no server of its own. Transcripts, notes and the camera picture stay on your Mac. Whatever goes out goes through Claude Code, the signed-in `gh` and the addresses you enter yourself; once a day Vör asks GitHub for a new version. The full list is in the settings under “Privacy”.
+No telemetry, no server of its own. Transcripts, notes and the camera picture stay on your computer, with one exception you turn on yourself: if you connect your own devices, sessions and the list of projects also go to them, encrypted and only in the local network. Whatever goes online goes through Claude Code, the signed-in `gh` and the addresses you enter yourself; once a day Vör asks GitHub for a new version. The full list is in the settings under “Privacy”.
 
 ## Develop
 
@@ -178,10 +178,10 @@ No telemetry, no server of its own. Transcripts, notes and the camera picture st
 | `pnpm start` | build and start directly, with settings of its own beside the installed app |
 | `pnpm gates` | types, tests, build |
 | `pnpm app` | builds `release.noindex/Voer.app` |
+| `pnpm app --public` | the same for passing on, without the path of the source folder |
 | `pnpm app:windows` | builds a folder with `Voer.exe` in `release.noindex/Voer-windows`, also on the Mac |
 | `node scripts/make-setup.mjs` | makes the setup from it, only on Windows with [Inno Setup](https://jrsoftware.org/isinfo.php) 6 |
 | `pnpm check:windows` | installs, updates and uninstalls a test build on a real Windows, see the top of the script |
-| `pnpm app --public` | the same for passing on, without the path of the source folder |
 | `node scripts/screenshots.mjs` | takes the pictures of this page again, run `pnpm build` first |
 | `node scripts/clips.mjs` | the same for the clips, needs `ffmpeg` and `img2webp` |
 
