@@ -305,6 +305,8 @@ export interface Events {
     openPage: { url: string; at: number; viewId: string };
     /** Claude has just put a page into the preview. */
     page: ShownPage;
+    /** `false` as long as the window is minimized or completely behind others. */
+    inSight: boolean;
 }
 
 export interface Bridge {

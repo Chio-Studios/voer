@@ -272,6 +272,12 @@ button[data-icon] > .glyph,
 .gap {
     flex: 1;
 }
+/* Nobody sees the window, so nothing in it has to move. */
+:root[data-unseen] *,
+:root[data-unseen] *::before,
+:root[data-unseen] *::after {
+    animation-play-state: paused !important;
+}
 @media (prefers-reduced-motion: reduce) {
     * {
         animation: none !important;

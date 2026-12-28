@@ -103,6 +103,9 @@ export class Windows {
         });
         guard(created, pageUrl);
         created.webContents.on('did-finish-load', () => created.webContents.setZoomFactor(this.deps.settings().textScale));
+        // On the Mac `hide` and `show` also come when other windows cover it completely.
+        const tell = (isInSight: boolean) => void (!created.isDestroyed() && !created.webContents.isDestroyed() && created.webContents.send('inSight', isInSight));
+        created.on('hide', () => tell(false)).on('minimize', () => tell(false)).on('show', () => tell(true)).on('restore', () => tell(true));
         created.on('close', () => this.deps.saveBounds(name, created.getNormalBounds()));
         // Tests should not have to wait for the intro.
         const isStill = process.env.VOER_HIDDEN && !process.env.VOER_INTRO;

@@ -13,6 +13,7 @@ What is new in each version. The section of a version becomes the text of its re
 - **Which version is running:** the settings say at the top whether it is the version from GitHub or one you built, and from which folder. A built one now also says when GitHub has a newer version, and how to get it
 - **Waiting on the other device counts too:** the number at the top, ⌘J, the end of the day and the number on the app icon include sessions of a connected device
 - **Testing the connection right after pairing:** no longer says that the device did not answer when both have called each other at the same moment
+- **Much less load on the computer:** while sessions work the app needs far less for drawing, and next to nothing once its window is minimized, on the Mac also once it is covered. It also starts fewer Git programs in the background and writes less to the disk
 
 ## 0.2.0
 

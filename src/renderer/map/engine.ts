@@ -1,4 +1,5 @@
 import { isControl, isWidgetHandle, scrollerOf, WheelGesture, zoomDelta } from '../lib/scroll.ts';
+import { isInSight, onInSight } from '../lib/in-sight.ts';
 import { panFor, sounds, zoomSound } from '../lib/sound.ts';
 import { approach, screenRect, type Lens } from './attention.ts';
 import { Card } from './card.ts';
@@ -66,6 +67,7 @@ export class MapEngine {
         this.drag = new MapDrag({ box, hooks, scene: () => this.scene, scrollTo: (scroll) => this.scrollTo(scroll), onClick: (id) => this.press(id) });
         this.window = new HeldWindow({ camera: this.camera, hooks, itemOf: (id) => this.items.get(id), isTable: () => this.arrangement.table !== undefined, request: () => this.request() });
         const { signal } = this.stop;
+        signal.addEventListener('abort', onInSight(() => this.request()));
         box.addEventListener('wheel', (event) => this.onWheel(event), { passive: false, signal });
         box.addEventListener('pointerdown', (event) => this.onDown(event), { signal });
         box.addEventListener('pointerleave', () => this.point(undefined), { signal });
@@ -332,7 +334,7 @@ export class MapEngine {
         this.hooks.onZoom(this.camera.spot.z);
         if (!this.window.isOpen && !this.camera.goal) this.camera.rest();
         // The pulses only keep running for a while, then the computer may rest.
-        const isAlive = this.focused !== undefined && now - this.movedAt < REST_AFTER;
+        const isAlive = isInSight() && this.focused !== undefined && now - this.movedAt < REST_AFTER;
         if (isFlying || isSettling || isLooking || isTouring || isStaging || (isAlive && !this.window.isOpen)) this.request();
     }
 
@@ -359,7 +361,7 @@ export class MapEngine {
 
     /** The autopilot tours everything important as long as nobody moves the mouse. */
     private tour(now: number): boolean {
-        if (!this.options.autopilot || this.window.isOpen || this.camera.isTravelling) return false;
+        if (!isInSight() || !this.options.autopilot || this.window.isOpen || this.camera.isTravelling) return false;
         if (now - this.movedAt < TOUR_PAUSE && this.pointer) return true;
         const stops = this.tourStops;
         const stop = stops[Math.floor(now / TOUR_STEP) % Math.max(1, stops.length)];

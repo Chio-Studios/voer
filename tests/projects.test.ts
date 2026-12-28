@@ -52,6 +52,8 @@ test('Project names from any folder', () => {
     assert.deepEqual(parseStatus('# branch.head main\n# branch.ab +3 -1\n1 .M x\n? y\n'), { branch: 'main', changed: 2, ahead: 3, behind: 1 });
 });
 
+const sum = (days: number[]) => days.reduce((total, amount) => total + amount, 0);
+
 test('Diff: changed, new, deleted, last commit, repo without a remote', async () => {
     const repo = join(folder, 'repo');
     mkdirSync(join(repo, 'ordner'), { recursive: true });
@@ -82,6 +84,12 @@ test('Diff: changed, new, deleted, last commit, repo without a remote', async ()
     assert.deepEqual(await diffOverview(repo, `commit:${sha}`), { ...(await diffOverview(repo, 'commit')), scope: `commit:${sha}` });
     await assert.rejects(diffOverview(repo, 'commit:--output=x'), /Unbekannter Commit/);
     assert.deepEqual((await diffOverview(repo, 'unpushed')).files, []);
+    assert.equal((await readProject(repo)).lastCommit, 'erster');
+    const before = await readProject(repo);
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'zweiter'], { cwd: repo });
+    const after = await readProject(repo);
+    assert.deepEqual([after.lastCommit, sum(after.commitDays) - sum(before.commitDays)], ['zweiter', 1]);
+    execFileSync('git', ['reset', '-q', '--soft', 'HEAD~1'], { cwd: repo });
     assert.equal((await readProject(repo)).lastCommit, 'erster');
     assert.equal(repoOf(join(repo, 'ordner')), repo);
     assert.throws(() => inside(repo, '../../etc/passwd'));

@@ -84,12 +84,33 @@ export function countDays(times: number[], now = Date.now()): number[] {
     return days;
 }
 
+interface History {
+    head: string;
+    day: string;
+    last: string;
+    recent: number[];
+}
+const histories = new Map<string, History>();
+
+/** The latest commits only change together with the commit the branch is at. */
+async function historyOf(path: string, head: string): Promise<History> {
+    const day = new Date().toDateString();
+    const known = histories.get(path);
+    if (known?.head === head && known.day === day) return known;
+    const [last, recent] = await Promise.all([lineOf(path, 'log', '-1', '--format=%ct %s'), git(path, 'log', `--since=${DAYS}.days`, '--no-merges', '--format=%ct').catch(() => undefined)]);
+    const history = { head, day, last, recent: (recent ?? '').split('\n').filter(Boolean).map((line) => Number(line) * 1000) };
+    // Without an answer the next round asks again.
+    if (/^[0-9a-f]{40,64}$/.test(head) && last && recent !== undefined) histories.set(path, history);
+    return history;
+}
+
 export async function readProject(path: string): Promise<Project> {
-    const [github, status, last, recent] = await Promise.all([githubOf(path), git(path, 'status', '--porcelain=v2', '--branch'), lineOf(path, 'log', '-1', '--format=%ct %s'), git(path, 'log', `--since=${DAYS}.days`, '--no-merges', '--format=%ct').catch(() => '')]);
+    const [github, status] = await Promise.all([githubOf(path), git(path, 'status', '--porcelain=v2', '--branch')]);
+    const { last, recent } = await historyOf(path, /^# branch\.oid (.+)$/m.exec(status)?.[1] ?? '');
     const [, time = '0', subject = ''] = /^(\d+) (.*)$/.exec(last) ?? [];
     const main = worktreeOf(path);
     const branches = main ? undefined : await countBranches(path).catch(() => undefined);
-    return { path, ...(main ? { worktreeOf: main } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent.split('\n').filter(Boolean).map((line) => Number(line) * 1000)) };
+    return { path, ...(main ? { worktreeOf: main } : {}), ...(branches ? { branches } : {}), ...projectName(path), github, ...parseStatus(status), lastCommit: subject, lastCommitAt: Number(time) * 1000, commitDays: countDays(recent) };
 }
 
 interface Compared {
