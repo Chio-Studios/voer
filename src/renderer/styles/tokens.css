@@ -4,6 +4,9 @@
     --island: 12px;
     --control: 6px;
     --gap: 10px;
+    /* Between black and white, so that both can be seen on it, in light and in dark. */
+    --pattern-a: #8b8b8b;
+    --pattern-b: #a3a3a3;
 }
 :root,
 [data-theme='oblivion'] {

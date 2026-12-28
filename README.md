@@ -15,7 +15,7 @@ For macOS on Apple chips. Runs only on your Mac, with the Claude Code you alread
 
 Claude writes a lot, and fast. You are still the one responsible for it.
 
-- **The diff is always next to it.** You see what is changing while it changes, not just at the end.
+- **The diff is always next to it.** You see what is changing while it changes, not just at the end. Pictures too, before and after.
 - **You can't tell from the code whether something is right, only from the result.** That is why the preview is in the same window: Claude shows the spot, you look at it.
 - **Nothing is finished until you say so.** Claude can put things on the approval list, but it can never tick them off.
 

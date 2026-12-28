@@ -23,6 +23,7 @@ function ends(more: Partial<WindowWorkAccess> = {}) {
         work: async (session) => (asked.push(`work ${session}`), { startedAt: 1 } as never),
         diff: async (repo, scope, work) => (asked.push(`diff ${repo} ${scope} ${work ? 'work' : ''}`), { repo, scope, title: 'since', files: [{ path: 'a.ts', status: 'added', added: 1, removed: 0, binary: false }] }),
         patch: async (repo, scope, path) => (asked.push(`patch ${repo} ${scope} ${path}`), '@@ -0,0 +1 @@\n+one'),
+        picture: async (repo, scope, path, side) => (asked.push(`picture ${repo} ${scope} ${path} ${side}`), side === 'before' ? undefined : { type: 'image/png', data: Buffer.alloc(1_200_000, 7) }),
         commits: async (repo, amount) => (asked.push(`commits ${repo} ${amount}`), { kind: 'unpushed', total: 1, commits: [{ sha: SHA, subject: 'one', author: 'Kim', at: 5, isMerge: false }] }),
         step: async (session, step) => (asked.push(`step ${session} ${step}`), { input: 'in', output: 'out' }),
         ...more,
@@ -96,4 +97,26 @@ test('Without a connection the last answer stays, with one an error is an error'
     await assert.rejects(last.ask('b', () => true, fail));
     await last.ask('b', () => false, async () => 'x'.repeat(25));
     await assert.rejects(last.ask('a', () => true, fail));
+});
+
+test('A picture comes in parts and whole, a missing side is said, and an older device leads to the note', async () => {
+    const { remote, asked } = ends();
+    const picture = await remote.image('pc/w', '/shop', 'working', 'a.png', 'after');
+    assert.ok(picture && 'url' in picture);
+    assert.equal(picture.size, 1_200_000);
+    assert.equal(picture.url, `data:image/png;base64,${Buffer.alloc(1_200_000, 7).toString('base64')}`);
+    // Read once, however many parts it takes.
+    assert.equal(asked.filter((entry) => entry.startsWith('picture')).length, 1);
+    assert.equal(await remote.image('pc/w', '/shop', 'working', 'a.png', 'before'), null);
+    await assert.rejects(remote.image('pc/w', '/etc', 'working', 'a.png', 'after'));
+    await assert.rejects(remote.image('pc/other', '/shop', 'working', 'a.png', 'after'));
+    const old = new RemoteWork({ link: () => ({ ask: () => Promise.reject(new Error('unknown')) }) } as unknown as Devices);
+    assert.deepEqual(await old.image('pc/w', '/shop', 'working', 'a.png', 'after'), { reason: 'other', size: 0 });
+});
+
+test('A picture that is too large, not fetched, or no picture at all', async () => {
+    const answer = async (picture: Awaited<ReturnType<WindowWorkAccess['picture']>>) => ends({ picture: async () => picture }).remote.image('pc/w', '/shop', 'working', 'a.png', 'after');
+    assert.deepEqual(await answer({ type: 'image/png', data: Buffer.alloc(10_000_001) }), { reason: 'large', size: 10_000_001 });
+    assert.deepEqual(await answer({ reason: 'lfs', size: 5 }), { reason: 'lfs', size: 5 });
+    assert.deepEqual(await answer({ type: 'text/html', data: Buffer.from('<script>') }), { reason: 'other', size: 8 });
 });

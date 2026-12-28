@@ -7,7 +7,8 @@ import type { Link } from '../devices/Link.ts';
 import { line } from '../devices/SharedSessions.ts';
 import { isFields, textOf, type Fields } from '../lib/fields.ts';
 import type { Rules } from './Rules.ts';
-import { hashOf } from './SafeFolder.ts';
+import { hashOf } from '../lib/hash.ts';
+
 import type { ShareStore } from './ShareStore.ts';
 import type { TransferLog } from './TransferLog.ts';
 import type { Tray } from './Tray.ts';

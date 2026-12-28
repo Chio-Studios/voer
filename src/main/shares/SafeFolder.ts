@@ -1,9 +1,10 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { constants, existsSync, lstatSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { lstat, open, readdir } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { MOST_FILE_SIZE } from '../../shared/devices.ts';
 import type { SharedFile, SharedFileList, Withheld, WithheldFile } from '../../shared/shares.ts';
+import { hashOf } from '../lib/hash.ts';
 import { isFields } from '../lib/fields.ts';
 import { hasKey, isExcluded, isNever, partsOf, privatePart } from './withheld.ts';
 
@@ -24,7 +25,6 @@ export interface FolderRules {
 /** On macOS the system keeps `/var` and `/tmp` in a folder that happens to be called `private`. */
 const ownParts = (root: string) => root.replace(/^\/private\/(?=var\/|tmp\/)/, '/').split(sep).filter(Boolean);
 
-export const hashOf = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 export const realPath = (path: string) => realpathSync.native(path);
 
 export class WithheldError extends Error {

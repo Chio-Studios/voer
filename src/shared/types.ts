@@ -146,6 +146,10 @@ export interface DiffFile {
     added: number;
     removed: number;
     binary: boolean;
+    /** A picture that was only moved: its path before. */
+    movedFrom?: string;
+    /** Only for pictures in the working folder: another text means another version. */
+    mark?: string;
 }
 
 export interface DiffOverview {

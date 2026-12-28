@@ -112,7 +112,7 @@ const unsent = new Map<string, ReviewComment[]>();
 
 const NOT_LISTED = { isOpen: false, sha: '', amount: COMMITS_AT_ONCE };
 
-const versionOf = (file: DiffFile) => `${file.path}:${file.status}:${file.added}:${file.removed}`;
+const versionOf = (file: DiffFile) => `${file.path}:${file.status}:${file.added}:${file.removed}:${file.mark ?? ''}`;
 
 function DiffFacts({ files }: { files: DiffFile[] }) {
     return (
@@ -213,8 +213,8 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
                                 <span dir="rtl">
                                     <bdi>{file.path}</bdi>
                                 </span>
-                                <u>+{file.added}</u>
-                                <s>-{file.removed}</s>
+                                {!file.binary && <u>+{file.added}</u>}
+                                {!file.binary && <s>-{file.removed}</s>}
                             </Button>
                         </li>
                     ))}

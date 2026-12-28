@@ -2,6 +2,9 @@ import type { SharedRepo, SharedService, WindowInfo } from '../../shared/devices
 import type { ClaudeStatus, CommitList, DiffOverview, DiffScope, OpenTerminal, Service, Snapshot, StepDetail } from '../../shared/types.ts';
 import { isLocalPage } from '../../shared/local-page.ts';
 import { splitServices } from '../../shared/scope.ts';
+import type { ImageSide } from '../../shared/diff-image.ts';
+import { hashOf } from '../lib/hash.ts';
+import type { Picture, readPicture } from '../projects/diff-image.ts';
 import type { SessionWork } from '../claude/session-work.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
 import type { Devices } from './Devices.ts';
@@ -14,6 +17,10 @@ const MOST_FILES = 2000;
 const MOST_COMMITS = 1000;
 /** In bytes as they are sent, well below what fits into one message. */
 const LONGEST_TEXT = 800_000;
+export const PICTURE_PART = 500_000;
+/** Of a picture for another device. On this computer more is allowed. */
+export const MOST_PICTURE = 10_000_000;
+const KEPT_PICTURES = 4;
 const SCOPE = /^(?:session|working|unpushed|commit|commit:[0-9a-f]{40,64})$/;
 
 const isScope = (value: string): value is DiffScope => SCOPE.test(value);
@@ -47,6 +54,7 @@ export interface WindowWorkAccess {
     work: (sessionId: string) => Promise<SessionWork | null>;
     diff: (repo: string, scope: DiffScope, work?: SessionWork) => Promise<DiffOverview>;
     patch: (repo: string, scope: DiffScope, path: string, work?: SessionWork) => Promise<string>;
+    picture: (repo: string, scope: DiffScope, path: string, side: ImageSide, work?: SessionWork) => ReturnType<typeof readPicture>;
     commits: (repo: string, amount: number) => Promise<CommitList>;
     step: (sessionId: string, stepId: string) => Promise<StepDetail | null>;
 }
@@ -54,6 +62,7 @@ export interface WindowWorkAccess {
 /** What Claude has done in a window of this computer, for a device that may operate it. Only to look at, only the repos of that session. */
 export class WindowWork {
     private readonly access: WindowWorkAccess;
+    private readonly pictures = new Map<string, Picture>();
 
     constructor(devices: Devices, access: WindowWorkAccess) {
         this.access = access;
@@ -70,6 +79,7 @@ export class WindowWork {
                     const { repo, scope, work } = await this.compared(link, body);
                     return fitting(await access.patch(repo, scope, textOf(body.path), work));
                 },
+                'window-image': (link, body) => this.image(link, body),
                 'window-commits': async (link, body) => {
                     const list = await access.commits(this.repoOf(this.windowOf(link, body), body), Math.min(MOST_COMMITS, Number(body.amount) || 1));
                     return { ...list, commits: fittingList(list.commits, MOST_COMMITS) };
@@ -82,6 +92,25 @@ export class WindowWork {
                 },
             },
         });
+    }
+
+    /** In parts, because a picture is larger than a message. What was read for the first part is kept for the others. */
+    private async image(link: Link, body: Fields): Promise<Fields> {
+        const { repo, scope, work } = await this.compared(link, body);
+        const [path, side, from] = [textOf(body.path), body.side === 'before' ? 'before' : 'after', Math.max(0, Math.trunc(Number(body.from)) || 0)] as const;
+        const key = JSON.stringify([link.id, repo, scope, path, side]);
+        const last = this.pictures.get(key);
+        const found = from > 0 && last ? last : await this.access.picture(repo, scope, path, side, work);
+        this.pictures.delete(key);
+        if (!found) return { isMissing: true };
+        if ('reason' in found) return { ...found };
+        if (found.data.length > MOST_PICTURE) return { reason: 'large', size: found.data.length };
+        if (from + PICTURE_PART < found.data.length) {
+            this.pictures.set(key, found);
+            const oldest = this.pictures.keys().next().value;
+            if (this.pictures.size > KEPT_PICTURES && oldest !== undefined) this.pictures.delete(oldest);
+        }
+        return { type: found.type, size: found.data.length, hash: hashOf(found.data), data: found.data.subarray(from, from + PICTURE_PART).toString('base64') };
     }
 
     private windowOf(link: Link, body: Fields): OpenTerminal {

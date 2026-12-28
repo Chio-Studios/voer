@@ -5,7 +5,8 @@ import type { Devices } from '../devices/Devices.ts';
 import type { Link } from '../devices/Link.ts';
 import { amount, line } from '../devices/SharedSessions.ts';
 import { isFields, textOf, type Fields } from '../lib/fields.ts';
-import { hashOf, MOST_FILES } from './SafeFolder.ts';
+import { hashOf } from '../lib/hash.ts';
+import { MOST_FILES } from './SafeFolder.ts';
 import { PAGE, PART } from './SharedFiles.ts';
 import { hasKey, partsOf } from './withheld.ts';
 

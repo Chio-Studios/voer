@@ -46,6 +46,12 @@ export const tokens = (amount: number) => (amount >= 1_000_000 ? t.format.millio
 /** Memory counts in powers of two, disks don't; macOS does it the same way. */
 export const memorySize = (bytes: number) => gigabytes((bytes / 1024 ** 3) * 1e9);
 
+/** As the system shows it: 12 KB, 3.4 MB. */
+export function fileSize(bytes: number): string {
+    if (bytes < 1000) return `${bytes} B`;
+    return bytes < 1_000_000 ? `${Math.round(bytes / 1000)} KB` : `${decimal(bytes / 1_000_000, 1)} MB`;
+}
+
 export function gigabytes(bytes: number): string {
     const amount = bytes / 1e9;
     return amount < 1 ? `${Math.round(amount * 1000)} MB` : `${decimal(amount, amount < 10 ? 1 : 0)} GB`;

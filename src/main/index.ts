@@ -30,7 +30,7 @@ import { Inbox } from './devices/Inbox.ts';
 import { Operators, windowsBuild } from './devices/Operators.ts';
 import { RemoteWork } from './devices/RemoteWork.ts';
 import { WindowWork } from './devices/WindowWork.ts';
-import { diffOverview, filePatch, readCommits, repoOf } from './projects/git.ts';
+import { diffOverview, diffPicture, filePatch, readCommits, repoOf } from './projects/git.ts';
 import { PreviewServer } from './devices/PreviewServer.ts';
 import { RemotePreviews } from './preview/RemotePreviews.ts';
 import { RemoteTerminals } from './devices/RemoteTerminals.ts';
@@ -221,6 +221,7 @@ function start(): void {
         work: (sessionId) => hub.transcripts.work(sessionId),
         diff: diffOverview,
         patch: filePatch,
+        picture: diffPicture,
         commits: readCommits,
         step: (sessionId, step) => hub.transcripts.step(sessionId, step),
     });

@@ -30,7 +30,8 @@ import { previewPage } from '../preview/preview-page.ts';
 import { devScripts } from '../projects/dev-scripts.ts';
 import { folderSize, readProjectDisk } from '../projects/project-disk.ts';
 import { readPushCommits } from '../projects/push.ts';
-import { diffOverview, filePatch, readCommits } from '../projects/git.ts';
+import { asDiffImage } from '../projects/diff-image.ts';
+import { diffOverview, diffPicture, filePatch, readCommits } from '../projects/git.ts';
 import { actDocker, openDocker, readDocker } from '../system/docker.ts';
 import { blockSecret } from '../widgets/widget-sources.ts';
 import { licenseFolder, readAbout } from './about.ts';
@@ -167,6 +168,10 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         diff: async (repo, scope, sessionId) => diffOverview(known.repo(repo), scope, await workOf(scope, sessionId)),
         commits: (repo, amount) => readCommits(known.repo(repo), amount),
         patch: async (repo, scope, path, sessionId) => filePatch(known.repo(repo), scope, path, await workOf(scope, sessionId)),
+        diffImage: async (repo, scope, path, side, sessionId) => {
+            const found = await diffPicture(known.repo(repo), scope, String(path), side === 'before' ? 'before' : 'after', await workOf(scope, sessionId));
+            return found ? asDiffImage(found) : null;
+        },
         saveImage,
         shellOutput: (pid) => hub.shellOutput(pid),
         consoleOutput: (kind, id) => (kind === 'shell' ? hub.shellOutput(Number(id)) : plainOutput(hub.terminals.tail(id, 40_000))),

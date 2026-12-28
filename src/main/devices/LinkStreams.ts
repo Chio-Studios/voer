@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Duplex } from 'node:stream';
+import { limited } from '../../shared/limited.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
 import type { Devices } from './Devices.ts';
 import type { Link } from './Link.ts';
@@ -98,8 +99,7 @@ class LinkStream extends Duplex {
 /** Many connections over the one between two devices, each with its own limit. */
 export class LinkStreams {
     private readonly streams = new Map<string, { link: Link; stream: LinkStream; isServed: boolean }>();
-    private opening = 0;
-    private readonly queue: (() => void)[] = [];
+    private readonly inTurn = limited(OPENED_AT_ONCE);
 
     /** `serve` is asked for every stream another device opens. It rejects what is not allowed. */
     constructor(devices: Devices, serve: (link: Link, wish: Fields, stream: Duplex) => Promise<void>) {
@@ -141,22 +141,18 @@ export class LinkStreams {
         return stream;
     }
 
-    async open(link: Link, wish: Fields): Promise<Duplex> {
-        if (this.opening >= OPENED_AT_ONCE) await new Promise<void>((resolve) => this.queue.push(resolve));
-        else this.opening++;
-        const id = randomUUID();
-        const stream = this.make(link, id, false);
-        try {
-            await link.ask('stream-open', { ...wish, stream: id }, OPEN_TAKES);
-            return stream;
-        } catch (error) {
-            stream.destroy();
-            throw error;
-        } finally {
-            const next = this.queue.shift();
-            if (next) next();
-            else this.opening--;
-        }
+    open(link: Link, wish: Fields): Promise<Duplex> {
+        return this.inTurn(async () => {
+            const id = randomUUID();
+            const stream = this.make(link, id, false);
+            try {
+                await link.ask('stream-open', { ...wish, stream: id }, OPEN_TAKES);
+                return stream;
+            } catch (error) {
+                stream.destroy();
+                throw error;
+            }
+        });
     }
 
     /** Only what others have opened here. What this device has opened itself is up to the other one. */

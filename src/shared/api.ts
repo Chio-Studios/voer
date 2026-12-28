@@ -9,6 +9,7 @@ import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
 import type { SetupCheck } from './setup.ts';
 import type { FolderCheck, Offer, Share, SharesState, TransferPlan, TransferResult, TransferWish, TrayView } from './shares.ts';
+import type { DiffImage, ImageSide } from './diff-image.ts';
 import type { TerminalSize } from './terminal.ts';
 import type { ScreenSize, SimulatorApp, SimulatorInput } from './simulator.ts';
 import type { CleanupItem } from './system.ts';
@@ -133,6 +134,8 @@ export interface Requests {
     /** Commits of the branch, the newest first. */
     commits: (repo: string, amount: number) => CommitList;
     patch: (repo: string, scope: DiffScope, path: string, sessionId?: string) => string;
+    /** One side of a picture in the diff, `null` if there is none on this side. */
+    diffImage: (repo: string, scope: DiffScope, path: string, side: ImageSide, sessionId?: string) => DiffImage | null;
     /** Saves a pasted image as a file and returns its path. */
     saveImage: (data: ArrayBuffer, type: string) => string;
     note: (path: string) => string;
@@ -244,6 +247,7 @@ export interface Requests {
     remoteInfo: (window: string) => WindowInfo;
     remoteDiff: (window: string, repo: string, scope: DiffScope) => DiffOverview;
     remotePatch: (window: string, repo: string, scope: DiffScope, path: string) => string;
+    remoteImage: (window: string, repo: string, scope: DiffScope, path: string, side: ImageSide) => DiffImage | null;
     remoteCommits: (window: string, repo: string, amount: number) => CommitList;
     remoteStep: (window: string, stepId: string) => StepDetail;
     /** Folders each device may use, what waits and what went where. */

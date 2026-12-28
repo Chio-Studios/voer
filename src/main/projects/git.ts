@@ -6,6 +6,8 @@ import { run } from '../lib/run.ts';
 import { nameOfRepo } from './layout.ts';
 import { countBranches } from './branches.ts';
 import { isTouched, type SessionWork } from '../claude/session-work.ts';
+import { joinMoved, markOf, readPicture } from './diff-image.ts';
+import type { ImageSide } from '../../shared/diff-image.ts';
 import { platform } from '../platform/index.ts';
 import { t } from '../../texts/index.ts';
 
@@ -171,7 +173,11 @@ export async function diffOverview(repo: string, scope: DiffScope, work?: Sessio
             const content = newFile(repo, path);
             return { path, status: 'untracked', added: content === undefined ? 0 : linesOf(content).length, removed: 0, binary: content === undefined };
         });
-    return { repo, scope, title: range.title, files: [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].sort((a, b) => a.path.localeCompare(b.path)) };
+    const found = [...parseFiles(names, numbers).filter((file) => isWanted(file.path)), ...added].map((file) => {
+        const mark = range.to ? undefined : markOf(repo, file);
+        return mark ? { ...file, mark } : file;
+    });
+    return { repo, scope, title: range.title, files: (await joinMoved(repo, range, found)).sort((a, b) => a.path.localeCompare(b.path)) };
 }
 
 const MOST_COMMITS = 1000;
@@ -192,6 +198,13 @@ export async function readCommits(repo: string, amount: number): Promise<CommitL
     const limit = Math.max(1, Math.min(MOST_COMMITS, Math.trunc(amount) || 1));
     const [output, all] = await Promise.all([git(repo, 'log', '-z', `-${limit}`, '--format=%H%x1f%an%x1f%ct%x1f%P%x1f%s', range), unpushed || lineOf(repo, 'rev-list', '--count', 'HEAD').then(Number)]);
     return { kind: unpushed > 0 ? 'unpushed' : base ? 'pushed' : 'alone', commits: parseCommits(output), total: Math.min(all, MOST_COMMITS) };
+}
+
+/** One side of a picture in the diff. `undefined` if there is none, for example before it was added. */
+export async function diffPicture(repo: string, scope: DiffScope, path: string, side: ImageSide, work?: SessionWork): ReturnType<typeof readPicture> {
+    inside(repo, path);
+    const range = await compared(repo, scope, work);
+    return range && readPicture(repo, range, path, side);
 }
 
 export async function filePatch(repo: string, scope: DiffScope, path: string, work?: SessionWork): Promise<string> {

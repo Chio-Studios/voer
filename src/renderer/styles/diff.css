@@ -216,3 +216,65 @@ input[type='checkbox'] {
     resize: vertical;
     white-space: pre-wrap;
 }
+
+.image-diff {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 12px;
+    padding: 12px 14px;
+}
+.image-diff > p {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--fg3);
+    overflow-wrap: anywhere;
+}
+.image-diff figure {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    min-width: 0;
+    margin: 0;
+}
+.image-diff figcaption {
+    font: 11.5px var(--mono);
+    color: var(--fg2);
+}
+.image-diff .hint {
+    padding: 0;
+}
+.image-diff .picture {
+    display: grid;
+    place-items: center;
+    min-height: 90px;
+    padding: 10px;
+    background: repeating-conic-gradient(var(--pattern-a) 0 25%, var(--pattern-b) 0 50%) 0 0 / 16px 16px;
+    border: 1px solid var(--strong);
+    cursor: zoom-in;
+}
+.image-diff .picture:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.image-diff img {
+    max-width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+}
+.image-diff [data-kind='before'] .picture,
+.image-diff [data-kind='deleted'] .picture {
+    border-color: var(--alert);
+}
+.image-diff [data-kind='after'] .picture,
+.image-diff [data-kind='new'] .picture {
+    border-color: var(--green);
+}
+.image-diff [data-kind='deleted'] figcaption {
+    color: var(--alert);
+}
+.image-diff [data-kind='deleted'] img {
+    opacity: 0.55;
+}
+.gallery img.on-pattern {
+    background: repeating-conic-gradient(var(--pattern-a) 0 25%, var(--pattern-b) 0 50%) 0 0 / 16px 16px;
+}
