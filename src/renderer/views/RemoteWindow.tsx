@@ -5,7 +5,7 @@ import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { useStore } from '../lib/store.ts';
 import { focusTerminal } from '../lib/terminal-registry.ts';
-import { remoteSource, WorkSourceContext } from '../lib/work-source.ts';
+import { ElsewhereContext, remoteSource, WorkSourceContext } from '../lib/work-source.ts';
 import { ClaudeValues } from '../panels/ClaudeValues.tsx';
 import { DiffPanel } from '../panels/DiffPanel.tsx';
 import { StatusBar } from '../panels/StatusBar.tsx';
@@ -22,17 +22,25 @@ import { t } from '../../texts/index.ts';
 const STEPS_BESIDE = 820;
 const STEPS_BESIDE_DIFF = 1150;
 const INFO_EVERY = 3000;
+const DELIVERY_ROUNDS = 20;
+const DELIVERY_EVERY = 150;
 const NOTHING: WindowInfo = { repos: [] };
 
 /** Repos and context of the window, looked up again and again as long as the device is connected. */
 function useWindowInfo(window: string, isAway: boolean): WindowInfo {
-    const [info, setInfo] = useState(NOTHING);
+    const [repos, setRepos] = useState(NOTHING.repos);
+    const [status, setStatus] = useState(NOTHING.status);
     useEffect(() => {
         if (isAway) return;
         let isCurrent = true;
         const load = () =>
             void api.request('remoteInfo', window).then(
-                (next) => isCurrent && setInfo((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next)),
+                (next) => {
+                    if (!isCurrent) return;
+                    // The context changes all the time while Claude works, the repos rarely.
+                    setRepos((current) => (JSON.stringify(current) === JSON.stringify(next.repos) ? current : next.repos));
+                    setStatus(next.status);
+                },
                 () => undefined,
             );
         load();
@@ -42,7 +50,7 @@ function useWindowInfo(window: string, isAway: boolean): WindowInfo {
             clearInterval(timer);
         };
     }, [window, isAway]);
-    return info;
+    return { repos, ...(status ? { status } : {}) };
 }
 
 interface RemoteWindowProps {
@@ -57,11 +65,12 @@ interface RemoteWindowProps {
 /** The window of a session on another device, to use like one of this computer. */
 export function RemoteWindow({ session, window, detail, isBeside, state }: RemoteWindowProps) {
     const { deviceId, deviceName, folder, title, isAway } = session;
-    const { panels, detached } = useStore((store) => store.data.settings);
+    const panels = useStore((store) => store.data.settings.panels);
     const place = remoteKey(deviceId, window.id);
     const { repos, status } = useWindowInfo(place, isAway);
-    const source = useMemo(() => remoteSource(place, repos), [place, repos]);
-    const paths = useMemo(() => repos.map(({ path }) => path), [repos]);
+    const source = useMemo(() => remoteSource(place), [place]);
+    const joined = repos.map(({ path }) => path).join('\n');
+    const paths = useMemo(() => joined.split('\n').filter(Boolean), [joined]);
     const [part, setPart] = useState<WindowPart>('claude');
     const [box, width] = useWidth<HTMLDivElement>();
     const running = part === 'claude' ? window.isRunning : window.isShellRunning;
@@ -77,11 +86,23 @@ export function RemoteWindow({ session, window, detail, isBeside, state }: Remot
             onChange={setPart}
         />
     );
-    const hasDiff = panels.diff && !detached.includes('diff');
+    const hasDiff = panels.diff;
     const hasSteps = panels.steps && width >= (hasDiff ? STEPS_BESIDE_DIFF : STEPS_BESIDE);
-    const claude = part === 'claude' && window.isRunning && !isAway ? terminal.id : undefined;
-    const send = useMemo(() => (claude ? { onSend: (text: string) => api.request('sendText', claude, text), onInsert: (text: string) => api.request('insertText', claude, text) } : {}), [claude]);
-    const insert = (text: string) => claude && void attempt(() => api.request('insertText', claude, text)).then(() => focusTerminal(claude));
+    const claude = window.isRunning && !isAway ? remoteTerminal(deviceId, window.id, 'claude') : undefined;
+    const send = useMemo(() => {
+        if (!claude) return {};
+        // Behind the plain terminal Claude has to come to the front first, and that takes a moment.
+        const deliver = async (how: 'sendText' | 'insertText', text: string) => {
+            setPart('claude');
+            for (let round = 0; round < DELIVERY_ROUNDS; round++) {
+                if (await api.request(how, claude, text)) return true;
+                await new Promise((done) => setTimeout(done, DELIVERY_EVERY));
+            }
+            return false;
+        };
+        return { onSend: (text: string) => deliver('sendText', text), onInsert: (text: string) => deliver('insertText', text) };
+    }, [claude]);
+    const insert = (text: string) => claude && void attempt(async () => send.onInsert?.(text)).then(() => focusTerminal(claude));
     const columns = [
         ...(hasSteps ? [{ key: 'steps', weight: 12, min: 200, content: <StepsPanel detail={detail} /> }] : []),
         {
@@ -105,13 +126,15 @@ export function RemoteWindow({ session, window, detail, isBeside, state }: Remot
                 </div>
             ),
         },
-        ...(hasDiff ? [{ key: 'diff', weight: 36, min: 340, content: <DiffPanel repos={paths} sessionId={session.key} isActive={!isAway} {...send} onClose={() => void api.request('saveSettings', { panels: { ...panels, diff: false } })} /> }] : []),
+        ...(hasDiff ? [{ key: 'diff', weight: 36, min: 340, content: <DiffPanel repos={paths} sessionId={session.key} isActive {...send} onClose={() => void api.request('saveSettings', { panels: { ...panels, diff: false } })} /> }] : []),
     ];
     const name = `remote-${columns.map(({ key }) => key).join('-')}`;
     return (
         <div className="view with-status remote-window" data-away={isAway || undefined}>
             <div ref={box}>
-                <WorkSourceContext value={source}>{width > 0 && <Columns key={name} name={name} columns={columns} />}</WorkSourceContext>
+                <WorkSourceContext value={source}>
+                    <ElsewhereContext value={repos}>{width > 0 && <Columns key={name} name={name} columns={columns} />}</ElsewhereContext>
+                </WorkSourceContext>
             </div>
             <StatusBar isBeside={isBeside} shared={undefined} kinds={['steps', 'diff']} />
         </div>

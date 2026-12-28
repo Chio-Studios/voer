@@ -142,6 +142,7 @@
 .operated span {
     color: var(--alert);
 }
+.remote-window[data-away] .values,
 .remote-window[data-away] .panel {
     filter: grayscale(1);
     opacity: 0.6;

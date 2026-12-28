@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 import type { SharedRepo } from '../../shared/devices.ts';
 import type { CommitList, DiffOverview, DiffScope, StepDetail } from '../../shared/types.ts';
 import { api } from './api.ts';
+import { LastAnswers } from './last-answers.ts';
+import { getState } from './store.ts';
 
 /** Where the diff and the steps of a window come from. Without a provider from this computer. */
 export interface WorkSource {
@@ -9,8 +11,6 @@ export interface WorkSource {
     patch: (repo: string, scope: DiffScope, path: string, sessionId?: string) => Promise<string>;
     commits: (repo: string, amount: number) => Promise<CommitList>;
     step: (sessionId: string, stepId: string) => Promise<StepDetail>;
-    /** The repos of another device. Files there cannot be opened in the editor here. */
-    elsewhere?: SharedRepo[];
 }
 
 const HERE: WorkSource = {
@@ -23,10 +23,20 @@ const HERE: WorkSource = {
 export const WorkSourceContext = createContext<WorkSource>(HERE);
 export const useWorkSource = () => useContext(WorkSourceContext);
 
-export const remoteSource = (window: string, elsewhere: SharedRepo[]): WorkSource => ({
-    diff: (repo, scope) => api.request('remoteDiff', window, repo, scope),
-    patch: (repo, scope, path) => api.request('remotePatch', window, repo, scope, path),
-    commits: (repo, amount) => api.request('remoteCommits', window, repo, amount),
-    step: (_sessionId, stepId) => api.request('remoteStep', window, stepId),
-    elsewhere,
-});
+/** The repos of another device, missing for this computer. Apart from the source, because their numbers change all the time. */
+export const ElsewhereContext = createContext<SharedRepo[] | undefined>(undefined);
+export const useElsewhere = () => useContext(ElsewhereContext);
+
+const last = new LastAnswers();
+
+export function remoteSource(window: string): WorkSource {
+    const deviceId = window.slice(0, window.indexOf('/'));
+    const isAway = () => getState().data.remotes.some((session) => session.deviceId === deviceId && session.isAway);
+    const ask = <T>(name: string, args: (string | number)[], load: () => Promise<T>) => last.ask(JSON.stringify([window, name, ...args]), isAway, load);
+    return {
+        diff: (repo, scope) => ask('diff', [repo, scope], () => api.request('remoteDiff', window, repo, scope)),
+        patch: (repo, scope, path) => ask('patch', [repo, scope, path], () => api.request('remotePatch', window, repo, scope, path)),
+        commits: (repo, amount) => ask('commits', [repo, amount], () => api.request('remoteCommits', window, repo, amount)),
+        step: (_sessionId, stepId) => ask('step', [stepId], () => api.request('remoteStep', window, stepId)),
+    };
+}

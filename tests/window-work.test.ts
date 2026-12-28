@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import type { DeviceActions, Link } from '../src/main/devices/Link.ts';
 import type { Devices } from '../src/main/devices/Devices.ts';
 import { RemoteWork } from '../src/main/devices/RemoteWork.ts';
+import { LastAnswers } from '../src/renderer/lib/last-answers.ts';
+import { parsePatch } from '../src/renderer/lib/diff.ts';
 import { fitting, WindowWork, type WindowWorkAccess } from '../src/main/devices/WindowWork.ts';
 import type { OpenTerminal, Snapshot } from '../src/shared/types.ts';
 
@@ -60,8 +62,35 @@ test('What does not fit is cut between two lines, and wrong shapes are left out'
     assert.ok(Buffer.byteLength(JSON.stringify(cut.text)) > 780_000);
     assert.deepEqual(fitting('short'), { text: 'short', isCut: false });
     const { remote } = ends({ patch: async () => long, diff: async (repo, scope) => ({ repo, scope, title: 'a\nb', files: Array.from({ length: 5000 }, () => ({ path: 'x', status: 'flying', added: -1, removed: 'no', binary: 1 })) as never }), commits: async () => ({ kind: 'odd', total: 'x', commits: [{ sha: '--exec' }, 7] }) as never });
-    assert.match(await remote.patch('pc/w', '/shop', 'working', 'a'), /\n@@ .+ @@$/);
-    const { files, title } = await remote.diff('pc/w', '/shop', 'working');
+    assert.match(await remote.patch('pc/w', '/shop', 'working', 'a'), /\n@@ -0,0 \+0,0 @@ .+$/);
+    assert.equal(parsePatch(await remote.patch('pc/w', '/shop', 'working', 'a')).at(-1)?.kind, 'hunk');
+    const { files, title, isCut } = await remote.diff('pc/w', '/shop', 'working');
+    assert.equal(isCut, true);
     assert.deepEqual([files.length, files[0], title], [2000, { path: 'x', status: 'modified', added: 0, removed: 0, binary: false }, 'a b']);
     assert.deepEqual(await remote.commits('pc/w', '/shop', 1), { kind: 'alone', commits: [], total: 0 });
+});
+
+test('Many files at once are asked for one after the other, and one that fails does not block the rest', async () => {
+    let [now, most] = [0, 0];
+    const { remote } = ends({ patch: async (_repo, _scope, path) => {
+        most = Math.max(most, ++now);
+        await new Promise((done) => setTimeout(done, 2));
+        now--;
+        if (path === '3') throw new Error('broken');
+        return path;
+    } });
+    const answers = await Promise.allSettled(Array.from({ length: 40 }, (_entry, index) => remote.patch('pc/w', '/shop', 'working', `${index}`)));
+    assert.equal(answers.filter(({ status }) => status === 'fulfilled').length, 39);
+    assert.ok(most <= 6, String(most));
+});
+
+test('Without a connection the last answer stays, with one an error is an error', async () => {
+    const last = new LastAnswers(30);
+    const fail = () => Promise.reject(new Error('gone'));
+    assert.equal(await last.ask('a', () => false, async () => 'first'), 'first');
+    assert.equal(await last.ask('a', () => true, fail), 'first');
+    await assert.rejects(last.ask('a', () => false, fail));
+    await assert.rejects(last.ask('b', () => true, fail));
+    await last.ask('b', () => false, async () => 'x'.repeat(25));
+    await assert.rejects(last.ask('a', () => true, fail));
 });

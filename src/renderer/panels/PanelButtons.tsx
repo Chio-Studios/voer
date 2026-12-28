@@ -47,9 +47,10 @@ export function PanelButtons({ kind }: { kind: PanelKind }) {
 }
 
 /** In the bar at the bottom: which of the `kinds` are visible. If diff and preview share the space, this is where to switch between them. */
-export function PanelToggles({ shared, kinds = KINDS }: { shared: SharedSide | undefined; kinds?: PanelKind[] | undefined }) {
+export function PanelToggles({ shared, kinds }: { shared: SharedSide | undefined; kinds?: PanelKind[] | undefined }) {
     const { panels, detached } = useStore((state) => state.data.settings);
-    const isOut = (kind: PanelKind) => canDetach(kind) && detached.includes(kind);
+    // Whoever names the parts always shows them inside, the detached windows only follow this computer.
+    const isOut = (kind: PanelKind) => !kinds && canDetach(kind) && detached.includes(kind);
     const isShown = (kind: PanelKind) => (shared && canDetach(kind) ? shared.current === kind : panels[kind]);
     const option = (kind: PanelKind) => ({ key: kind, icon: ICONS[kind], label: isOut(kind) ? `${PANEL_NAMES[kind]} ↗` : PANEL_NAMES[kind], isOn: isOut(kind) || isShown(kind), title: isOut(kind) ? t.panels.inItsOwnWindowClick : isShown(kind) ? t.panels.hide : t.panels.show });
     const toggle = (kind: PanelKind) => {
@@ -57,11 +58,11 @@ export function PanelToggles({ shared, kinds = KINDS }: { shared: SharedSide | u
         else if (shared && canDetach(kind)) shared.pick(kind);
         else save({ panels: { ...panels, [kind]: !panels[kind] } });
     };
-    if (!shared) return <Toggles label={t.panels.partsOfTheWindow} options={kinds.map(option)} onToggle={toggle} />;
+    if (!shared) return <Toggles label={t.panels.partsOfTheWindow} options={(kinds ?? KINDS).map(option)} onToggle={toggle} />;
     return (
         <>
             <Toggles label={t.panels.partsOfTheWindow} options={[option('steps')]} onToggle={toggle} />
-            <Toggles label={t.panels.shownOnTheRight} options={kinds.filter(canDetach).map(option)} onToggle={toggle} />
+            <Toggles label={t.panels.shownOnTheRight} options={(kinds ?? KINDS).filter(canDetach).map(option)} onToggle={toggle} />
         </>
     );
 }

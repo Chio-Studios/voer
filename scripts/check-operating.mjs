@@ -109,6 +109,12 @@ await runChecks(85_000, async () => {
 
     await there.kill('SIGKILL');
     check('the other one crashed: the last state stays, in gray', (await here.until(`!!document.querySelector('.remote-window[data-away]')`, 30_000)) && /typed from afar/.test(await here.run(screen)), await here.run(screen));
+    await here.run(`[...document.querySelectorAll('.remote-window .diff .choice button')].at(0).click()`);
+    check('its diff can still be looked at', await here.until(`${diff}.includes('src/cart/Cart.tsx') && document.querySelectorAll('.remote-window .diff .line').length > 0`), await here.run(diff));
+    await here.run(`[...document.querySelectorAll('.remote-window .diff .choice button')].at(2).click()`);
+    check('what was never fetched says why it is missing', await here.until(`/nicht verbunden/.test(${diff})`), await here.run(diff));
+    await here.run(`[...document.querySelectorAll('.remote-window .diff .choice button')].at(0).click()`);
+    await here.until(`document.querySelectorAll('.remote-window .diff .line').length > 0`);
     await here.picture('6-away');
     await there.open();
     await readable(there);

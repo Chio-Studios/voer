@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DiffFile, DiffOverview, DiffScope } from '../../shared/types.ts';
 import { errorText } from '../lib/api.ts';
 import { reviewText, type ReviewComment } from '../lib/diff.ts';
-import { useWorkSource, type WorkSource } from '../lib/work-source.ts';
+import { useElsewhere, useWorkSource, type WorkSource } from '../lib/work-source.ts';
 import { count } from '../lib/format.ts';
 import { Loading } from '../lib/Loading.tsx';
 import { notice, useStore } from '../lib/store.ts';
@@ -107,6 +107,9 @@ function useDiff(repos: string[], sessionId: string | undefined, isActive: boole
 
 const startWith = ([repo]: string[], commit: string | undefined): Choices => (repo && commit ? { repo, scope: `commit:${commit}` } : {});
 
+/** The view of another device is built anew every time, one's own comments should survive that. */
+const unsent = new Map<string, ReviewComment[]>();
+
 const NOT_LISTED = { isOpen: false, sha: '', amount: COMMITS_AT_ONCE };
 
 const versionOf = (file: DiffFile) => `${file.path}:${file.status}:${file.added}:${file.removed}`;
@@ -121,7 +124,8 @@ function DiffFacts({ files }: { files: DiffFile[] }) {
 
 export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert, onClose }: DiffPanelProps) {
     const own = useStore((state) => state.data.projects);
-    const projects = useWorkSource().elsewhere ?? own;
+    const elsewhere = useElsewhere();
+    const projects = elsewhere ?? own;
     const { overview, error, choose } = useDiff(repos, sessionId, isActive, commit);
     const tabs: [Tab, string][] = [...(sessionId ? allScopes() : projectScopes()), ['commits', t.panels.commitList], ...(commit ? [[`commit:${commit}`, t.panels.selectedCommit] satisfies [Tab, string]] : [])];
     /** `list`: the commits are shown. Otherwise the one opened from there, empty without one. */
@@ -129,7 +133,11 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
     useEffect(() => setListed(NOT_LISTED), [sessionId, repos[0], commit]);
     const repo = overview?.repo ?? repos[0];
     const [seen, setSeen] = useState(() => new Set<string>());
-    const [comments, setComments] = useState<ReviewComment[]>([]);
+    const [comments, changeComments] = useState<ReviewComment[]>(() => (elsewhere && unsent.get(sessionId ?? '')) ?? []);
+    const setComments = (next: ReviewComment[]) => {
+        if (elsewhere) unsent.set(sessionId ?? '', next);
+        changeComments(next);
+    };
     const content = useRef<HTMLDivElement>(null);
     const isFromList = !listed.isOpen && listed.sha !== '';
     // Until the chosen commit is there, the diff from before would stand below its way back.
@@ -195,6 +203,7 @@ export function DiffPanel({ repos, sessionId, commit, isActive, onSend, onInsert
             {error && !listed.isOpen && <Empty>{error}</Empty>}
             {overview && !listed.isOpen && !isFromList && (overview.scope.startsWith('commit') || overview.scope === 'unpushed') && <div className="diff-title">{overview.title}</div>}
             {overview && !listed.isOpen && !isLoadingCommit && files.length === 0 && <Empty>{overview.scope === 'session' ? t.panels.thisSessionHasNotChanged : t.panels.nothingChanged}</Empty>}
+            {overview?.isCut && files.length > 0 && <div className="diff-title">{t.devices.patchCut}</div>}
             {files.length > 1 && (
                 <ul className="files scroll">
                     {files.map((file) => (

@@ -59,7 +59,8 @@ export class WindowWork {
                 'window-diff': async (link, body) => {
                     const { repo, scope, work } = await this.compared(link, body);
                     const overview = await access.diff(repo, scope, work);
-                    return { ...overview, files: fittingList(overview.files, MOST_FILES) };
+                    const files = fittingList(overview.files, MOST_FILES);
+                    return { ...overview, files, isCut: files.length < overview.files.length };
                 },
                 'window-patch': async (link, body) => {
                     const { repo, scope, work } = await this.compared(link, body);

@@ -153,6 +153,8 @@ export interface DiffOverview {
     scope: DiffScope;
     title: string;
     files: DiffFile[];
+    /** From another device, and not all files did fit. */
+    isCut?: boolean;
 }
 
 export interface ListedCommit {

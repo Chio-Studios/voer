@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DiffFile, DiffScope } from '../../shared/types.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
-import { useWorkSource } from '../lib/work-source.ts';
+import { useElsewhere, useWorkSource } from '../lib/work-source.ts';
 import { useEditorName } from '../lib/editor.ts';
 import { highlight, splitAt, type Token } from '../lib/syntax.ts';
 import { parsePatch, type DiffLine, type ReviewComment } from '../lib/diff.ts';
@@ -88,7 +88,7 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
         return () => observer.disconnect();
     }, []);
     const editor = useEditorName();
-    const isHere = useWorkSource().elsewhere === undefined;
+    const isHere = useElsewhere() === undefined;
     const isShown = isOpen && !isSeen;
     return (
         <article ref={box} className="file" data-path={file.path}>

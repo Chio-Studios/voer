@@ -7,6 +7,8 @@ import { amount, line, moment } from './SharedSessions.ts';
 
 const STATUS: DiffFile['status'][] = ['added', 'modified', 'deleted', 'renamed', 'untracked'];
 const KINDS: CommitList['kind'][] = ['unpushed', 'pushed', 'alone'];
+/** A long diff asks for all its files at once. The other device answers only so much at the same time. */
+const PATCHES_AT_ONCE = 6;
 const LONGEST_PATH = 4000;
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isFields) : []);
 
@@ -47,6 +49,8 @@ function readCommit(entry: Fields): ListedCommit[] {
 /** What Claude has done in a window of another device. Nothing about the shape of the answers is certain. */
 export class RemoteWork {
     private readonly devices: Devices;
+    private loading = 0;
+    private readonly queue: (() => void)[] = [];
 
     constructor(devices: Devices) {
         this.devices = devices;
@@ -59,13 +63,13 @@ export class RemoteWork {
     }
 
     async diff(window: string, repo: string, scope: DiffScope): Promise<DiffOverview> {
-        const { title, files } = await this.ask(window, 'window-diff', { repo, scope });
-        return { repo, scope, title: line(title, 500), files: listOf(files).map(readFile) };
+        const { title, files, isCut } = await this.ask(window, 'window-diff', { repo, scope });
+        return { repo, scope, title: line(title, 500), files: listOf(files).map(readFile), ...(isCut === true ? { isCut } : {}) };
     }
 
     async patch(window: string, repo: string, scope: DiffScope, path: string): Promise<string> {
-        const { text, isCut } = await this.ask(window, 'window-patch', { repo, scope, path });
-        return isCut === true ? `${textOf(text)}\n@@ ${t.devices.patchCut} @@` : textOf(text);
+        const { text, isCut } = await this.inTurn(() => this.ask(window, 'window-patch', { repo, scope, path }));
+        return isCut === true ? `${textOf(text)}\n@@ -0,0 +0,0 @@ ${t.devices.patchCut}` : textOf(text);
     }
 
     async commits(window: string, repo: string, wanted: number): Promise<CommitList> {
@@ -76,6 +80,18 @@ export class RemoteWork {
     async step(window: string, step: string): Promise<StepDetail> {
         const { input, output } = await this.ask(window, 'window-step', { step });
         return { input: textOf(input), output: textOf(output) };
+    }
+
+    private async inTurn<T>(work: () => Promise<T>): Promise<T> {
+        if (this.loading >= PATCHES_AT_ONCE) await new Promise<void>((resolve) => this.queue.push(resolve));
+        else this.loading++;
+        try {
+            return await work();
+        } finally {
+            const next = this.queue.shift();
+            if (next) next();
+            else this.loading--;
+        }
     }
 
     private async ask(key: string, name: string, body: Fields = {}): Promise<Fields> {
