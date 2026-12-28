@@ -44,7 +44,7 @@ import type { MadeWorktree, WorktreeWish } from '../../shared/project.ts';
 import { addWorktree, createWorktree, removeWorktree, slug } from '../projects/worktrees.ts';
 import { SystemReader } from '../system/system.ts';
 import { RESUME_FILE, resumeInTurn, takeResumeList } from '../claude/resume.ts';
-import { Terminals } from '../claude/terminals.ts';
+import { Terminals, type SizeListener } from '../claude/terminals.ts';
 import { CleanupDesk } from './CleanupDesk.ts';
 import { PreviewPages } from './PreviewPages.ts';
 import { PushDesk } from './PushDesk.ts';
@@ -73,6 +73,7 @@ interface HubEvents {
     onDetail: (detail: SessionDetail) => void;
     onData: (id: string, data: string) => void;
     onExit: (id: string) => void;
+    onSize: SizeListener;
     /** A session has finished or is asking something while nobody is looking at it. */
     onAttention: (session: SessionSummary) => void;
     /** Claude is showing a page. */
@@ -97,7 +98,7 @@ const UNSEEN_COLUMNS = 150;
 const UNSEEN_ROWS = 45;
 
 function startSnapshot(settings: Settings, speech: Speech): Snapshot {
-    return { sessions: [], remotes: [], orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
+    return { sessions: [], remotes: [], operators: [], orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
 }
 
 export function hasTranscript(folder: string, sessionId: string): boolean {
@@ -254,6 +255,7 @@ export class Hub {
             {
                 onData: events.onData,
                 onExit: events.onExit,
+                onSize: events.onSize,
                 onChange: () => {
                     this.store.saveTerminals(this.terminals.saved());
                     this.sessions.refresh();
@@ -348,7 +350,7 @@ export class Hub {
     }
 
     /** What the connection to the other devices contributes. */
-    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders'>>): void {
+    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders' | 'operators'>>): void {
         this.publish(part);
     }
 

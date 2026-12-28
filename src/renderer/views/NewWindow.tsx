@@ -35,7 +35,7 @@ export function NewWindow() {
                 { ...fresh, title: t.panels.secondSession(name), note: t.panels.worksInTheSameFolder },
             ];
         };
-        const elsewhere = (devices ?? []).filter((device) => device.state === 'connected' && device.facts?.mayWork).flatMap((device) => (device.facts?.projects ?? []).map((project): PickerItem => ({ key: `${device.id}/${project.path}`, group: t.devices.newOn(device.name), title: project.name, note: project.path, search: `${project.name} ${project.path} ${device.name}`, choose: () => void startRemote(device.id, project.path) })));
+        const elsewhere = (devices ?? []).filter((device) => device.state === 'connected' && (device.facts?.mayWork || device.facts?.mayOperate)).flatMap((device) => (device.facts?.projects ?? []).map((project): PickerItem => ({ key: `${device.id}/${project.path}`, group: t.devices.newOn(device.name), title: project.name, note: project.path, search: `${project.name} ${project.path} ${device.name}`, choose: () => void startRemote(device.id, project.path) })));
         return [first, ...others.sort((a, b) => (recent.get(b.path) ?? 0) - (recent.get(a.path) ?? 0)).flatMap(itemsFor), ...(kind === 'claude' ? elsewhere : [])];
     }, [projects, sessions, terminals, home, settings, kind, devices]);
     const other = async () => {

@@ -77,7 +77,7 @@ export class MasterDevices {
         return projects.length > 0 ? `  Projects: ${projects.slice(0, SHOWN_PROJECTS).map((project) => this.project(project)).join('; ')}` : '';
     }
 
-    private abilities(facts: Omit<DeviceFacts, 'mayWork'> | undefined): string {
+    private abilities(facts: Omit<DeviceFacts, 'mayWork' | 'mayOperate'> | undefined): string {
         if (!facts) return 'It has not told anything about itself yet.';
         return [facts.unreal.length > 0 ? `Unreal Engine ${facts.unreal.join(', ')}.` : 'No Unreal Engine found.', facts.hasSimulator ? 'iOS simulator available.' : 'No iOS simulator.', ASKING[facts.asking]].join(' ');
     }

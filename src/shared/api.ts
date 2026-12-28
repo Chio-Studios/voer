@@ -8,6 +8,7 @@ import type { BoardColumn, BoardPlace, BoardWish, GitHubDetail, GitHubIssue, Git
 import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
 import type { SetupCheck } from './setup.ts';
+import type { TerminalSize } from './terminal.ts';
 import type { ScreenSize, SimulatorApp, SimulatorInput } from './simulator.ts';
 import type { CleanupItem } from './system.ts';
 import type { BlockResult, DockerState, EvdinaData, StatusPage, Weather } from './widgets.ts';
@@ -232,6 +233,12 @@ export interface Requests {
     /** Sends a prompt to a session of another device. That device decides. */
     sendRemote: (key: string, text: string) => OrderAnswer;
     startRemote: (deviceId: string, project: string, text: string) => OrderAnswer;
+    /** Whether this device may operate this computer. Off ends it at once. */
+    allowOperating: (id: string, isAllowed: boolean) => void;
+    /** A terminal of another device is no longer visible here. */
+    leaveTerminal: (terminalId: string) => void;
+    /** Copies a file to the device of this terminal. The answer is its path there. */
+    sendFile: (terminalId: string, name: string, data: ArrayBuffer) => { path: string; system: System };
 }
 
 export type RequestName = keyof Requests;
@@ -239,7 +246,12 @@ export type RequestName = keyof Requests;
 export interface Events {
     snapshot: Partial<Snapshot>;
     detail: SessionDetail;
-    terminalData: { id: string; data: string };
+    /** `isReplay`: drawn once more, its queries have been answered long ago. */
+    terminalData: { id: string; data: string; isReplay?: boolean };
+    /** An empty screen before everything is drawn again. `windowsBuild` is 0 on a Mac. */
+    terminalReset: { id: string; windowsBuild: number };
+    /** `isForeign`: another device determines it. */
+    terminalSize: TerminalSize & { id: string; isForeign: boolean };
     terminalExit: { id: string };
     simulatorFrame: { udid: string; data: Uint8Array };
     /** A shortcut of the app that was pressed in the preview. */

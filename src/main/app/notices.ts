@@ -75,6 +75,13 @@ export class Notices {
         send(heading, words, () => this.windows.show());
     }
 
+    /** Always both: with this someone can do everything here. */
+    visit(deviceName: string, title: string): void {
+        const [heading, words] = [t.devices.visit(deviceName), t.devices.visitNote(title)];
+        this.windows.emit('warning', `${heading}: ${words}`);
+        send(heading, words, () => this.windows.show());
+    }
+
     newVersion(version: string): void {
         send(t.app.newVersionIsThere(version), t.app.newVersionNote, () => this.windows.show());
     }

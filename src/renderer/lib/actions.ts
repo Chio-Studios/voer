@@ -168,3 +168,10 @@ export async function closeTerminal(id: string): Promise<void> {
     const stillOpen = new Set(getState().data.terminals.map((terminal) => terminal.id));
     setState({ shells: getState().shells.filter((claudeId) => claudeId !== id && stillOpen.has(claudeId)) });
 }
+
+/** The same place under another name, so there is no way back to the old one. */
+export function replaceView(old: View, next: View): void {
+    const { view, beside } = getState();
+    const isOld = (entry: View | null) => entry?.kind === old.kind && entry.id === old.id;
+    setState({ ...(isOld(view) ? { view: next } : {}), ...(isOld(beside) ? { beside: next } : {}) });
+}

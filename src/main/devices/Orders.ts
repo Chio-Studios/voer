@@ -46,6 +46,7 @@ const readFacts = (body: Fields): DeviceFacts => ({
     asking: ASKING.find((known) => known === body.asking) ?? 'unknown',
     projects: readProjects(body.projects),
     mayWork: body.mayWork === true,
+    mayOperate: body.mayOperate === true,
 });
 
 function readAnswer(body: Fields): OrderAnswer {
@@ -94,13 +95,13 @@ export class Orders {
     }
 
     /** What this computer can do and which projects it has. */
-    ownFacts(): Omit<DeviceFacts, 'mayWork'> {
+    ownFacts(): Omit<DeviceFacts, 'mayWork' | 'mayOperate'> {
         const projects = this.access.projects().slice(0, MOST_PROJECTS).map(({ path, name, github, branch }): SharedProject => ({ path, name, github, branch, isUnreal: this.access.isUnreal(path) }));
         return { ...this.access.abilities(), projects };
     }
 
     private tellFacts(link: Link): void {
-        const facts: DeviceFacts = { ...this.ownFacts(), mayWork: this.devices.mayWork(link.id) };
+        const facts: DeviceFacts = { ...this.ownFacts(), mayWork: this.devices.mayWork(link.id), mayOperate: this.devices.mayOperate(link.id) };
         const text = JSON.stringify(facts);
         if (this.told.get(link) === text) return;
         this.told.set(link, text);

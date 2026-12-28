@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { relayPromptIn, relayRequest, Relays } from '../src/main/claude/relay.ts';
-import { isTyping } from '../src/main/claude/terminals.ts';
+import { isTyping } from '../src/shared/terminal.ts';
 import { builtInRelay, type Relay } from '../src/shared/relay.ts';
 import type { BackgroundShell, ChatMessage, OpenTerminal, SessionSummary } from '../src/shared/types.ts';
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { TLSSocket } from 'node:tls';
 import type { ClaudeAsking, Device, DeviceFacts, DevicesState, DeviceTest, Pairing, PairingEnd } from '../../shared/devices.ts';
 import { MAX_DEVICE_NAME } from '../../shared/devices.ts';
-import { system } from '../../shared/platform.ts';
+import { system, type System } from '../../shared/platform.ts';
 import { t } from '../../texts/index.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
 import type { Identity } from './certificate.ts';
@@ -128,6 +128,22 @@ export class Devices {
         this.publish();
     }
 
+    mayOperate(id: string): boolean {
+        const device = this.store.find(id);
+        return device?.mayOperate === true && !device.isEnded;
+    }
+
+    allowOperating(id: string, isAllowed: boolean): void {
+        const device = this.store.find(id);
+        if (!device) return;
+        this.store.put({ ...device, mayOperate: isAllowed });
+        this.publish();
+    }
+
+    systemOf(id: string): System | undefined {
+        return this.store.find(id)?.system;
+    }
+
     keepFacts(id: string, facts: DeviceFacts): void {
         this.facts.set(id, facts);
         this.publish();
@@ -147,9 +163,9 @@ export class Devices {
         };
     }
 
-    private describe({ id, name, system, lastSeenAt, address, port, isEnded, mayWork }: PairedDevice): Device {
+    private describe({ id, name, system, lastSeenAt, address, port, isEnded, mayWork, mayOperate }: PairedDevice): Device {
         const state = this.links.has(id) ? 'connected' : isEnded ? 'ended' : this.different.has(id) ? 'differs' : 'away';
-        return { id, name, system, state, lastSeenAt, address: address && placeText({ host: address, port }), mayWork: mayWork === true, ...(this.facts.has(id) ? { facts: this.facts.get(id) } : {}) };
+        return { id, name, system, state, lastSeenAt, address: address && placeText({ host: address, port }), mayWork: mayWork === true, mayOperate: mayOperate === true, ...(this.facts.has(id) ? { facts: this.facts.get(id) } : {}) };
     }
 
     start(): Promise<void> {

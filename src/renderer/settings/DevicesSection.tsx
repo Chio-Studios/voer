@@ -20,7 +20,7 @@ function stateText({ state, lastSeenAt }: Device): string {
 
 function factsText({ facts }: Device): string {
     if (!facts) return '';
-    return [facts.unreal.length > 0 && t.devices.unreal(facts.unreal.join(', ')), facts.hasSimulator && t.devices.simulator, t.devices.projectCount(facts.projects.length), facts.mayWork && t.devices.acceptsHere].filter(Boolean).join(', ');
+    return [facts.unreal.length > 0 && t.devices.unreal(facts.unreal.join(', ')), facts.hasSimulator && t.devices.simulator, t.devices.projectCount(facts.projects.length), facts.mayWork && t.devices.acceptsHere, facts.mayOperate && t.devices.mayOperateThere].filter(Boolean).join(', ');
 }
 
 /** Says plainly how freely Claude works here, because that is what the other device gets. */
@@ -38,6 +38,10 @@ function WorkSwitch({ device, asking }: { device: Device; asking: ClaudeAsking }
             onChange={(isAllowed) => void attempt(() => api.request('allowDevice', device.id, isAllowed))}
         />
     );
+}
+
+function OperateSwitch({ device }: { device: Device }) {
+    return <Switch title={t.devices.mayOperate(device.name)} note={t.devices.mayOperateNote(device.name)} isOn={device.mayOperate} onChange={(isAllowed) => void attempt(() => api.request('allowOperating', device.id, isAllowed))} />;
 }
 
 const SHOWN_ORDERS = 30;
@@ -98,6 +102,7 @@ function DeviceRow({ device, asking }: { device: Device; asking: ClaudeAsking })
             </Button>
             <ConfirmButton icon="trash" label={t.devices.unpair} question={t.devices.unpairSure} onConfirm={() => void attempt(() => api.request('unpairDevice', device.id))} />
             {device.state !== 'ended' && <WorkSwitch device={device} asking={asking} />}
+            {device.state !== 'ended' && <OperateSwitch device={device} />}
         </li>
     );
 }

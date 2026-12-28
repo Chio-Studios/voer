@@ -2,6 +2,10 @@
 
 What is new in each version. The section of a version becomes the text of its release, and the app shows it before and after the update.
 
+## 0.3.0
+
+- **Operate your other device:** once you allow it there, a session of the other device opens as a real window: type, press Esc, answer questions of Claude, use `/` commands and the plain terminal. Pictures and files you paste or drop are copied across. A switch of its own for each device, off until you turn it on. The device that is operated shows which window is open and can end it at once
+
 ## 0.2.0
 
 - **Your own devices:** two computers in the same local network can be paired in the settings under “Devices”. They stay connected, find each other again after sleep or a restart, and you can test both directions. Off until you turn it on

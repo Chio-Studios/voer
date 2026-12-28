@@ -18,6 +18,8 @@ export interface Device {
     address: string;
     /** It may give tasks to Claude on this computer. */
     mayWork: boolean;
+    /** It may operate this computer: type into terminals, put files here and whatever comes with a window. */
+    mayOperate: boolean;
     /** What it has told about itself, missing before the first connection. */
     facts?: DeviceFacts;
 }
@@ -68,6 +70,16 @@ export interface SharedSession extends Pick<SessionSummary, 'id' | 'title' | 'st
     workers: number;
     /** How full the context is in percent, missing until it is known. */
     context?: number;
+    /** Its window in Vör over there. Missing if it runs in another terminal, or with an older version. */
+    window?: SharedWindow;
+}
+
+export interface SharedWindow {
+    /** Stays the same after `/clear`, unlike the session. */
+    id: string;
+    isRunning: boolean;
+    /** The plain terminal inside of it. */
+    isShellRunning: boolean;
 }
 
 export interface RemoteSession extends SharedSession {
@@ -80,6 +92,21 @@ export interface RemoteSession extends SharedSession {
 }
 
 export const remoteKey = (deviceId: string, sessionId: string) => `${deviceId}/${sessionId}`;
+
+/** What of a window over there is shown: Claude Code or the plain terminal. */
+export type WindowPart = 'claude' | 'shell';
+/** Names a terminal on another device. Own ones never contain a slash. */
+export const remoteTerminal = (deviceId: string, window: string, part: WindowPart) => `${deviceId}/${window}/${part}`;
+export const isRemoteTerminal = (id: string) => id.includes('/');
+
+/** Another device has a window of this computer open and may type there. */
+export interface Operator {
+    terminalId: string;
+    deviceId: string;
+    deviceName: string;
+}
+
+export const MOST_FILE_SIZE = 50_000_000;
 
 export interface SharedProject {
     path: string;
@@ -98,6 +125,8 @@ export interface DeviceFacts {
     asking: ClaudeAsking['how'];
     /** This computer may give tasks to Claude over there. */
     mayWork: boolean;
+    /** This computer may operate that one. */
+    mayOperate: boolean;
 }
 
 /** Why a device has not taken a task. `unsure`: the connection broke before the answer came. */

@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, dialog, ipcMain, Menu, powerMonitor, type BrowserWindow } from 'electron';
 import { readAppInfo } from './app/bundle.ts';
@@ -24,6 +25,10 @@ import { MasterDevices } from './devices/MasterDevices.ts';
 import { Outbox } from './devices/Outbox.ts';
 import { OrderLog } from './devices/order-log.ts';
 import { Orders } from './devices/Orders.ts';
+import { Inbox } from './devices/Inbox.ts';
+import { Operators } from './devices/Operators.ts';
+import { RemoteTerminals } from './devices/RemoteTerminals.ts';
+import { HERE } from './claude/SizeKeeper.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
 import { deviceVault } from './devices/vault.ts';
 import { claudeAsking } from './claude/asking.ts';
@@ -45,6 +50,7 @@ const info = readAppInfo(app.getPath('exe'), app.getAppPath(), currentPath);
 
 /** Short enough that the report is there as soon as someone comes back. */
 const AWAY_EVERY = 2000;
+const INBOX_CLEANED = 6 * 3_600_000;
 
 let isEnding = false;
 
@@ -94,6 +100,7 @@ function start(): void {
     const notices = new Notices(windows);
     let shared: SharedSessions | undefined;
     let orders: Orders | undefined;
+    let operators: Operators | undefined;
     const hub: Hub = new Hub(
         data,
         {
@@ -102,12 +109,22 @@ function start(): void {
                 if (part.statuses) notices.limit(hub.snapshot());
                 if (part.speech) Menu.setApplicationMenu(menu());
                 if (part.sessions) notices.countWaiting(part.sessions);
-                if (part.sessions || part.statuses || part.projects) shared?.changed();
+                if (part.sessions || part.statuses || part.projects || part.terminals) shared?.changed();
                 if (part.projects || part.simulators) orders?.changed();
             },
             onDetail: (detail) => windows.emit('detail', detail),
-            onData: (id, output) => windows.emit('terminalData', { id, data: output }),
-            onExit: (id) => windows.emit('terminalExit', { id }),
+            onData: (id, output) => {
+                windows.emit('terminalData', { id, data: output });
+                operators?.output(id);
+            },
+            onExit: (id) => {
+                windows.emit('terminalExit', { id });
+                operators?.ended(id);
+            },
+            onSize: (id, size, owns) => {
+                windows.emit('terminalSize', { id, ...size, isForeign: !owns(HERE) });
+                operators?.sized(id, size);
+            },
             onAttention: (session) => notices.attention(session),
             onPage: (page) => windows.emit('page', page),
             onNewIssues: (issues) => notices.newIssues(issues),
@@ -134,6 +151,7 @@ function start(): void {
         windows.emit('devices', state);
         shared?.publish();
         orders?.changed();
+        operators?.changed();
     } });
     shared = new SharedSessions(devices, {
         state: () => hub.snapshot(),
@@ -154,21 +172,35 @@ function start(): void {
         touchedAt: (terminalId) => hub.terminals.touchedAt(terminalId),
         onDone: (orderId, outcome) => log.settle(orderId, outcome),
     });
+    const startIn = (project: string) => {
+        const terminal = hub.terminals.create('claude', project, { project });
+        hub.wake(terminal);
+        return terminal;
+    };
     orders = new Orders(devices, log, outbox, {
         sessions: () => hub.snapshot().sessions,
         terminals: () => hub.terminals.list(),
         projects: () => hub.snapshot().projects,
         hasInput: (terminalId) => hub.terminals.hasInput(terminalId),
         wake: (terminal) => hub.wake(terminal),
-        start: (project) => {
-            const terminal = hub.terminals.create('claude', project, { project });
-            hub.wake(terminal);
-            return terminal;
-        },
+        start: startIn,
         abilities: () => ({ unreal: unrealVersions(), hasSimulator: hub.snapshot().simulators.length > 0, asking: claudeAsking(hub.store.settings.claudeArgs).how }),
         isUnreal: isUnrealProject,
         onOrder: (order) => notices.order(order),
     });
+    const inbox = new Inbox(join(tmpdir(), 'voer', 'from-devices'));
+    inbox.clean();
+    setInterval(() => inbox.clean(), INBOX_CLEANED).unref();
+    operators = new Operators(devices, {
+        sessions: () => hub.snapshot().sessions,
+        projects: () => hub.snapshot().projects,
+        terminals: hub.terminals,
+        startIn,
+        inbox,
+        onChange: (list) => hub.setShared({ operators: list }),
+        onVisit: (deviceName, title) => notices.visit(deviceName, title),
+    });
+    const remoteTerminals = new RemoteTerminals(devices, (name, payload) => windows.emit(name, payload));
     hub.elsewhere = new MasterDevices(devices, shared, orders);
     powerMonitor.on('resume', () => devices.wake());
     const camera = new Camera();
@@ -213,7 +245,7 @@ function start(): void {
     app.on('quit', () => noteQuit('quit'));
     // macOS shows an app as open as long as anything it started is alive. So it goes last.
     finishBeforeQuit(app, finish);
-    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();

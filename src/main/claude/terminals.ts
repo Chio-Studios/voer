@@ -10,6 +10,9 @@ import { platform } from '../platform/index.ts';
 import { system } from '../../shared/platform.ts';
 import { plainOutput } from './background.ts';
 import type { LiveSession } from './live-sessions.ts';
+import { isTyping, withoutAnswers, type TerminalSize } from '../../shared/terminal.ts';
+import { OutputLog } from './OutputLog.ts';
+import { HERE, SizeKeeper } from './SizeKeeper.ts';
 import { locale, SpokenError, t } from '../../texts/index.ts';
 
 /** How a window is stored on disk: including text still waiting for its input. */
@@ -19,7 +22,12 @@ interface Entry {
     info: OpenTerminal;
     pty?: IPty;
     /** The latest output, so that a reloaded window is not empty. */
-    output: string;
+    output: OutputLog;
+    sizes: SizeKeeper;
+    /** What the running program was told last. */
+    size?: TerminalSize;
+    /** Whose size it was when everyone was told last. */
+    toldOwner?: string | undefined;
     /** Text that goes into the input as soon as Claude Code is ready. */
     draft?: string;
     /** Send the text right afterwards. */
@@ -43,13 +51,16 @@ interface Entry {
     command?: string;
 }
 
+export type SizeListener = (id: string, size: TerminalSize, owns: (viewer: string) => boolean) => void;
+
 interface Listeners {
     onData: (id: string, data: string) => void;
     onExit: (id: string) => void;
     onChange: () => void;
+    /** `owner` is whose size it is, see `SizeKeeper`. */
+    onSize?: SizeListener;
 }
 
-const MAX_OUTPUT = 400_000;
 const DRAFT_DELAY = 900;
 /** How long Claude Code gets to answer an Esc. */
 const ESCAPE_TAKES = 1200;
@@ -85,9 +96,6 @@ export function asPaste(text: string): string {
 /** The words are drawn individually, with jumps in between. */
 export const saysCancelled = (output: string) => plainOutput(output).replace(/[^a-z]/gi, '').toLowerCase().includes('wakeupcancelled');
 
-/** What xterm reports by itself is not typing: focus, mouse and answers to queries from Claude Code. */
-export const isTyping = (data: string) => data.replace(/\x1b[\]P_][\s\S]*?(?:\x07|\x1b\\)|\x1b\[(?:[IO]|<[\d;]*[Mm]|[?>][\d;]*[a-z$]+|[\d;]*[Rnct])/g, '') !== '';
-
 /** The letter for “yes”, in the language of Windows: `Terminate batch job (Y/N)?`, `Batchvorgang abbrechen (J/N)?`. */
 export const stopAnswer = (output: string): string | undefined => /\(([a-z])\/[a-z]\)\?\s*$/i.exec(plainOutput(output))?.[1];
 
@@ -103,7 +111,7 @@ export class Terminals {
         this.hasTranscript = hasTranscript;
         this.claudeArgs = claudeArgs;
         this.statusNow = statusNow;
-        for (const { draft, ...info } of saved) this.entries.set(info.id, { info: { ...info, running: false }, output: '', ...(draft ? { draft } : {}) });
+        for (const { draft, ...info } of saved) this.entries.set(info.id, { info: { ...info, running: false }, output: new OutputLog(), sizes: new SizeKeeper(), ...(draft ? { draft } : {}) });
     }
 
     list(): OpenTerminal[] {
@@ -129,7 +137,7 @@ export class Terminals {
         const info: OpenTerminal = { id: randomUUID(), kind, cwd: existsSync(cwd) ? cwd : homedir(), title: title ?? projectName(cwd).name, running: false, ...(project ? { project } : {}), ...(role ? { role } : {}), ...(belongsTo ? { belongsTo } : {}), ...(kind === 'claude' ? { sessionId: sessionId ?? randomUUID() } : {}) };
         // The note is only in the input and does not get sent, the person simply keeps writing behind it.
         const draft = wanted ?? (kind === 'claude' && project && project !== info.cwd && !sessionId ? t.sessions.project(relative(info.cwd, project) || project) : '');
-        this.entries.set(info.id, { info, output: '', ...(draft ? { draft } : {}), ...(isDraftSent ? { isDraftSent } : {}), ...(command ? { command } : {}) });
+        this.entries.set(info.id, { info, output: new OutputLog(), sizes: new SizeKeeper(), ...(draft ? { draft } : {}), ...(isDraftSent ? { isDraftSent } : {}), ...(command ? { command } : {}) });
         this.listeners.onChange();
         return info;
     }
@@ -166,20 +174,20 @@ export class Terminals {
         return this.entries.get(id)?.pty?.pid;
     }
 
-    /** Starts the terminal if it is not running yet and returns the output so far. */
-    start(id: string, cols: number, rows: number): string {
+    /** Starts the terminal if it is not running yet and returns the output so far. Without a viewer nobody looks at it yet. */
+    start(id: string, cols: number, rows: number, viewer?: string): string {
         const entry = this.entries.get(id);
         if (!entry) return '';
-        if (entry.pty) {
-            this.resize(id, cols, rows);
-            return entry.output;
-        }
+        if (viewer !== undefined) this.resize(id, cols, rows, viewer);
+        if (entry.pty) return entry.output.whole();
+        if (viewer !== undefined) entry.sizes.typed(viewer);
+        entry.size = entry.sizes.size ?? { cols, rows };
         const { kind, cwd, sessionId } = entry.info;
         const claude = sessionId && this.hasTranscript(sessionId) ? ['--resume', sessionId] : ['--session-id', sessionId ?? randomUUID()];
         const { file, args } = kind === 'claude' ? platform.shell.claude([...claude, ...this.claudeArgs(id)]) : platform.shell.open();
-        const pty = spawn(file, args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), cols, rows, env: environment(), ...CONSOLE() });
+        const pty = spawn(file, args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), ...entry.size, env: environment(), ...CONSOLE() });
         entry.pty = pty;
-        entry.output = '';
+        entry.output.clear();
         entry.isReady = false;
         entry.startedAt = Date.now();
         entry.hasReported = false;
@@ -187,8 +195,9 @@ export class Terminals {
         entry.enteredAt = 0;
         entry.status = '';
         entry.info = { ...entry.info, running: true };
+        this.tellSize(id, entry, entry.size);
         pty.onData((data) => {
-            entry.output = (entry.output + data).slice(-MAX_OUTPUT);
+            entry.output.add(data);
             this.listeners.onData(id, data);
         });
         pty.onExit(() => {
@@ -211,16 +220,23 @@ export class Terminals {
     }
 
     tail(id: string, length: number): string {
-        return this.entries.get(id)?.output.slice(-length) ?? '';
+        return this.entries.get(id)?.output.tail(length) ?? '';
     }
 
-    write(id: string, data: string): void {
+    outputOf(id: string): OutputLog | undefined {
+        return this.entries.get(id)?.output;
+    }
+
+    write(id: string, data: string, viewer = HERE): void {
         const entry = this.entries.get(id);
-        if (entry && isTyping(data)) {
+        if (!entry) return;
+        if (isTyping(data)) {
             entry.touchedAt = Date.now();
             this.noteInput(entry, data);
+            entry.sizes.typed(viewer);
+            this.applySize(id, entry);
         }
-        entry?.pty?.write(data);
+        entry.pty?.write(entry.sizes.owns(viewer) ? data : withoutAnswers(data));
     }
 
     /** An answer to a question of Claude Code does not land in the input. Asked right now, the last round may be a second old. */
@@ -275,14 +291,48 @@ export class Terminals {
         return this.entries.get(id)?.touchedAt ?? 0;
     }
 
-    resize(id: string, cols: number, rows: number): void {
-        const pty = this.entries.get(id)?.pty;
-        if (cols < 2 || rows < 2 || !pty) return;
+    resize(id: string, cols: number, rows: number, viewer = HERE): void {
+        const entry = this.entries.get(id);
+        if (cols < 2 || rows < 2 || !entry) return;
+        entry.sizes.want(viewer, { cols, rows });
+        this.applySize(id, entry);
+        // Whoever has just asked for another size has to learn that it stays as it is.
+        if (entry.size && !entry.sizes.owns(viewer)) this.tellSize(id, entry, entry.size);
+    }
+
+    /** This device no longer looks at it. */
+    leave(id: string, viewer: string): void {
+        const entry = this.entries.get(id);
+        if (!entry) return;
+        entry.sizes.leave(viewer);
+        this.applySize(id, entry);
+    }
+
+    private applySize(id: string, entry: Entry): void {
+        const { pty, size, sizes } = entry;
+        const next = sizes.size;
+        if (!pty || !next) return;
+        const isSame = size?.cols === next.cols && size.rows === next.rows;
         try {
-            pty.resize(cols, rows);
+            if (!isSame) pty.resize(next.cols, next.rows);
         } catch {
             // On Windows a program that has just ended refuses, its end is reported right after.
         }
+        entry.size = next;
+        if (!isSame || entry.toldOwner !== sizes.owner) this.tellSize(id, entry, next);
+    }
+
+    private tellSize(id: string, entry: Entry, size: TerminalSize): void {
+        entry.toldOwner = entry.sizes.owner;
+        this.listeners.onSize?.(id, size, (viewer) => entry.sizes.owns(viewer));
+    }
+
+    sizeOf(id: string): TerminalSize | undefined {
+        return this.entries.get(id)?.size;
+    }
+
+    owns(id: string, viewer: string): boolean {
+        return this.entries.get(id)?.sizes.owns(viewer) !== false;
     }
 
     insert(id: string, text: string): boolean {

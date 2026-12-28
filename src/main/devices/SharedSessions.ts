@@ -69,8 +69,16 @@ export function sessionsToShare({ sessions, terminals, projects, statuses, setti
                 github: project?.github ?? '',
                 workers: sessions.filter((entry) => entry.lead === id && entry.state === 'busy').length,
                 ...(context === undefined ? {} : { context }),
+                ...(terminal ? { window: { id: terminal.id, isRunning: terminal.running, isShellRunning: terminals.some((entry) => entry.belongsTo === terminal.id && entry.running) } } : {}),
             };
         });
+}
+
+const ID = /^[\w-]{1,80}$/;
+
+function readWindow(value: unknown): Pick<SharedSession, 'window'> {
+    if (!isFields(value) || !ID.test(textOf(value.id))) return {};
+    return { window: { id: textOf(value.id), isRunning: value.isRunning === true, isShellRunning: value.isShellRunning === true } };
 }
 
 function readMix(value: unknown): ToolMix {
@@ -85,10 +93,10 @@ export function readShared(value: unknown): SharedSession[] {
     return value.slice(0, MOST_SESSIONS).filter(isFields).flatMap((entry): SharedSession[] => {
         const id = textOf(entry.id);
         const state = STATES.find((known) => known === entry.state);
-        if (!/^[\w-]{1,80}$/.test(id) || !state || seen.has(id)) return [];
+        if (!ID.test(id) || !state || seen.has(id)) return [];
         seen.add(id);
         const topTools = Array.isArray(entry.topTools) ? entry.topTools.slice(0, 3).flatMap((tool): [string, number][] => (Array.isArray(tool) ? [[line(tool[0], 60), amount(tool[1])]] : [])) : [];
-        return [{ id, state, title: line(entry.title, 200), startedAt: moment(entry.startedAt), updatedAt: moment(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }) }];
+        return [{ id, state, title: line(entry.title, 200), startedAt: moment(entry.startedAt), updatedAt: moment(entry.updatedAt), toolCount: amount(entry.toolCount), messageCount: amount(entry.messageCount), mix: readMix(entry.mix), topTools, lastText: short(entry.lastText, 400), lastStep: line(entry.lastStep, 200), project: line(entry.project, 200), folder: line(entry.folder, 1000), github: /^[\w.-]+\/[\w.-]+$/.test(textOf(entry.github)) ? textOf(entry.github) : '', workers: amount(entry.workers), ...(entry.context === undefined ? {} : { context: Math.min(100, amount(entry.context)) }), ...readWindow(entry.window) }];
     });
 }
 

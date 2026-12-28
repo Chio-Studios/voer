@@ -1,12 +1,13 @@
 import type { Requests } from '../../shared/api.ts';
 import type { Devices } from './Devices.ts';
 import type { Orders } from './Orders.ts';
+import type { RemoteTerminals } from './RemoteTerminals.ts';
 import type { SharedSessions } from './SharedSessions.ts';
 
-type DeviceRequests = 'devicesState' | 'switchDevices' | 'renameDevice' | 'openPairing' | 'pairDevice' | 'confirmPairing' | 'cancelPairing' | 'testDevice' | 'unpairDevice' | 'watchRemote' | 'allowDevice' | 'sendRemote' | 'startRemote';
+type DeviceRequests = 'devicesState' | 'switchDevices' | 'renameDevice' | 'openPairing' | 'pairDevice' | 'confirmPairing' | 'cancelPairing' | 'testDevice' | 'unpairDevice' | 'watchRemote' | 'allowDevice' | 'sendRemote' | 'startRemote' | 'allowOperating' | 'leaveTerminal' | 'sendFile';
 type Handlers = { [K in DeviceRequests]: (...args: Parameters<Requests[K]>) => ReturnType<Requests[K]> | Promise<ReturnType<Requests[K]>> };
 
-export const deviceHandlers = (devices: Devices, shared: SharedSessions, orders: Orders): Handlers => ({
+export const deviceHandlers = (devices: Devices, shared: SharedSessions, orders: Orders, terminals: RemoteTerminals): Handlers => ({
     devicesState: () => devices.state(),
     switchDevices: (isOn) => devices.switch(isOn === true),
     renameDevice: (name) => devices.rename(String(name)),
@@ -22,5 +23,12 @@ export const deviceHandlers = (devices: Devices, shared: SharedSessions, orders:
         const [deviceId = '', session = ''] = String(key).split('/');
         return orders.sendTo(deviceId, session, String(text));
     },
-    startRemote: (deviceId, project, text) => orders.startOn(String(deviceId), String(project), String(text)),
+    startRemote: (deviceId, project, text) => {
+        const facts = devices.facts.get(String(deviceId));
+        // Whoever only operates begins with an empty window, everything else is a task.
+        return !text && facts?.mayOperate && !facts.mayWork ? terminals.start(String(deviceId), String(project)) : orders.startOn(String(deviceId), String(project), String(text));
+    },
+    allowOperating: (id, isAllowed) => devices.allowOperating(String(id), isAllowed === true),
+    leaveTerminal: (id) => terminals.leave(String(id)),
+    sendFile: (id, name, data) => terminals.sendFile(String(id), String(name), new Uint8Array(data)),
 });
