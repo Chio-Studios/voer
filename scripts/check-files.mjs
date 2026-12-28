@@ -49,6 +49,12 @@ await runChecks(80_000, async () => {
     const isChosen = (path) => `[...document.querySelectorAll('.plan-rows li')].find((row) => row.textContent.includes('${path}')).querySelector('input')`;
     check('only new, harmless ones are chosen', await here.run(`${isChosen('testing.md')}.checked && !${isChosen('naming.md')}.checked && !${isChosen('SKILL.md')}.checked`));
     await here.run(`${isChosen('naming.md')}.click(); ${isChosen('SKILL.md')}.click(); document.querySelector('.withheld').open = true`);
+    const all = `document.querySelector('.plan-rows li')`;
+    check('the tick for several says which files it means', await here.run(`${all}.textContent.trim() === '2 Dateien auf einmal, 1 weitere nur einzeln (steuert Claude oder lässt sich ausführen)'`), await here.run(`${all}.textContent`));
+    await here.run(`${all}.querySelector('input').click()`);
+    check('and leaves alone what was ticked one by one', await here.until(`!${isChosen('naming.md')}.checked && !${isChosen('testing.md')}.checked && ${isChosen('SKILL.md')}.checked`));
+    await here.run(`${all}.querySelector('input').click()`);
+    await here.until(`${isChosen('naming.md')}.checked`);
     check('keys are named and stay', await here.until(`/\\.env/.test(document.querySelector('.withheld').innerText)`));
     await here.picture('f2-plan');
     await here.run(`${button('.files-between', 'schicken')}.click()`);

@@ -52,6 +52,7 @@ export const shares = {
     steering: 'steuert Claude oder lässt sich ausführen',
     held: (amount: string | number) => `Bleibt, wo es ist: ${amount}`,
     reasons: { secret: 'Schlüssel oder Zugang', private: 'privat', excluded: 'nicht freigegeben', large: 'zu groß', link: 'Verknüpfung', unreadable: 'nicht lesbar', many: 'zu viele' },
+    chooseAll: (easy: string | number, single: string | number) => (Number(single) === 0 ? `Alle ${easy} Dateien` : `${easy} Dateien auf einmal, ${single} weitere nur einzeln (${Number(single) === 1 ? 'steuert Claude oder lässt' : 'steuern Claude oder lassen'} sich ausführen)`),
     nothingToDo: 'Alles ist schon gleich.',
     sendNow: (amount: string | number, device: string | number) => `${amount} an ${device} schicken`,
     fetchNow: (amount: string | number) => `${amount} holen und ansehen`,
