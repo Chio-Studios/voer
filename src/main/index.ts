@@ -8,8 +8,9 @@ import { connect } from './app/handlers.ts';
 import { applyMoves, currentPath, knownMoves, loadMoves } from './app/moves.ts';
 import { endLeftovers } from './app/leftovers.ts';
 import { Notices } from './app/notices.ts';
+import { finishBeforeQuit } from './app/last-quit.ts';
 import { noteQuit, openQuitLog } from './app/quit-log.ts';
-import { noteRunning, noteStaying, quitWish, waitForEnd } from './app/quit-request.ts';
+import { isLeaving, noteRunning, noteStaying, quitWish, waitForEnd } from './app/quit-request.ts';
 import { QUIT_NOW } from './platform/windows/release.ts';
 import { Secrets } from './app/secrets.ts';
 import { showDockIcon } from './app/dock-icon.ts';
@@ -208,25 +209,10 @@ function start(): void {
         await endLeftovers(steps);
         noteQuit('finished');
     };
-    let isFinishing = false;
-    let isFinished = false;
-    // macOS shows an app as open as long as anything it started is alive. So it goes last.
     app.on('before-quit', () => noteQuit('before quit'));
     app.on('quit', () => noteQuit('quit'));
-    process.on('exit', () => noteQuit('exit'));
-    app.on('will-quit', (event) => {
-        noteQuit('will quit');
-        if (isFinished) return;
-        event.preventDefault();
-        if (isFinishing) return;
-        isFinishing = true;
-        void finish()
-            .catch(() => undefined)
-            .then(() => {
-                isFinished = true;
-                app.quit();
-            });
-    });
+    // macOS shows an app as open as long as anything it started is alive. So it goes last.
+    finishBeforeQuit(app, finish);
     connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
@@ -263,7 +249,9 @@ app.on('window-all-closed', () => app.quit());
 
 /** Started by the setup or the swap to end the running app. If none is running, there is nothing to do. */
 async function quitOther(data: string): Promise<void> {
-    app.exit(app.requestSingleInstanceLock() || (await waitForEnd(data)) ? 0 : 1);
+    // Without the lock someone is there. With it the app may still be on its way out and hold its files.
+    const isGone = app.requestSingleInstanceLock() ? await isLeaving(data, app.getPath('exe')).then((isThere) => !isThere || waitForEnd(data)) : await waitForEnd(data);
+    app.exit(isGone ? 0 : 1);
 }
 
 const plan = readPlan(process.argv);

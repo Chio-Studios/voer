@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { isFields } from '../lib/fields.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
+import { platform } from '../platform/index.ts';
 import { QUIT_NOW, RUNNING_FILE } from '../platform/windows/release.ts';
 
 /** Asks as if someone closed the window, for the setup. `QUIT_NOW` does not ask any more, the swap has waited before. */
@@ -27,6 +28,18 @@ function isAlive(pid: number): boolean {
     } catch {
         return false;
     }
+}
+
+/**
+ * Is the process that was noted last still our app? After a crash the note stays, and Windows gives its number to someone else.
+ * If nobody can say, it counts as gone, otherwise a setup could never go on.
+ */
+export async function isLeaving(data: string, program: string, list = platform.app.machine.list): Promise<boolean> {
+    const saved = readJson(join(data, RUNNING_FILE));
+    const pid = isFields(saved) ? Number(saved.pid) : 0;
+    if (!(pid > 1) || !isAlive(pid)) return false;
+    const found = await Promise.resolve().then(list).catch(() => []);
+    return found.some((entry) => entry.pid === pid && entry.program.toLowerCase() === program.toLowerCase());
 }
 
 /** Waits until the running app has really ended. `false` if it stays, for example because the person wants to keep a session. */

@@ -43,8 +43,11 @@ function check(what, isGood, answer = '') {
 }
 async function until(what, look, seconds) {
     for (let waited = 0; waited < seconds; waited++, await sleep(1000)) if (await Promise.resolve().then(look).catch(() => false)) return check(what, true);
-    check(what, false, existsSync(join(data, 'switch/switch.log')) ? readFileSync(join(data, 'switch/switch.log'), 'utf8') : 'no log');
+    check(what, false, ['switch/switch.log', 'quit.log'].map((name) => join(data, name)).filter(existsSync).map((path) => readFileSync(path, 'utf8')).join('\n') || 'no log');
 }
+
+/** Programs from the test folder that still run. */
+const running = () => spawnSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { [string]$_.ExecutablePath -like '*voer-check-*' } | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }`], { encoding: 'utf8' }).stdout.trim();
 
 /** A server that answers like GitHub. */
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -136,7 +139,7 @@ try {
     void ask(`workspace.request('applyUpdate', true)`).catch(() => undefined);
     await until('Update: the new version runs in the old place', () => versionIn() === GOOD && readFileSync(join(data, 'switch/switch.log'), 'utf8').includes('done, the new app is running'), 240);
     check('Update: the list of programs names it', reg('query', ENTRY, '/v', 'DisplayVersion').stdout.includes(GOOD));
-    check('Quit: on request, and the answer comes after the end', quit() === 0);
+    check('Quit: on request, and the answer comes after the end', quit() === 0 && running() === '', running());
 
     ask = await start();
     publish(BROKEN, { isBroken: true });
@@ -157,7 +160,14 @@ try {
 } finally {
     if (existsSync(program) && !process.argv.includes('--keep')) quit();
     server.close();
-    if (!process.argv.includes('--keep')) rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    // What is left behind must not hide what has gone wrong before.
+    if (!process.argv.includes('--keep')) {
+        try {
+            rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+        } catch (error) {
+            check('Clean up: nothing holds files any more', false, `${error.message}\n${running()}`);
+        }
+    }
 }
 console.log(failed === 0 ? 'all fine' : `${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

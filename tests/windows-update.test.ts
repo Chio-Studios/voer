@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Downloads, readRelease } from '../src/main/app/downloads.ts';
-import { noteStaying, quitWish, waitForEnd } from '../src/main/app/quit-request.ts';
+import { finishBeforeQuit } from '../src/main/app/last-quit.ts';
+import { isLeaving, noteStaying, quitWish, waitForEnd } from '../src/main/app/quit-request.ts';
 import { isSealed, sealText, type Sealed } from '../src/main/app/seal.ts';
 import { swap, type SwapPlan } from '../src/main/app/swap.ts';
 import type { ReleaseFiles, SwapMachine } from '../src/main/platform/platform.ts';
@@ -241,4 +242,57 @@ test('Quitting on request: the setup waits for the end and learns if the app sta
     const ended = waitForEnd(data);
     child.kill('SIGKILL');
     assert.equal(await ended, true);
+});
+
+/** Electron as far as quitting goes: while `will-quit` is being told, another quit is ignored. */
+function pretendElectron() {
+    const listeners: ((event: { preventDefault: () => void }) => void)[] = [];
+    const electron = {
+        hasEnded: false,
+        isQuitting: false,
+        on: (_event: 'will-quit', listener: (typeof listeners)[number]) => void listeners.push(listener),
+        quit: () => {
+            if (electron.isQuitting || electron.hasEnded) return;
+            electron.isQuitting = true;
+            let isHeld = false;
+            for (const listener of listeners) listener({ preventDefault: () => (isHeld = true) });
+            // The promises of a listener run before Electron goes on, so its state changes only after them.
+            queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => {
+                electron.isQuitting = false;
+                electron.hasEnded = !isHeld;
+            })))));
+        },
+    };
+    return electron;
+}
+
+test('Quitting: the app ends after cleaning up, however fast that is', async () => {
+    const works = { atOnce: async () => undefined, slow: () => new Promise<void>((done) => setTimeout(done, 30)), broken: () => Promise.reject(new Error('kaputt')) };
+    for (const [name, work] of Object.entries(works)) {
+        const electron = pretendElectron();
+        let rounds = 0;
+        finishBeforeQuit(electron, () => (rounds++, work()));
+        electron.quit();
+        electron.quit();
+        await new Promise((done) => setTimeout(done, 80));
+        assert.deepEqual([electron.hasEnded, rounds], [true, 1], name);
+    }
+    // In the same turn it would be ignored, that is how the app stayed open on Windows.
+    const stuck = pretendElectron();
+    finishBeforeQuit(stuck, works.atOnce, (act) => act());
+    stuck.quit();
+    await new Promise((done) => setTimeout(done, 80));
+    assert.equal(stuck.hasEnded, false);
+});
+
+test('Quitting on request: whoever is on the way out is waited for, a foreign process with the same number is not', async () => {
+    const data = join(folder, 'geht-gerade');
+    mkdirSync(data);
+    writeFileSync(join(data, 'running.json'), JSON.stringify({ pid: process.pid }));
+    const list = (program: string) => () => [{ pid: process.pid, parent: 1, program }];
+    assert.equal(await isLeaving(data, 'C:\\x\\Voer.exe', list('c:\\X\\voer.exe')), true);
+    assert.equal(await isLeaving(data, 'C:\\x\\Voer.exe', list('C:\\game.exe')), false);
+    assert.equal(await isLeaving(data, 'C:\\x\\Voer.exe', () => { throw new Error('no answer'); }), false);
+    writeFileSync(join(data, 'running.json'), JSON.stringify({ pid: 0 }));
+    assert.equal(await isLeaving(data, 'x', list('x')), false);
 });
