@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { parseBlocks, type Block } from './markdown-blocks.ts';
+import { OwnInline } from './own-inline.tsx';
 import { t } from '../../texts/index.ts';
 
 const INLINE = /`([^`]+)`|\*\*([^*]+)\*\*|\[\[([^\]|]+)[^\]]*\]\]|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s)<>]+)/g;
 
-function Inline({ text, onLink }: { text: string; onLink: (target: string) => void }) {
+function PlainInline({ text, onLink }: { text: string; onLink: (target: string) => void }) {
     const parts: ReactNode[] = [];
     let end = 0;
     for (const match of text.matchAll(INLINE)) {
@@ -26,8 +27,11 @@ function Inline({ text, onLink }: { text: string; onLink: (target: string) => vo
     return parts;
 }
 
-function MarkdownBlock({ block, onLink, onCode }: { block: Block; onLink: (target: string) => void; onCode?: ((text: string) => void) | undefined }) {
+function MarkdownBlock({ block, onLink, onCode, isOwnText }: { block: Block; isOwnText: boolean; onLink: (target: string) => void; onCode?: ((text: string) => void) | undefined }) {
+    const Inline = isOwnText ? OwnInline : PlainInline;
     switch (block.kind) {
+        case 'rule':
+            return <hr />;
         case 'heading':
             return (
                 <h3 data-level={block.level}>
@@ -49,7 +53,8 @@ function MarkdownBlock({ block, onLink, onCode }: { block: Block; onLink: (targe
             return (
                 <List start={block.ordered ? block.start : undefined}>
                     {block.items.map((item, index) => (
-                        <li key={index}>
+                        <li key={index} data-done={item.isDone}>
+                            {item.isDone !== undefined && <i className="tick-box" role="img" aria-label={item.isDone ? t.lib.ticked : t.lib.notTicked} />}
                             <Inline text={item.text} onLink={onLink} />
                             {item.children.length > 0 && (
                                 <ul>
@@ -90,11 +95,12 @@ function MarkdownBlock({ block, onLink, onCode }: { block: Block; onLink: (targe
     }
 }
 
-export function Markdown({ source, onLink, onCode }: { source: string; onLink: (target: string) => void; onCode?: ((text: string) => void) | undefined }) {
+/** `isOwnText`: written in the app itself, with italics, boxes, lines and only links to the web. */
+export function Markdown({ source, onLink, onCode, isOwnText = false }: { source: string; isOwnText?: boolean; onLink: (target: string) => void; onCode?: ((text: string) => void) | undefined }) {
     return (
         <div className="markdown">
-            {parseBlocks(source).map((block, index) => (
-                <MarkdownBlock key={index} block={block} onLink={onLink} onCode={onCode} />
+            {parseBlocks(source, isOwnText).map((block, index) => (
+                <MarkdownBlock key={index} block={block} onLink={onLink} onCode={onCode} isOwnText={isOwnText} />
             ))}
         </div>
     );

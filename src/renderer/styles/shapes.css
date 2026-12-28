@@ -57,7 +57,7 @@
     }
 }
 .map[data-shapes='folders']:not(.table) .card.task {
-    --stub: clamp(24px, 20cqw, 48px);
+    --stub: clamp(34px, 20cqw, 48px);
     --rim: var(--strong);
     --face: var(--surface);
     &::before {
@@ -84,7 +84,7 @@
     :is(.head, .line-view) > .glyph {
         position: absolute;
         top: calc(50% - 8px);
-        left: calc((var(--stub) - 12px) / 2 - 8px);
+        left: calc((var(--stub) - 13px) / 2 - 8px);
         width: 16px;
         height: 16px;
     }

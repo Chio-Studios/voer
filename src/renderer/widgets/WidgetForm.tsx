@@ -1,7 +1,7 @@
 import { features } from '../../shared/platform.ts';
 import { lastPart } from '../../shared/paths.ts';
 import { useState } from 'react';
-import type { WidgetEntry } from '../../shared/widgets.ts';
+import { MOST_CONFIG, type WidgetEntry } from '../../shared/widgets.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { count } from '../lib/format.ts';
@@ -79,6 +79,7 @@ export function WidgetForm({ entry, onDone }: { entry: WidgetEntry; onDone: () =
     const kind = KINDS[entry.kind];
     const fields = (kind.fields ?? []).filter(({ type }) => type !== 'macFocus' || features().systemFocus);
     const isReady = fields.every((field) => !field.isNeeded || !isEmpty(draft.config[field.key]));
+    const isTooLong = JSON.stringify(draft.config).length > MOST_CONFIG;
     const change = (key: string, value: unknown) => setDraft({ ...draft, config: { ...draft.config, [key]: value } });
     const save = async () => {
         if ((await putWidget({ ...draft, title: draft.title.trim() })) === undefined) return;
@@ -90,7 +91,7 @@ export function WidgetForm({ entry, onDone }: { entry: WidgetEntry; onDone: () =
             className="widget-edit-form"
             onSubmit={(event) => {
                 event.preventDefault();
-                if (isReady) void save();
+                if (isReady && !isTooLong) void save();
             }}
         >
             <label>
@@ -101,8 +102,9 @@ export function WidgetForm({ entry, onDone }: { entry: WidgetEntry; onDone: () =
                 <FormField key={field.key} field={field} value={draft.config[field.key]} onChange={(value) => change(field.key, value)} />
             ))}
             {entry.kind === 'custom' && <BlockEditor value={draft.config.blocks} secrets={secrets} onChange={(blocks) => change('blocks', blocks)} onSecret={(blockId, secret) => setSecrets({ ...secrets, [blockId]: secret })} />}
+            {isTooLong && <p className="text-warning" role="alert">{t.widgets.textTooLong}</p>}
             <footer>
-                <Button icon={isKnown ? 'check' : 'plus'} type="submit" variant="primary" disabled={!isReady}>
+                <Button icon={isKnown ? 'check' : 'plus'} type="submit" variant="primary" disabled={!isReady || isTooLong}>
                     {isKnown ? t.widgets.save : t.widgets.add}
                 </Button>
                 <Button onClick={onDone}>

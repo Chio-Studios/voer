@@ -6,7 +6,7 @@ import { APP_ICONS, isAppIcon } from '../../shared/app-icons.ts';
 import { LANGUAGE_CHOICES } from '../../shared/speech.ts';
 import type { DetachableKind, PromptTemplate, Settings, Station } from '../../shared/types.ts';
 import type { PushRule } from '../../shared/push.ts';
-import { WIDGET_KINDS, type WidgetEntry, type WidgetKind } from '../../shared/widgets.ts';
+import { MOST_CONFIG, WIDGET_KINDS, type WidgetEntry, type WidgetKind } from '../../shared/widgets.ts';
 import type { SavedTerminal } from '../claude/terminals.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 import { isFields } from '../lib/fields.ts';
@@ -33,7 +33,6 @@ function memoryFolders(): string[] {
 
 const FIRST_WIDGETS: WidgetKind[] = ['clock', 'builds', 'servers', 'docker', 'system', 'usage', 'music', 'today', 'prompts', 'health'];
 const MOST_WIDGETS = 40;
-const MOST_CONFIG = 20_000;
 
 function readWidgets(value: unknown): WidgetEntry[] {
     if (!Array.isArray(value)) return FIRST_WIDGETS.map((kind) => ({ id: kind, kind, title: '', config: {} }));

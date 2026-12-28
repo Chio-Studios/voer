@@ -95,4 +95,6 @@ export const lib: typeof Form = {
     noResult: 'no result, no longer to be found',
     wokenUp: 'woken up',
     failed: 'failed',
+    ticked: 'ticked',
+    notTicked: 'not ticked',
 };
