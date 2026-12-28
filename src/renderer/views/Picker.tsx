@@ -8,7 +8,7 @@ export interface PickerItem {
     key: string;
     group: string;
     title: string;
-    note: string;
+    note: ReactNode;
     search: string;
     icon?: ReactNode;
     /** `isBeside`: chosen with ⌘, it should stand beside. */
