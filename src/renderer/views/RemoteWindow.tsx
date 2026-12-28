@@ -35,7 +35,8 @@ const KINDS: PanelKind[] = ['steps', 'diff', 'preview'];
 const same = <T,>(next: T) => (current: T): T => (JSON.stringify(current) === JSON.stringify(next) ? current : next);
 
 /** Repos and context of the window, looked up again and again as long as the device is connected. */
-function useWindowInfo(window: string, isAway: boolean): WindowInfo {
+function useWindowInfo(window: string, isAway: boolean): WindowInfo & { isLoaded: boolean } {
+    const [isLoaded, setLoaded] = useState(false);
     const [repos, setRepos] = useState(NOTHING.repos);
     const [services, setServices] = useState(NOTHING.services);
     const [pages, setPages] = useState(NOTHING.pages);
@@ -52,6 +53,7 @@ function useWindowInfo(window: string, isAway: boolean): WindowInfo {
                     setServices(same(next.services));
                     setPages(same(next.pages));
                     setStatus(next.status);
+                    setLoaded(true);
                 },
                 () => undefined,
             );
@@ -62,7 +64,7 @@ function useWindowInfo(window: string, isAway: boolean): WindowInfo {
             clearInterval(timer);
         };
     }, [window, isAway]);
-    return { repos, services, pages, ...(status ? { status } : {}) };
+    return { isLoaded, repos, services, pages, ...(status ? { status } : {}) };
 }
 
 interface RemoteWindowProps {
@@ -95,7 +97,7 @@ export function RemoteWindow({ session, window, detail, isBeside, state }: Remot
     const { deviceId, deviceName, folder, title, isAway } = session;
     const panels = useStore((store) => store.data.settings.panels);
     const place = remoteKey(deviceId, window.id);
-    const { repos, status, services, pages } = useWindowInfo(place, isAway);
+    const { isLoaded, repos, status, services, pages } = useWindowInfo(place, isAway);
     const [side, setSide] = useState<DetachableKind>('diff');
     const lastPage = pages[0]?.at ?? 0;
     useEffect(() => {
@@ -154,7 +156,8 @@ export function RemoteWindow({ session, window, detail, isBeside, state }: Remot
         kind === 'diff' ? (
             <DiffPanel repos={paths} sessionId={session.key} isActive={!isStacked || current === 'diff'} {...send} onClose={() => close('diff')} />
         ) : (
-            <RemotePreview place={place} home={paths[0] ?? ''} services={services} pages={pages} isAway={isAway} {...send} onClose={() => close('preview')} />
+            // Until the project is known, a page would open among the wrong sign-ins.
+            isLoaded && <RemotePreview place={place} home={paths[0] ?? ''} services={services} pages={pages} isAway={isAway} {...send} onClose={() => close('preview')} />
         );
     const columns = [
         ...(hasSteps ? [{ key: 'steps', weight: 12, min: 200, content: <StepsPanel detail={detail} /> }] : []),

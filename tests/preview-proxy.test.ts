@@ -232,7 +232,8 @@ for (const [name, breakIt] of BREAKS) {
         const before = linkOf(mac);
         breakIt(mac, pc);
         await until(() => isGone, 'web socket closed');
-        assert.equal(await slow, 'broken');
+        // Depending on whether the first piece was there already.
+        assert.match(String(await slow), /broken|502/);
         assert.notEqual(await upload, 'status 200');
         await backAfter(mac, pc, before);
         assert.equal((await get(`http://localhost:${port}/`)).status, 200);

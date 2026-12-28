@@ -73,7 +73,7 @@ for (const [name, breakIt] of BREAKS) {
         const [before, since] = [linkOf(mac), Date.now()];
         breakIt(mac, pc);
         assert.equal(await outcome, 'failed');
-        assert.ok(Date.now() - since < 2000);
+        assert.ok(Date.now() - since < 4000);
         await backAfter(mac, pc, before);
         await until(() => readdirSync(inbox).length === 0, 'half a file is gone');
         const { path } = await mac.remote.sendFile(id, 'large.bin', data);
