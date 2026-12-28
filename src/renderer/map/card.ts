@@ -169,6 +169,8 @@ function initial({ glyph: kind, title }: CardContent): HTMLElement[] {
     return [letter];
 }
 
+const teamNote = ({ team = [] }: CardContent) => team.slice(0, 1).map(({ color }) => tinted(el('span', 'team-note', team.map(({ name }) => name).join(', ')), color));
+
 function body(content: CardContent): HTMLElement {
     const { bars, chart, chips } = content;
     const isMix = chart === 'mix' && bars.length > 0;
@@ -178,7 +180,7 @@ function body(content: CardContent): HTMLElement {
         'div',
         'body',
         ...initial(content),
-        el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), ...deviceSign(content), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
+        el('div', 'head', glyph(content.glyph), el('span', 'eyebrow', content.eyebrow), ...teamNote(content), ...deviceSign(content), el('span', 'tag', content.tag), ...(content.dots?.length ? [dotRow(content.dots)] : [])),
         el('div', 'title', content.title),
         el('div', 'meta lod1', content.meta),
         ...(chips.length ? [chipRow(chips)] : []),
@@ -194,7 +196,7 @@ function body(content: CardContent): HTMLElement {
 }
 
 function line(content: CardContent): HTMLElement {
-    return el('div', 'line-view', ...initial(content), glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
+    return el('div', 'line-view', ...initial(content), glyph(content.glyph), el('span', 'line-name', el('span', 'line-title', content.title), ...teamNote(content), ...deviceSign(content)), el('span', 'line-pill', content.eyebrow), el('span', 'line-claim', content.claim.replace(/\s+/g, ' ')), el('span', 'line-meta', content.meta), el('span', 'line-tag', content.tag), ...(content.bars.length ? [micro(content)] : []));
 }
 
 const FADE = 220;

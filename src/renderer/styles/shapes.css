@@ -289,6 +289,11 @@
         height: clamp(22px, 13cqh, 42px);
     }
 }
+@container card (max-height: 270px) {
+    .map[data-shapes='folders']:not(.table) .card.project .days-chart {
+        height: 20px;
+    }
+}
 /* Next to the name there is room for the state. */
 @container card (min-width: 420px) and (min-height: 100px) {
     .map[data-shapes='list']:not(.table) .card.project .body:has(> .card-chips) {
