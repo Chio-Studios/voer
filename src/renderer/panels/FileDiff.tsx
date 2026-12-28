@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DiffFile, DiffScope } from '../../shared/types.ts';
-import { isPicture, isSvg } from '../../shared/diff-image.ts';
+import { isPicture, isSvg, type Unshown } from '../../shared/diff-image.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { useElsewhere, useWorkSource } from '../lib/work-source.ts';
@@ -82,12 +82,12 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
     const [isNear, setNear] = useState(false);
     const [commenting, setCommenting] = useState<number>();
     // Something else under the name of a picture is shown like every other file.
-    const [isNoPicture, setNoPicture] = useState(false);
-    const hasPicture = isPicture(file.path) && !isNoPicture;
-    const hasText = !file.binary && (isNoPicture || !isPicture(file.path) || (isSvg(file.path) && file.status !== 'renamed'));
+    const [noPicture, setNoPicture] = useState<Unshown>();
+    const hasPicture = isPicture(file.path) && !noPicture;
+    const hasText = !file.binary && (noPicture !== undefined || !isPicture(file.path) || (isSvg(file.path) && file.status !== 'renamed'));
     const lines = usePatch({ repo, scope, sessionId, file }, isNear && isOpen && !isSeen && hasText);
     // The next version may be a picture again.
-    useEffect(() => setNoPicture(false), [file.mark]);
+    useEffect(() => setNoPicture(undefined), [file.mark]);
     const tokens = useMemo(() => lines && highlight(lines, file.path), [lines, file.path]);
     useEffect(() => {
         if (!box.current) return;
@@ -114,8 +114,8 @@ export function FileDiff({ repo, scope, sessionId, file, isSeen, onSeen, comment
                     <input type="checkbox" checked={isSeen} onChange={onSeen} /> {t.panels.viewed2}
                 </label>
             </header>
-            {isShown && hasPicture && <ImageDiff repo={repo} scope={scope} sessionId={sessionId} file={file} onNone={() => setNoPicture(true)} />}
-            {file.binary && !hasPicture && <p className="hint">{t.panels.notTextSo}</p>}
+            {isShown && hasPicture && <ImageDiff repo={repo} scope={scope} sessionId={sessionId} file={file} onNone={setNoPicture} />}
+            {file.binary && !hasPicture && <p className="hint">{noPicture ? t.panels.noPicture[noPicture] : t.panels.notTextSo}</p>}
             {isShown && hasText && !lines && <p className="hint" style={{ height: Math.min((file.added + file.removed) * 19 + 40, 600) }} />}
             {isShown &&
                 hasText &&

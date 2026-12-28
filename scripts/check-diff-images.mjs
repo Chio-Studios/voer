@@ -62,6 +62,9 @@ await runChecks(85_000, async () => {
     mkdirSync(join(repo, 'assets/icons'));
     renameSync(join(repo, 'assets/cup.png'), join(repo, 'assets/icons/cup.png'));
     put('assets/broken.png', 'this is no picture\0');
+    // Begins like a picture, so only drawing it shows that it is broken.
+    put('assets/damaged.png', Buffer.concat([cup(200, [90, 90, 200], false).subarray(0, 12), Buffer.alloc(80, 0xff)]));
+    put('assets/menu.pdf', '%PDF-1.7\0');
 
     await Promise.all(sides.map(readable));
     await pairBoth(here, there);
@@ -97,8 +100,15 @@ await runChecks(85_000, async () => {
             check(`${name}, ${what}`, isThere, await side.run(facts(path)));
         }
         check(`${name}, SVG: its lines are there as well, and nothing in it ran`, await side.until(`${file('assets/badge.svg')}.querySelectorAll('.line.add').length > 0 && !window.ran && document.title !== 'ran'`));
-        await show(side, 'assets/broken.png');
-        check(`${name}, no picture inside: the note as before`, await side.until(`/ohne Vorschau/.test(${file('assets/broken.png')}?.innerText) && !${file('assets/broken.png')}.querySelector('figure')`), await side.run(`${file('assets/broken.png')}?.innerText`));
+        for (const [path, wanted, what] of [
+            ['assets/broken.png', 'Das Bild lässt sich nicht lesen.', 'no picture inside'],
+            ['assets/damaged.png', 'Das Bild lässt sich nicht lesen.', 'damaged'],
+            ['assets/menu.pdf', 'Kein Text, deshalb ohne Vorschau.', 'any other file: the note as before'],
+        ]) {
+            await show(side, path);
+            const hint = `(${file(path)}?.querySelector('.hint')?.textContent ?? '')`;
+            check(`${name}, ${what}`, await side.until(`${hint} === '${wanted}' && !${file(path)}.querySelector('figure')`, 8000), await side.run(`${file(path)}?.innerText`));
+        }
         await show(side, 'assets/logo.png');
         await side.until(`${file('assets/logo.png')}.querySelectorAll('img').length === 2`);
         await sleep(300);

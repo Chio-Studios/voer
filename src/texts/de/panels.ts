@@ -205,7 +205,7 @@ export const panels = {
     open: 'Öffnen',
     viewed2: 'angesehen',
     pictureSides: { before: 'Vorher', after: 'Nachher', new: 'Neu', deleted: 'Gelöscht', moved: 'Unverändert' },
-    noPicture: { failed: 'Konnte nicht geladen werden, versucht es gleich noch einmal.', lfs: 'Liegt in Git LFS und ist auf diesem Rechner nicht geladen.', large: 'Zu groß für die Anzeige.', other: 'Kein Text, deshalb ohne Vorschau.' },
+    noPicture: { failed: 'Konnte nicht geladen werden, versucht es gleich noch einmal.', lfs: 'Liegt in Git LFS und ist auf diesem Rechner nicht geladen.', large: 'Zu groß für die Anzeige.', other: 'Das Bild lässt sich nicht lesen.', old: 'Kein Text, deshalb ohne Vorschau.' },
     movedFrom: (path: string | number) => `Verschoben von ${path}`,
     enlarge: (what: string | number) => `${what} vergrößern`,
     notTextSo: 'Kein Text, deshalb ohne Vorschau.',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DiffImage, ImageSide, NoImage } from '../../shared/diff-image.ts';
+import type { DiffImage, ImageSide, NoImage, Unshown } from '../../shared/diff-image.ts';
 import { limited } from '../../shared/limited.ts';
 import type { DiffFile, DiffScope } from '../../shared/types.ts';
 import { fileSize } from '../lib/format.ts';
@@ -112,7 +112,7 @@ function Picture({ side, kind, isNear, onState, onOpen, ...wanted }: PictureProp
 }
 
 /** A picture in the diff: before and after next to each other, below each other in a narrow window. A click enlarges. */
-export function ImageDiff({ onNone, ...wanted }: Wanted & { onNone: () => void }) {
+export function ImageDiff({ onNone, ...wanted }: Wanted & { onNone: (reason: Unshown) => void }) {
     const { file } = wanted;
     const box = useRef<HTMLDivElement>(null);
     const [isNear, setNear] = useState(false);
@@ -121,9 +121,9 @@ export function ImageDiff({ onNone, ...wanted }: Wanted & { onNone: () => void }
     const sides = sidesOf(file);
     const shown = sides.filter(({ side }) => states[side]?.url);
     // Then it is shown like every other file that is no text, or as the text it is.
-    const isNothing = sides.every(({ side }) => ['other', 'none'].includes(states[side]?.reason ?? ''));
+    const isNothing = sides.every(({ side }) => ['other', 'old', 'none'].includes(states[side]?.reason ?? ''));
     useEffect(() => {
-        if (isNothing) onNone();
+        if (isNothing) onNone(sides.some(({ side }) => states[side]?.reason === 'old') ? 'old' : 'other');
     }, [isNothing]);
     useEffect(() => {
         if (!box.current) return;

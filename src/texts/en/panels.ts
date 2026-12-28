@@ -207,7 +207,7 @@ export const panels: typeof Form = {
     open: 'Open',
     viewed2: 'viewed',
     pictureSides: { before: 'Before', after: 'After', new: 'New', deleted: 'Deleted', moved: 'Unchanged' },
-    noPicture: { failed: 'Could not be loaded, tries again in a moment.', lfs: 'Is in Git LFS and has not been fetched on this computer.', large: 'Too large to show.', other: 'Not text, so there is no preview.' },
+    noPicture: { failed: 'Could not be loaded, tries again in a moment.', lfs: 'Is in Git LFS and has not been fetched on this computer.', large: 'Too large to show.', other: 'The picture cannot be read.', old: 'Not text, so there is no preview.' },
     movedFrom: (path: string | number) => `Moved from ${path}`,
     enlarge: (what: string | number) => `Enlarge ${what}`,
     notTextSo: 'Not text, so there is no preview.',

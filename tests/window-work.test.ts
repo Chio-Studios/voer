@@ -111,7 +111,7 @@ test('A picture comes in parts and whole, a missing side is said, and an older d
     await assert.rejects(remote.image('pc/w', '/etc', 'working', 'a.png', 'after'));
     await assert.rejects(remote.image('pc/other', '/shop', 'working', 'a.png', 'after'));
     const old = new RemoteWork({ link: () => ({ ask: () => Promise.reject(new Error('unknown')) }) } as unknown as Devices);
-    assert.deepEqual(await old.image('pc/w', '/shop', 'working', 'a.png', 'after'), { reason: 'other', size: 0 });
+    assert.deepEqual(await old.image('pc/w', '/shop', 'working', 'a.png', 'after'), { reason: 'old', size: 0 });
 });
 
 test('A picture that is too large, not fetched, or no picture at all', async () => {

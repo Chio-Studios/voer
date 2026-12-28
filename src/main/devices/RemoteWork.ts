@@ -91,7 +91,7 @@ export class RemoteWork {
             const parts: Buffer[] = [];
             for (let [got, first] = [0, '']; ; ) {
                 const part = await this.answer(window, 'window-image', { repo, scope, path, side, from: got });
-                if (part === 'unknown') return { reason: 'other', size: 0 };
+                if (part === 'unknown') return { reason: 'old', size: 0 };
                 if (part.isMissing === true) return null;
                 const [size, type, hash] = [amount(part.size), textOf(part.type), textOf(part.hash)];
                 const reason = REASONS.find((known) => known === part.reason);

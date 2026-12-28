@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { join, sep } from 'node:path';
-import { isPicture, isSvg, type DiffImage, type ImageSide, type NoImage } from '../../shared/diff-image.ts';
+import { isPicture, isSvg, type DiffImage, type ImageSide } from '../../shared/diff-image.ts';
 import type { DiffFile } from '../../shared/types.ts';
 import { runRaw } from '../lib/run.ts';
 import { imageType } from '../preview/images.ts';
@@ -58,7 +58,7 @@ async function fetched(repo: string, oid: string): Promise<string | undefined> {
     return common && existsSync(path) ? path : undefined;
 }
 
-type Found = Picture | { reason: Exclude<NoImage, 'failed'>; size: number };
+type Found = Picture | { reason: 'lfs' | 'large' | 'other'; size: number };
 
 /** Reads one side of a picture, the old one always from Git. `undefined` if there is none on this side. */
 export async function readPicture(repo: string, { from, to }: Range, path: string, side: ImageSide): Promise<Found | undefined> {
