@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { UpdateState } from '../src/shared/desk.ts';
+import { BEGUN } from '../src/main/app/swap.ts';
 import { Downloads, readRelease } from '../src/main/app/downloads.ts';
 import { checkApp } from '../src/main/platform/mac/release.ts';
 import { updateLabel } from '../src/renderer/settings/update-label.ts';
@@ -178,4 +179,26 @@ test('Source folder: a new commit is announced without anyone opening the settin
     for (let round = 0; round < 100 && seen.length === 0; round++) await new Promise((done) => setTimeout(done, 20));
     assert.deepEqual(seen, [['zweiter']]);
     updates.stop();
+});
+
+test('Applying: a new version that cannot even begin is given up, one that begins is waited for', async () => {
+    for (const begins of [false, true]) {
+        publish('1.2.0');
+        const data = join(folder, `beginn-${begins}`);
+        mkdirSync(data);
+        const states: UpdateState[] = [];
+        const updates = new Updates({ app: { bundle: '/Applications/Voer.app', source: '', commit: '', version: '1.0.0', isDebuggable: false }, role: 'app', version: '1.0.0', data, sessions: '', mayAsk: () => false, onChange: (state) => states.push(state), downloads: downloads('1.0.0', `beginn-paket-${begins}`), beginsWithin: 600 });
+        await updates.look();
+        await updates.download();
+        const program = join(folder, `beginn-paket-${begins}/1.2.0/Voer.app/Contents/MacOS/Voer`);
+        mkdirSync(join(program, '..'), { recursive: true });
+        writeFileSync(program, `#!/bin/sh\n${begins ? `: > "${join(data, BEGUN)}"\n` : ''}exec sleep 20\n`, { mode: 0o755 });
+        updates.apply(true);
+        assert.equal(states.at(-1)?.phase, 'waiting');
+        await new Promise((done) => setTimeout(done, 1200));
+        assert.equal(states.at(-1)?.phase, begins ? 'waiting' : 'built');
+        if (!begins) assert.match(states.at(-1)?.output ?? '', /alte Version läuft weiter/);
+        updates.cancelApply();
+        updates.stop();
+    }
 });

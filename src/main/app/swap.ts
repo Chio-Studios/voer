@@ -26,6 +26,8 @@ export interface SwapPlan {
 }
 
 const OUTCOME = 'switch/outcome.json';
+/** The new version does the swap. This is its first sign of life. */
+export const BEGUN = 'switch/begun';
 
 /** How the last swap ended. Valid once, for the first start afterwards. */
 export function readOutcome(data: string): UpdateState['last'] {
@@ -137,6 +139,7 @@ export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps, given
     const old = join(folder, machine.backup);
     mkdirSync(dirname(old), { recursive: true });
     const say = (text: string) => attempt(() => appendFileSync(join(folder, 'switch.log'), `${new Date().toISOString()} ${text}\n`));
+    writeFileSync(join(data, BEGUN), '');
     const giveUp = (reason: string) => (say(`${reason}, nothing changed`), false);
 
     if (!machine.isApp(target) || !machine.isApp(next)) return giveUp('not this app');

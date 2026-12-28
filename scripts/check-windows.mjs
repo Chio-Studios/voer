@@ -24,7 +24,7 @@ const built = join(root, 'release.noindex/Voer-windows/Voer');
 const { version: first, isDebuggable } = JSON.parse(readFileSync(join(built, 'resources/app/package.json'), 'utf8'));
 if (!isDebuggable) throw new Error('Please build with: node scripts/make-windows.mjs --debuggable');
 const setup = join(root, `release.noindex/upload-windows/Voer-${first}-windows-x64-setup.exe`);
-const [GOOD, BROKEN] = ['99.0.0', '99.1.0'];
+const [GOOD, BROKEN, DEAD] = ['99.0.0', '99.1.0', '99.2.0'];
 const PORT = 9447;
 
 const work = mkdtempSync(join(tmpdir(), 'voer-check-'));
@@ -59,12 +59,14 @@ const server = createServer((request, response) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-function publish(version, { isBroken = false, seal } = {}) {
+/** `broken` can do the swap but does not start afterwards, `dead` cannot do anything. */
+function publish(version, { fault, seal } = {}) {
     const folder = join(work, `make-${version}`);
     const copy = join(folder, 'Voer');
     cpSync(built, copy, { recursive: true });
     const path = join(copy, 'resources/app/package.json');
-    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), version, ...(isBroken ? { main: 'dist/main/missing.js' } : {}) }));
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), version, ...(fault ? { main: `dist/main/${fault}.js` } : {}) }));
+    if (fault === 'broken') writeFileSync(join(copy, 'resources/app/dist/main/broken.js'), `if (!process.argv.some((entry) => entry.startsWith('--swap='))) throw new Error('Broken on purpose');\nawait import('./index.js');\n`);
     const file = `Voer-${version}-windows-x64.zip`;
     execFileSync(join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', join(folder, file), '-C', folder, 'Voer']);
     const archive = readFileSync(join(folder, file));
@@ -142,7 +144,13 @@ try {
     check('Quit: on request, and the answer comes after the end', quit() === 0 && running() === '', running());
 
     ask = await start();
-    publish(BROKEN, { isBroken: true });
+    publish(DEAD, { fault: 'dead' });
+    check('Update: a sealed version that cannot do anything loads', (await load(ask)).phase === 'built');
+    await ask(`workspace.request('applyUpdate', true)`);
+    await until('Update: it is given up, and the app here keeps running', async () => (await ask(`workspace.request('updateState')`)).phase === 'built' && versionIn() === GOOD, 150);
+    await ask(`workspace.request('discardUpdate')`);
+
+    publish(BROKEN, { fault: 'broken' });
     check('Update: a sealed but broken version loads', (await load(ask)).phase === 'built');
     void ask(`workspace.request('applyUpdate', true)`).catch(() => undefined);
     await until('Update: it does not start, the version before is back', () => readFileSync(join(data, 'switch/switch.log'), 'utf8').includes('old app restored') && versionIn() === GOOD, 400);

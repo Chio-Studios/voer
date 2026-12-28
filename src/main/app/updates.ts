@@ -5,7 +5,7 @@ import type { AppRole, Release, UpdateState } from '../../shared/desk.ts';
 import { APP_NAME } from '../../shared/product.ts';
 import type { AppInfo } from './bundle.ts';
 import { Downloads, type FoundRelease } from './downloads.ts';
-import { readOutcome, SWAP_ARGUMENT, type SwapPlan } from './swap.ts';
+import { BEGUN, readOutcome, SWAP_ARGUMENT, type SwapPlan } from './swap.ts';
 import { Commands } from '../widgets/commands.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 import { run } from '../lib/run.ts';
@@ -22,6 +22,8 @@ const LOOK_EVERY = 3600_000;
 const ASK_EVERY = 24 * 3600_000;
 const FIRST_LOOK = 20_000;
 const READ_EVERY = 60_000;
+/** The very first start of a new app is slow, macOS and virus scanners look at it. */
+const BEGINS_WITHIN = 90_000;
 /** macOS runs an app from a place of its own that nobody can write to, as long as it has not been moved from the downloads. */
 const BORROWED = /\/AppTranslocation\/|^\/Volumes\//;
 
@@ -38,6 +40,8 @@ interface UpdateOptions {
     /** A newer version was found, said once per version. */
     onRelease?: (release: Release) => void;
     downloads?: Downloads;
+    /** How long the new version may take until it begins with the swap. */
+    beginsWithin?: number;
 }
 
 const publicPart = ({ version, notes, url }: Release): Release => ({ version, notes, url });
@@ -221,7 +225,7 @@ export class Updates {
     discard(): void {
         if (this.state.phase === 'waiting') throw new Error(t.app.theSwitchIsAlreadyWaiting);
         this.closeTest();
-        if (this.isFromGitHub) rmSync(join(this.options.data, DOWNLOADED), { recursive: true, force: true });
+        if (this.isFromGitHub) rmSync(join(this.options.data, DOWNLOADED), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
         this.ready = '';
         this.set({ phase: 'idle', output: '', progress: 0 });
     }
@@ -241,6 +245,8 @@ export class Updates {
         this.change = undefined;
         before?.kill('SIGTERM');
         const plan: SwapPlan = { pid: process.pid, target: app.bundle, next: this.ready, data, sessions, env: process.env.VOER_DATA ?? '', isNow, ...(this.isFromGitHub && this.found ? { release: publicPart(this.found) } : {}) };
+        const begun = join(data, BEGUN);
+        rmSync(begun, { force: true });
         const order = join(data, 'switch/plan.json');
         writeJson(order, plan);
         const child = spawn(platform.app.executableOf(this.ready), [`${SWAP_ARGUMENT}${order}`], { detached: true, stdio: 'ignore', cwd: join(data, 'switch') });
@@ -253,6 +259,8 @@ export class Updates {
         child.on('error', end);
         child.on('exit', end);
         child.unref();
+        // So broken that it cannot even do that, it would otherwise be waited for without end. Nothing has happened to this app yet.
+        setTimeout(() => this.change === child && !existsSync(begun) && child.kill('SIGKILL'), this.options.beginsWithin ?? BEGINS_WITHIN).unref();
         this.isCancelled = false;
         this.set({ phase: 'waiting', output: '' });
     }
