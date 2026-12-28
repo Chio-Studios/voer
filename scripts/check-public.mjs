@@ -32,7 +32,8 @@ const KEYS = [
     [/\b(?:password|passwd|secret|api_?key|token)["']?\s*[:=]\s*["'][A-Za-z0-9+/_=-]{24,}["']/gi, 'value that looks like a secret'],
 ];
 const MAIL = /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/g;
-const FINE_MAIL = /@(?:[\w-]+\.)*example\.(?:com|org|net)$|^git@|@\dx\.\w+$|@users\.noreply\.github\.com$/i;
+/** The last one is GitHub itself, it signs everything that is merged there. */
+const FINE_MAIL = /@(?:[\w-]+\.)*example\.(?:com|org|net)$|^git@|@\dx\.\w+$|@users\.noreply\.github\.com$|^noreply@github\.com$/i;
 const HOME = /\/Users\/([A-Za-z][\w.-]+)/g;
 const PICTURE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.heic']);
 
