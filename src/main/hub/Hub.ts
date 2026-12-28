@@ -74,6 +74,7 @@ interface HubEvents {
     onData: (id: string, data: string) => void;
     onExit: (id: string) => void;
     onSize: SizeListener;
+    onStart: (id: string, viewer: string | undefined) => void;
     /** A session has finished or is asking something while nobody is looking at it. */
     onAttention: (session: SessionSummary) => void;
     /** Claude is showing a page. */
@@ -256,6 +257,7 @@ export class Hub {
                 onData: events.onData,
                 onExit: events.onExit,
                 onSize: events.onSize,
+                onStart: events.onStart,
                 onChange: () => {
                     this.store.saveTerminals(this.terminals.saved());
                     this.sessions.refresh();

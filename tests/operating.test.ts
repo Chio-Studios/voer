@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { after, afterEach, test } from 'node:test';
 import { OutputLog } from '../src/main/claude/OutputLog.ts';
+import { Terminals } from '../src/main/claude/terminals.ts';
 import { HERE, SizeKeeper } from '../src/main/claude/SizeKeeper.ts';
 import { DEVICE_TIMES, Devices } from '../src/main/devices/Devices.ts';
 import { DeviceStore } from '../src/main/devices/DeviceStore.ts';
@@ -177,7 +178,12 @@ function side(name: string, windows: OpenTerminal[] = [], sessions: Partial<Sess
     operators = new Operators(devices, { sessions: () => sessions as SessionSummary[], projects: () => [{ path: '/shop' } as Project], terminals: terminals as never, startIn: (project) => claude('new', { cwd: project }), inbox, onChange: (list) => (seen.operators = list), onVisit: (_device, title) => seen.visits.push(title) });
     terminals.onOutput = (id) => operators?.output(id);
     terminals.onSize = (id, size) => operators?.sized(id, size);
+    const ui = { isStuck: false };
     const remote = new RemoteTerminals(devices, (event, payload) => {
+        if (event === 'terminalData' && 'got' in payload && payload.got !== undefined && !ui.isStuck) {
+            const { id, got } = payload;
+            queueMicrotask(() => remote.drawn(id, got));
+        }
         if (event === 'terminalReset') [screen.text, screen.resets] = ['', screen.resets + 1];
         if (event === 'terminalData' && 'data' in payload) screen.text += payload.data;
         if (event === 'terminalData' && 'isReplay' in payload && 'data' in payload) screen.replayed += payload.data;
@@ -185,7 +191,7 @@ function side(name: string, windows: OpenTerminal[] = [], sessions: Partial<Sess
         if (event === 'terminalExit') screen.exits++;
     });
     running.push(devices);
-    return { devices, store, terminals, remote, screen, seen, inbox };
+    return { devices, store, terminals, remote, screen, seen, inbox, ui, operators };
 }
 type Side = ReturnType<typeof side>;
 const codeOf = ({ devices }: Side) => {
@@ -316,4 +322,59 @@ test('Files arrive whole, a new window starts only in a known project', async ()
     assert.ok((await mac.remote.sendFile(`${pcId}/w/claude`, 'empty', new Uint8Array(0))).path);
     assert.deepEqual(await mac.remote.start(pcId, '/shop'), { session: 's-new' });
     assert.deepEqual(await mac.remote.start(pcId, '/etc'), { refusal: 'project' });
+});
+
+test('A terminal that stands alone never moves into a window for another device', () => {
+    const windows: OpenTerminal[] = [claude('w', { project: '/shop', cwd: '/shop', running: false }), { id: 'lone', kind: 'shell', cwd: '/shop', title: 'shop', running: false }];
+    const terminals = new Terminals(windows, { onData: () => undefined, onExit: () => undefined, onChange: () => undefined }, () => false, () => []);
+    const inside = terminals.own('w', false);
+    assert.notEqual(inside.id, 'lone');
+    assert.equal(terminals.list().find(({ id }) => id === 'lone')?.belongsTo, undefined);
+    assert.equal(terminals.own('w', false).id, inside.id);
+});
+
+test('Begun again over there, the screen here is emptied, and typing owns the size also after a broken connection', async () => {
+    const [mac, pc] = [side('Mac'), side('PC', [claude('w', { running: false })])];
+    const { first: macId, second: pcId } = await pairedSides(mac, pc);
+    const id = `${pcId}/w/claude`;
+    pc.devices.allowOperating(macId, true);
+    await mac.remote.open(id, 80, 24);
+    pc.terminals.print('w', 'old');
+    await until(() => mac.screen.text === 'old', 'old');
+    pc.terminals.resize('w', 120, 40);
+    pc.terminals.windows[0] = claude('w', { running: false });
+    await pc.devices.stop();
+    await until(() => mac.devices.connected().length === 0, 'away');
+    await pc.devices.start();
+    await until(() => pc.seen.operators.length === 1, 'back');
+    const resets = mac.screen.resets;
+    pc.terminals.logs.get('w')?.clear();
+    pc.operators?.started('w');
+    pc.terminals.print('w', 'new');
+    await until(() => mac.screen.text === 'new' && mac.screen.resets > resets, 'emptied');
+    pc.terminals.write('w', 'here');
+    mac.remote.write(id, 'there');
+    await until(() => pc.terminals.written.includes('w: there'), 'typed');
+    assert.equal(pc.terminals.sizeOf('w')?.cols, 80);
+});
+
+test('An interface that does not keep up gets no more, and a visit after a new permission is announced again', async () => {
+    const [mac, pc] = [side('Mac'), side('PC', [claude('w')])];
+    const { first: macId, second: pcId } = await pairedSides(mac, pc);
+    pc.devices.allowOperating(macId, true);
+    await mac.remote.open(`${pcId}/w/claude`, 80, 24);
+    await until(() => mac.screen.resets === 1, 'open');
+    mac.ui.isStuck = true;
+    for (let round = 0; round < 20; round++) {
+        pc.terminals.print('w', 'y'.repeat(50_000));
+        await moment(12);
+    }
+    assert.ok(mac.screen.text.length <= 256_000 + 64_000, String(mac.screen.text.length));
+    for (let sent = 0; sent < 20; sent++) pc.devices.link(macId)?.tell('terminal-output', { view: 'w/claude', data: 'z'.repeat(64_000), end: 1 });
+    await until(() => mac.screen.exits === 1, 'closed here');
+    assert.ok(mac.screen.text.length <= 1_000_000);
+    pc.devices.allowOperating(macId, false);
+    pc.devices.allowOperating(macId, true);
+    await mac.remote.open(`${pcId}/w/claude`, 80, 24);
+    assert.equal(pc.seen.visits.length, 2);
 });

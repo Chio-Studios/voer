@@ -11,6 +11,8 @@ const LONGEST_INPUT = 16_000;
 const MOST_INPUT = 1_000_000;
 const FILE_PART = 256_000;
 const LONGEST_MODES = 2000;
+/** Four times what a device sends without being asked to go on. Whoever sends more does not keep to it. */
+const MOST_UNDRAWN = 1_000_000;
 /** Starting Claude over there takes a moment. */
 const START_TAKES = 20_000;
 
@@ -19,6 +21,10 @@ type Emit = <K extends 'terminalData' | 'terminalReset' | 'terminalSize' | 'term
 interface Shown extends TerminalSize {
     /** The other device has begun to draw it. */
     isLive: boolean;
+    /** Counts the characters that have come, and what of them the interface has not drawn yet. */
+    got: number;
+    drawn: number;
+    waiting: { got: number; end: number }[];
 }
 
 function placeOf(id: string): { deviceId: string; view: string } {
@@ -60,7 +66,7 @@ export class RemoteTerminals {
 
     /** Draws it from the beginning. Without a connection it waits for the next one. */
     async open(id: string, cols: number, rows: number): Promise<void> {
-        this.shown.set(id, { cols, rows, isLive: false });
+        this.shown.set(id, { cols, rows, isLive: false, got: 0, drawn: 0, waiting: [] });
         await this.ask(id, true);
     }
 
@@ -110,6 +116,8 @@ export class RemoteTerminals {
         const shown = this.shown.get(id);
         if (!shown) return;
         shown.isLive = true;
+        shown.waiting = [];
+        shown.drawn = shown.got;
         this.emit('terminalReset', { id, windowsBuild: typeof windowsBuild === 'number' ? windowsBuild : 0 });
         const wanted = textOf(modes).slice(0, LONGEST_MODES);
         if (wanted) this.emit('terminalData', { id, data: wanted, isReplay: true });
@@ -117,8 +125,27 @@ export class RemoteTerminals {
 
     private take(link: Link, { view, data, end, isReplay }: Fields): void {
         const id = `${link.id}/${textOf(view)}`;
-        if (typeof end === 'number') link.tell('terminal-seen', { view, upTo: end });
-        if (this.shown.get(id)?.isLive) this.emit('terminalData', { id, data: textOf(data), ...(isReplay === true ? { isReplay } : {}) });
+        const [shown, text] = [this.shown.get(id), textOf(data)];
+        if (!shown?.isLive || typeof end !== 'number') return;
+        shown.got += text.length;
+        shown.waiting.push({ got: shown.got, end });
+        if (shown.got - shown.drawn > MOST_UNDRAWN) {
+            this.leave(id);
+            return this.emit('terminalExit', { id });
+        }
+        this.emit('terminalData', { id, data: text, got: shown.got, ...(isReplay === true ? { isReplay } : {}) });
+    }
+
+    /** Only what is on the screen counts as arrived, otherwise a flood would pile up in the interface. */
+    drawn(id: string, got: number): void {
+        const shown = this.shown.get(id);
+        if (!shown || !(got > shown.drawn)) return;
+        shown.drawn = Math.min(got, shown.got);
+        const done = shown.waiting.filter((entry) => entry.got <= got);
+        shown.waiting = shown.waiting.slice(done.length);
+        const { deviceId, view } = placeOf(id);
+        const upTo = done.at(-1)?.end;
+        if (upTo !== undefined) this.devices.link(deviceId)?.tell('terminal-seen', { view, upTo });
     }
 
     /** One part after the other, so that typing gets through in between. */

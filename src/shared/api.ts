@@ -237,6 +237,8 @@ export interface Requests {
     allowOperating: (id: string, isAllowed: boolean) => void;
     /** A terminal of another device is no longer visible here. */
     leaveTerminal: (terminalId: string) => void;
+    /** So much of a terminal on another device is on the screen, only then more comes. */
+    terminalDrawn: (terminalId: string, got: number) => void;
     /** Copies a file to the device of this terminal. The answer is its path there. */
     sendFile: (terminalId: string, name: string, data: ArrayBuffer) => { path: string; system: System };
 }
@@ -246,8 +248,8 @@ export type RequestName = keyof Requests;
 export interface Events {
     snapshot: Partial<Snapshot>;
     detail: SessionDetail;
-    /** `isReplay`: drawn once more, its queries have been answered long ago. */
-    terminalData: { id: string; data: string; isReplay?: boolean };
+    /** `isReplay`: drawn once more, its queries have been answered long ago. `got`: to be reported with `terminalDrawn`. */
+    terminalData: { id: string; data: string; isReplay?: boolean; got?: number };
     /** An empty screen before everything is drawn again. `windowsBuild` is 0 on a Mac. */
     terminalReset: { id: string; windowsBuild: number };
     /** `isForeign`: another device determines it. */

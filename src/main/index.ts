@@ -26,7 +26,7 @@ import { Outbox } from './devices/Outbox.ts';
 import { OrderLog } from './devices/order-log.ts';
 import { Orders } from './devices/Orders.ts';
 import { Inbox } from './devices/Inbox.ts';
-import { Operators } from './devices/Operators.ts';
+import { Operators, windowsBuild } from './devices/Operators.ts';
 import { RemoteTerminals } from './devices/RemoteTerminals.ts';
 import { HERE } from './claude/SizeKeeper.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
@@ -120,6 +120,11 @@ function start(): void {
             onExit: (id) => {
                 windows.emit('terminalExit', { id });
                 operators?.ended(id);
+            },
+            onStart: (id, viewer) => {
+                // The window here empties itself only when it was started here.
+                if (viewer !== HERE) windows.emit('terminalReset', { id, windowsBuild: windowsBuild() });
+                operators?.started(id);
             },
             onSize: (id, size, owns) => {
                 windows.emit('terminalSize', { id, ...size, isForeign: !owns(HERE) });

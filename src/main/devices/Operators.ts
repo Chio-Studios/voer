@@ -46,7 +46,7 @@ export interface OperatorAccess {
     onVisit: (deviceName: string, title: string) => void;
 }
 
-const windowsBuild = () => (system() === 'windows' ? Number(release().split('.')[2]) || 0 : 0);
+export const windowsBuild = () => (system() === 'windows' ? Number(release().split('.')[2]) || 0 : 0);
 
 function readSize({ cols, rows }: Fields): TerminalSize | undefined {
     const isFine = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 2 && value <= LARGEST;
@@ -100,6 +100,7 @@ export class Operators {
             },
             onForget: (id) => {
                 access.inbox.drop(id);
+                this.forgetVisits(id);
                 this.remove((viewer) => viewer.link.id === id);
             },
         });
@@ -107,7 +108,11 @@ export class Operators {
 
     /** A permission may have been taken away. */
     changed(): void {
-        for (const { id, mayOperate } of this.devices.state().devices) if (!mayOperate) this.access.inbox.drop(id);
+        for (const { id, mayOperate } of this.devices.state().devices) {
+            if (mayOperate) continue;
+            this.access.inbox.drop(id);
+            this.forgetVisits(id);
+        }
         for (const { link, view } of this.viewers.values()) if (!this.devices.mayOperate(link.id)) link.tell('terminal-gone', { view });
         this.remove((viewer) => !this.devices.mayOperate(viewer.link.id));
     }
@@ -146,7 +151,9 @@ export class Operators {
         if (!window || !size) return { refusal: 'gone' };
         const key = this.key(link, view);
         if (!this.viewers.has(key) && [...this.viewers.values()].filter((viewer) => viewer.link === link).length >= MOST_WINDOWS) return { refusal: 'many' };
-        const terminal = place.part === 'claude' ? window : terminals.own(window.id);
+        const terminal = place.part === 'claude' ? window : terminals.own(window.id, false);
+        // Also without a running program, so that this device can own the size once it runs.
+        terminals.resize(terminal.id, size.cols, size.rows, link.id);
         // After a broken connection only what is still running is shown again.
         if (terminal.running || body.isStart === true) terminals.start(terminal.id, size.cols, size.rows, link.id);
         this.viewers.set(key, { link, view, terminalId: terminal.id, sent: 0, seen: 0, isFresh: true, replayedTo: 0 });
@@ -154,6 +161,11 @@ export class Operators {
         this.publish();
         this.plan();
         return { isRunning: terminals.list().some((entry) => entry.id === terminal.id && entry.running) };
+    }
+
+    /** Allowed again, it is a new visit and is announced as one. */
+    private forgetVisits(deviceId: string): void {
+        for (const key of [...this.visits.keys()]) if (key.startsWith(`${deviceId} `)) this.visits.delete(key);
     }
 
     private noteVisit(deviceId: string, window: OpenTerminal): void {
@@ -203,6 +215,12 @@ export class Operators {
 
     output(terminalId: string): void {
         if (this.viewers.size > 0 && this.watching(terminalId).length > 0) this.plan();
+    }
+
+    /** Begun again, so every screen starts empty as well. */
+    started(terminalId: string): void {
+        for (const viewer of this.watching(terminalId)) viewer.isFresh = true;
+        this.output(terminalId);
     }
 
     ended(terminalId: string): void {

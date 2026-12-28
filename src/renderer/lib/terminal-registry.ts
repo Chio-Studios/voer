@@ -65,15 +65,19 @@ function themeNow(): ITheme {
 }
 
 /** Drawn once more. Whatever it asks was answered long ago, so xterm must not answer again. */
-function replay(entry: Entry, data: string): void {
+function replay(entry: Entry, data: string, onDrawn?: () => void): void {
     entry.replays++;
-    entry.terminal.write(data, () => entry.replays--);
+    entry.terminal.write(data, () => {
+        entry.replays--;
+        onDrawn?.();
+    });
 }
 
-api.on('terminalData', ({ id, data, isReplay }) => {
+api.on('terminalData', ({ id, data, isReplay, got }) => {
     const entry = entries.get(id);
-    if (entry && isReplay) replay(entry, data);
-    else entry?.terminal.write(data);
+    const onDrawn = got === undefined ? undefined : () => void api.request('terminalDrawn', id, got);
+    if (entry && isReplay) replay(entry, data, onDrawn);
+    else entry?.terminal.write(data, onDrawn);
 });
 
 api.on('terminalReset', ({ id, windowsBuild }) => {

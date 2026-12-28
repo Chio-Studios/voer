@@ -41,6 +41,8 @@ await runChecks(85_000, async () => {
     const toggle = `[...document.querySelectorAll('.device-rows [role="switch"]')].at(-1)`;
     await there.until(`!!${toggle}`);
     await there.run(`${toggle}.click()`);
+    await there.run(`${toggle}.scrollIntoView({ block: 'center' })`);
+    await sleep(300);
     await there.picture('1-switch');
     check('on: the window appears by itself', await here.until(`!!document.querySelector('.remote-window .xterm')`));
     const screen = `(document.querySelector('.remote-window .xterm-rows')?.innerText.replace(/\\u00a0/g, ' ') ?? '')`;

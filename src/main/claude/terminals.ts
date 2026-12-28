@@ -59,6 +59,8 @@ interface Listeners {
     onChange: () => void;
     /** `owner` is whose size it is, see `SizeKeeper`. */
     onSize?: SizeListener;
+    /** A program begins on an empty screen. Without a viewer nobody has asked for it to be shown. */
+    onStart?: (id: string, viewer: string | undefined) => void;
 }
 
 const DRAFT_DELAY = 900;
@@ -142,14 +144,14 @@ export class Terminals {
         return info;
     }
 
-    /** The terminal inside a Claude window. If one already stands alone for the same project, it moves in. */
-    own(claudeId: string): OpenTerminal {
+    /** The terminal inside a Claude window. If one already stands alone for the same project, it moves in, but only for the person here: another device must not get hold of it that way. */
+    own(claudeId: string, mayMoveIn = true): OpenTerminal {
         const claude = this.entries.get(claudeId)?.info;
         if (claude?.kind !== 'claude') throw new SpokenError(() => t.sessions.thisClaudeWindowIsNo);
         const known = this.list().find((info) => info.belongsTo === claudeId);
         if (known) return known;
         const place = claude.project ?? claude.cwd;
-        const free = [...this.entries.values()].find(({ info }) => info.kind === 'shell' && !info.belongsTo && (info.project ?? info.cwd) === place && info.title === projectName(info.cwd).name);
+        const free = mayMoveIn && [...this.entries.values()].find(({ info }) => info.kind === 'shell' && !info.belongsTo && (info.project ?? info.cwd) === place && info.title === projectName(info.cwd).name);
         if (!free) return this.create('shell', place, { belongsTo: claudeId, ...(claude.project ? { project: claude.project } : {}) });
         free.info = { ...free.info, belongsTo: claudeId };
         this.listeners.onChange();
@@ -188,6 +190,7 @@ export class Terminals {
         const pty = spawn(file, args, { name: 'xterm-256color', cwd: existsSync(cwd) ? cwd : homedir(), ...entry.size, env: environment(), ...CONSOLE() });
         entry.pty = pty;
         entry.output.clear();
+        this.listeners.onStart?.(id, viewer);
         entry.isReady = false;
         entry.startedAt = Date.now();
         entry.hasReported = false;
