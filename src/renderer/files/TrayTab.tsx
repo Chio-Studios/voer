@@ -6,6 +6,7 @@ import { parsePatch } from '../lib/diff.ts';
 import { shortPath } from '../lib/format.ts';
 import { useStore } from '../lib/store.ts';
 import { Button } from '../ui/Button.tsx';
+import { ConfirmButton } from '../ui/ConfirmButton.tsx';
 import { Quiet } from '../widgets/Widget.tsx';
 import { t } from '../../texts/index.ts';
 
@@ -57,9 +58,7 @@ function TrayRow({ item }: { item: TrayItem }) {
                 </div>
                 {item.isSteering && <em className="steers">{t.shares.steering}</em>}
                 {!isOut && <em data-state={state}>{t.shares.states[state]}</em>}
-                <Button icon="trash" disabled={isBusy} onClick={() => void attempt(() => api.request('discardFile', item.id))}>
-                    {!isOut && state === 'different' ? t.shares.keep : t.shares.discard}
-                </Button>
+                <ConfirmButton icon="trash" label={t.shares.discard} isBusy={isBusy} onConfirm={() => void attempt(() => api.request('discardFile', item.id))} />
                 <Button icon={isOpen ? 'up' : 'down'} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
                     {t.shares.look}
                 </Button>

@@ -26,8 +26,8 @@ export function ShareForm({ deviceId, start, onDone }: { deviceId: string; start
     const include = (path: string, isOn: boolean) => change({ includes: isOn ? [...draft.includes, path] : draft.includes.filter((entry) => entry !== path) });
     const save = async () => {
         const words = excludes.split(',').map((word) => word.trim()).filter(Boolean);
-        await attempt(() => api.request('saveShare', deviceId, { ...draft, excludes: words }));
-        onDone();
+        const isSaved = await attempt(() => api.request('saveShare', deviceId, { ...draft, excludes: words }).then(() => true));
+        if (isSaved) onDone();
     };
     return (
         <div className="share-form">

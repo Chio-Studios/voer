@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import type { TransferEntry } from '../../shared/shares.ts';
 import { SpokenError, t } from '../../texts/index.ts';
 import { isFields } from '../lib/fields.ts';
+import { throttle } from '../lib/throttle.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 
 /** Per device, so that none can push out what another one did. */
 const MOST = 300;
 const MOST_NAMES = 5000;
+const SAVED_EVERY = 300;
 const TOGETHER = 60_000;
 const KEPT = 30 * 24 * 3_600_000;
 
@@ -31,6 +33,7 @@ export class TransferLog {
     private entries: Saved[];
     private readonly folder: string;
     private readonly onChange: () => void;
+    private readonly save = throttle(() => this.write(), SAVED_EVERY);
 
     constructor(data: string, onChange: () => void) {
         this.folder = join(data, 'devices');
@@ -59,7 +62,10 @@ export class TransferLog {
         const own = this.entries.filter(({ deviceId, kept: hasOld }) => deviceId === entry.deviceId && !hasOld);
         const tooOld = new Set(own.slice(MOST));
         this.entries = this.entries.filter((known) => !tooOld.has(known));
-        this.keep();
+        // Without its entry an old version would be cleared away at the next start.
+        if (kept) this.write();
+        else this.save();
+        this.onChange();
     }
 
     /** The old version and where it belongs. */
@@ -95,12 +101,11 @@ export class TransferLog {
         }
     }
 
-    private keep(): void {
+    private write(): void {
         try {
             writeJson(join(this.folder, 'transfers.json'), this.entries);
         } catch {
             // Still visible until the next start, and the next entry tries again.
         }
-        this.onChange();
     }
 }

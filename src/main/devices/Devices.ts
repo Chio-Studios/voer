@@ -490,6 +490,8 @@ export class Devices {
             });
             if (!isCurrent()) return;
             this.store.put({ ...introduction, name: this.ownName(id, introduction.name), id, address, lastSeenAt: Date.now(), ...(typed ? { typed } : {}) });
+            // Unpaired only over there, this side still remembers what was allowed before.
+            for (const topic of this.topics) topic.onForget?.(id);
             this.endPairing('paired');
         } catch (error) {
             if (!isCurrent()) return;

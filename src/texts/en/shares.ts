@@ -68,7 +68,6 @@ export const shares: typeof Form = {
     replace: 'Replace',
     sendIt: 'Send',
     discard: 'Discard',
-    keep: 'Keep',
     look: 'Look',
     noText: 'Not text, so there is no comparison. Only accept it if you know what it is.',
     noChange: 'No difference.',

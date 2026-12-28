@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
-import { RULES, type FolderCheck, type PlannedFile, type SharesState, type TransferPlan, type TransferResult, type TransferWish, type TrayItem, type TrayView, type WithheldFile } from '../../shared/shares.ts';
+import { fileState, RULES, type FolderCheck, type PlannedFile, type SharesState, type TransferPlan, type TransferResult, type TransferWish, type TrayItem, type TrayView, type WithheldFile } from '../../shared/shares.ts';
 import { SpokenError, t } from '../../texts/index.ts';
 import type { Devices } from '../devices/Devices.ts';
 import { run } from '../lib/run.ts';
@@ -47,7 +47,7 @@ export class ShareDesk {
     private async shown({ root, hash, ...item }: Waiting): Promise<TrayItem> {
         if (item.direction === 'out') return item;
         const now = await ownFolder(root).stateOf(item.path).catch(() => undefined);
-        return { ...item, state: now === '' ? 'new' : now === hash ? 'same' : 'different' };
+        return { ...item, state: now === undefined ? 'different' : fileState(now, hash) };
     }
 
     check(folder: string): Promise<FolderCheck> {
@@ -71,7 +71,7 @@ export class ShareDesk {
             const place = this.target(wish, file.path);
             const now = await ownFolder(place.root).stateOf(place.path).catch(() => undefined);
             if (now === undefined) withheld.push({ path: file.path, reason: 'unreadable' });
-            else planned.push({ ...file, state: now === '' ? 'new' : now === file.hash ? 'same' : 'different', isSteering: wish.folder === RULES || isSteering(join(place.root, place.path)) });
+            else planned.push({ ...file, state: fileState(now, file.hash), isSteering: wish.folder === RULES || isSteering(join(place.root, place.path)) });
         }
         return { files: planned, withheld };
     }

@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import type { TrayItem } from '../../shared/shares.ts';
 import { SpokenError, t } from '../../texts/index.ts';
 import { isFields } from '../lib/fields.ts';
+import { throttle } from '../lib/throttle.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 
 const MOST = 5000;
+/** Thousands of files can come in one go. */
+const SAVED_EVERY = 300;
 const MOST_TOGETHER = 500_000_000;
 
 /** `root`: the real folder here for `in`, the id of the folder there for `out`. */
@@ -19,10 +22,12 @@ export class Tray {
     items: Waiting[];
     private readonly folder: string;
     private readonly onChange: () => void;
+    private readonly save: () => void;
 
     constructor(data: string, onChange: () => void) {
         this.folder = join(data, 'devices/tray');
         this.onChange = onChange;
+        this.save = throttle(() => writeJson(join(this.folder, 'items.json'), this.items), SAVED_EVERY);
         const saved = readJson(join(this.folder, 'items.json'));
         this.items = Array.isArray(saved) ? saved.filter(isWaiting) : [];
         const known = new Set(this.items.map(({ id }) => id));
@@ -69,7 +74,7 @@ export class Tray {
     }
 
     private keep(): void {
-        writeJson(join(this.folder, 'items.json'), this.items);
+        this.save();
         this.onChange();
     }
 }

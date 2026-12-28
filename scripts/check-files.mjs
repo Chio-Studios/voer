@@ -60,7 +60,7 @@ await runChecks(80_000, async () => {
     await there.run(`${hint}.click()`);
     const row = (path) => `[...document.querySelectorAll('.tray-rows > li')].find((entry) => entry.textContent.includes('${path}'))`;
     await there.until(`!!${row('naming.md')}`);
-    await there.run(`${row('naming.md')}.querySelector('button').click()`);
+    await there.run(`${row('naming.md')}.querySelector('button[aria-expanded]').click()`);
     check('the difference is shown before the decision', await there.until(`/No abbreviations/.test(${row('naming.md')}.querySelector('.line.add')?.textContent)`), await there.run(`${row('naming.md')}.innerText`));
     await there.picture('f3-tray');
     await there.run(`${row('naming.md')}.querySelector('.tray-decision .primary').click()`);

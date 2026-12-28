@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Settings } from '../../shared/types.ts';
 import { t } from '../../texts/index.ts';
+import { throttle } from '../lib/throttle.ts';
 import type { Devices } from '../devices/Devices.ts';
 import { ClaudeShares } from './ClaudeShares.ts';
 import type { ShareParts } from './handlers.ts';
@@ -16,6 +17,7 @@ import { Tray } from './Tray.ts';
 const CLEANED = 6 * 3_600_000;
 /** Many files in one go are one piece of news. */
 const NEWS_WAITS = 1500;
+const SHOWN_EVERY = 300;
 
 interface SharesOptions {
     data: string;
@@ -41,7 +43,7 @@ export function createShares({ data, devices, settings, onChange, onNews, claude
         timer.unref();
         news.set(key, { count, timer });
     };
-    const changed = () => onChange(tray.items.length);
+    const changed = throttle(() => onChange(tray.items.length), SHOWN_EVERY);
     const store = new ShareStore(data, () => settings().hiddenFolders);
     const log = new TransferLog(data, changed);
     const tray: Tray = new Tray(data, changed);

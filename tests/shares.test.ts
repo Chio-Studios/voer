@@ -377,3 +377,20 @@ test('A private folder that was ticked works like any other, and a new skill goe
     await mac.shares.desk.accept((await mac.shares.desk.state()).tray[0]?.id ?? '', '');
     assert.equal(readFileSync(join(mac.workspace, 'repo/skills/fresh/SKILL.md'), 'utf8'), 'fresh');
 });
+
+test('Unpaired only over there and paired again: nothing of the old permissions is left', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    share(pc, macId, { canRead: true });
+    pc.shares.store.set(macId, { hasRules: true, isFree: true });
+    await pc.devices.stop();
+    mac.devices.unpair(pcId);
+    await pc.devices.start();
+    await until(() => pc.devices.state().devices[0]?.state !== 'connected', 'turned away');
+    assert.equal(pc.shares.store.of(macId).folders.length, 1);
+    mac.devices.openPairing();
+    void pc.devices.pairWith(`${HOST}:${mac.store.port}`);
+    await until(() => codeOf(mac) !== '' && codeOf(pc) !== '', 'code');
+    for (const entry of [mac, pc]) entry.devices.confirmPairing(codeOf(entry));
+    await until(() => mac.devices.connected().length === 1 && pc.devices.connected().length === 1, 'connected');
+    assert.deepEqual(pc.shares.store.of(macId), { folders: [], hasRules: false, isFree: false });
+});

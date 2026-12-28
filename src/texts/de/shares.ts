@@ -66,7 +66,6 @@ export const shares = {
     replace: 'Ersetzen',
     sendIt: 'Schicken',
     discard: 'Verwerfen',
-    keep: 'Behalten',
     look: 'Ansehen',
     noText: 'Kein Text, deshalb kein Vergleich. Nimm es nur an, wenn du weißt, was es ist.',
     noChange: 'Kein Unterschied.',

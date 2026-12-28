@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { RULES, type FileState, type Offer, type Share, type SharedFileList } from '../../shared/shares.ts';
+import { fileState, RULES, type FileState, type Offer, type Share, type SharedFileList } from '../../shared/shares.ts';
 import { Inbox } from '../devices/Inbox.ts';
 import type { Devices } from '../devices/Devices.ts';
 import type { Link } from '../devices/Link.ts';
@@ -46,7 +46,7 @@ export class SharedFiles {
     private readonly devices: Devices;
     private readonly access: SharedFilesAccess;
     private readonly arriving: Inbox;
-    private readonly wanted = new Map<string, { folder: string; path: string; hash: string; by: string }>();
+    private readonly wanted = new Map<string, { deviceId: string; folder: string; path: string; hash: string; by: string }>();
     private readonly open = new Map<string, Open>();
     private readonly searches = new Map<string, number[]>();
 
@@ -79,6 +79,7 @@ export class SharedFiles {
     private drop(deviceId: string): void {
         this.arriving.drop(deviceId);
         this.open.delete(deviceId);
+        for (const [id, wish] of this.wanted) if (wish.deviceId === deviceId) this.wanted.delete(id);
     }
 
     /** Names of the folders, never where they lie. */
@@ -178,7 +179,7 @@ export class SharedFiles {
         for (const file of (Array.isArray(body.files) ? body.files : []).slice(0, PAGE)) {
             const [path, hash] = isFields(file) ? [textOf(file.path), textOf(file.hash)] : ['', ''];
             const now = await folder.stateOf(path).catch(() => undefined);
-            states.push(now === undefined ? 'refused' : now === '' ? 'new' : now === hash ? 'same' : 'different');
+            states.push(now === undefined ? 'refused' : fileState(now, hash));
         }
         return { states };
     }
@@ -189,7 +190,7 @@ export class SharedFiles {
         // Refuses what never goes over the line, before a single byte is taken.
         this.access.store.folder(share).fullPath(path);
         const id = this.arriving.begin(link.id, partsOf(path)?.at(-1) ?? '', Number(body.size));
-        this.wanted.set(id, { folder: share.id, path, hash: textOf(body.hash), by: line(body.by, 200) });
+        this.wanted.set(id, { deviceId: link.id, folder: share.id, path, hash: textOf(body.hash), by: line(body.by, 200) });
         return { file: id };
     }
 

@@ -63,6 +63,9 @@ export interface SharedFileList {
 
 export type FileState = 'new' | 'same' | 'different';
 
+/** `now` is the hash of what lies there, empty for nothing. */
+export const fileState = (now: string, hash: string): FileState => (now === '' ? 'new' : now === hash ? 'same' : 'different');
+
 /** One line of the preview before anything is transferred. */
 export interface PlannedFile extends SharedFile {
     state: FileState;
