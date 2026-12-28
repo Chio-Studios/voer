@@ -25,6 +25,7 @@ import { MasterDevices } from './devices/MasterDevices.ts';
 import { Outbox } from './devices/Outbox.ts';
 import { OrderLog } from './devices/order-log.ts';
 import { Orders } from './devices/Orders.ts';
+import { createShares } from './shares/createShares.ts';
 import { Inbox } from './devices/Inbox.ts';
 import { Operators, windowsBuild } from './devices/Operators.ts';
 import { RemoteWork } from './devices/RemoteWork.ts';
@@ -220,6 +221,17 @@ function start(): void {
         step: (sessionId, step) => hub.transcripts.step(sessionId, step),
     });
     const remoteTerminals = new RemoteTerminals(devices, (name, payload) => windows.emit(name, payload));
+    const shares = createShares({
+        data,
+        devices,
+        settings: () => hub.store.settings,
+        onChange: (waiting) => {
+            hub.setShared({ waitingFiles: waiting });
+            windows.emit('shares', null);
+        },
+        onNews: (heading, words) => notices.files(heading, words),
+    });
+    hub.shares = shares.claude;
     hub.elsewhere = new MasterDevices(devices, shared, orders);
     powerMonitor.on('resume', () => devices.wake());
     const camera = new Camera();
@@ -264,7 +276,7 @@ function start(): void {
     app.on('quit', () => noteQuit('quit'));
     // macOS shows an app as open as long as anything it started is alive. So it goes last.
     finishBeforeQuit(app, finish);
-    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork: new RemoteWork(devices) });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork: new RemoteWork(devices), shareParts: shares });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();

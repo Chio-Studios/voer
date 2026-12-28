@@ -8,6 +8,7 @@ import type { BoardColumn, BoardPlace, BoardWish, GitHubDetail, GitHubIssue, Git
 import type { MadeWorktree, ProjectDisk, WorktreeWish } from './project.ts';
 import type { PushProject, PushResult, PushWish } from './push.ts';
 import type { SetupCheck } from './setup.ts';
+import type { FolderCheck, Offer, Share, SharesState, TransferPlan, TransferResult, TransferWish, TrayView } from './shares.ts';
 import type { TerminalSize } from './terminal.ts';
 import type { ScreenSize, SimulatorApp, SimulatorInput } from './simulator.ts';
 import type { CleanupItem } from './system.ts';
@@ -245,6 +246,24 @@ export interface Requests {
     remotePatch: (window: string, repo: string, scope: DiffScope, path: string) => string;
     remoteCommits: (window: string, repo: string, amount: number) => CommitList;
     remoteStep: (window: string, stepId: string) => StepDetail;
+    /** Folders each device may use, what waits and what went where. */
+    sharesState: () => SharesState;
+    /** What is in a folder and what of it is private, before it is shared. */
+    checkShare: (folder: string) => FolderCheck;
+    saveShare: (deviceId: string, share: Omit<Share, 'id'> & { id?: string }) => void;
+    removeShare: (deviceId: string, id: string) => void;
+    setShares: (deviceId: string, part: { hasRules?: boolean; isFree?: boolean }) => void;
+    /** What another device shares with this one. */
+    sharesOn: (deviceId: string) => Offer;
+    planTransfer: (wish: TransferWish) => TransferPlan;
+    transferFiles: (wish: TransferWish, paths: string[]) => TransferResult;
+    trayView: (id: string) => TrayView;
+    /** `base` is the state of the file the person has seen. */
+    acceptFile: (id: string, base: string) => void;
+    discardFile: (id: string) => void;
+    restoreFile: (id: string) => void;
+    /** A file dialog, empty if nothing was chosen. */
+    chooseFile: () => string;
     /** Copies a file to the device of this terminal. The answer is its path there. */
     sendFile: (terminalId: string, name: string, data: ArrayBuffer) => { path: string; system: System };
 }
@@ -267,6 +286,8 @@ export interface Events {
     follow: View;
     update: UpdateState;
     devices: DevicesState;
+    /** Something about shared files has changed, `sharesState` has it. */
+    shares: null;
     warning: string;
     /** Someone is back at the app after a break. */
     returned: AwaySpan;

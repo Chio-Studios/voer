@@ -82,6 +82,12 @@ export class Notices {
         send(heading, words, () => this.windows.show());
     }
 
+    /** Files from another device wait, or have gone in. */
+    files(heading: string, words: string): void {
+        this.windows.emit('warning', `${heading}: ${words}`);
+        send(heading, words, () => this.windows.show());
+    }
+
     newVersion(version: string): void {
         send(t.app.newVersionIsThere(version), t.app.newVersionNote, () => this.windows.show());
     }

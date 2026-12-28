@@ -21,6 +21,7 @@ import { Notice } from './views/Notice.tsx';
 import { NoteView } from './views/NoteView.tsx';
 import { ProjectView } from './project/ProjectView.tsx';
 import { DocView } from './views/DocView.tsx';
+import { FilesModal } from './files/FilesModal.tsx';
 import { RemoteView } from './views/RemoteView.tsx';
 import { SessionView } from './views/SessionView.tsx';
 import { TaskView } from './views/TaskView.tsx';
@@ -160,6 +161,7 @@ export function App() {
             {overlay === 'push' && <PushModal />}
             {overlay === 'servers' && <ServerModal />}
             {overlay === 'team' && <TeamModal />}
+            {overlay === 'files' && <FilesModal />}
             {handover && <HandOver handover={handover} />}
             <Notice />
             <HandLayer />

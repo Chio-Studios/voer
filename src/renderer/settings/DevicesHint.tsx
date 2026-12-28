@@ -1,11 +1,32 @@
-import { useStore } from '../lib/store.ts';
+import { setState, useStore } from '../lib/store.ts';
 import { useDevices } from '../lib/useLive.ts';
 import { Button } from '../ui/Button.tsx';
 import { openSettings } from './open.ts';
 import { t } from '../../texts/index.ts';
 
+function FilesHint() {
+    const amount = useStore((state) => state.data.waitingFiles);
+    if (amount === 0) return null;
+    const label = t.shares.waitingHint(amount);
+    return (
+        <Button className="devices-hint" icon="folder" data-connected aria-label={label} title={label} onClick={() => setState({ overlay: 'files' })}>
+            {amount}
+        </Button>
+    );
+}
+
+/** The devices themselves, and what waits for a decision between them. */
+export function DevicesHints() {
+    return (
+        <>
+            <FilesHint />
+            <DevicesHint />
+        </>
+    );
+}
+
 /** Always visible while a port is open. */
-export function DevicesHint() {
+function DevicesHint() {
     const state = useDevices();
     const operators = useStore((store) => store.data.operators);
     if (!state?.isOn) return null;

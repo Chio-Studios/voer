@@ -60,6 +60,19 @@ export async function start(name, debugPort, language) {
 export const isConnected = `workspace.request('devicesState').then((state) => state.devices[0]?.state === 'connected')`;
 export const portOf = (side) => JSON.parse(readFileSync(join(side.home, 'data/devices/devices.json'), 'utf8')).port;
 
+/** Turns both on and pairs them, without the clicks that `check-devices.mjs` looks at. */
+export async function pairBoth(one, two) {
+    for (const side of [one, two]) {
+        await side.run(`workspace.request('switchDevices', true)`);
+        await side.run(`workspace.request('renameDevice', '${side.name}')`);
+    }
+    await one.run(`workspace.request('openPairing')`);
+    await two.run(`workspace.request('pairDevice', '127.0.0.1:${portOf(one)}')`);
+    const code = `workspace.request('devicesState').then((state) => state.pairing?.code)`;
+    await Promise.all([one, two].map((side) => side.until(code)));
+    for (const side of [one, two]) await side.run(`workspace.request('confirmPairing', '${await side.run(code)}')`);
+}
+
 /** Runs the work, ends everything it has started and says how it went. */
 export async function runChecks(most, work) {
     // Whatever hangs, nothing of it stays behind.

@@ -66,7 +66,7 @@ test('Background shells: command taken out of its wrapper, running commands donâ
 test('MCP: only with its own key, not from the browser, shows pages at the right window', async () => {
     const calls: unknown[] = [];
     const server = new McpServer(join(folder, 'daten'), { ownerName: () => 'Kim', isMaster: (id) => id === 't2',
-        listSessions: () => 'alle',
+        useShares: async (_id, tool) => tool, listSessions: () => 'alle',
         readSession: async () => 'gelesen',
         sendToSession: () => 'geschickt',
         startSession: () => 'gestartet',
@@ -86,7 +86,7 @@ test('MCP: only with its own key, not from the browser, shows pages at the right
         assert.equal((await send({ id: 1, method: 'ping' }, { origin: 'http://boese.example' })).status, 403);
         assert.equal((await send({ method: 'notifications/initialized' })).status, 202);
         const tools = (await (await send({ id: 2, method: 'tools/list' })).json()) as { result: { tools: { name: string }[] } };
-        assert.deepEqual(tools.result.tools.map((tool) => tool.name), ['show_preview', 'show_images', 'show_simulator', 'hide_preview', 'request_approval', 'list_open', 'create_worktree', 'tell_master', ...PREVIEW_TOOLS.map((tool) => tool.name)]);
+        assert.deepEqual(tools.result.tools.map((tool) => tool.name), ['show_preview', 'show_images', 'show_simulator', 'hide_preview', 'request_approval', 'list_open', 'create_worktree', 'tell_master', 'list_shared', 'search_shared', 'read_shared', 'fetch_shared', 'send_shared', 'compare_rules', ...PREVIEW_TOOLS.map((tool) => tool.name)]);
         await send({ id: 3, method: 'tools/call', params: { name: 'show_preview', arguments: { url: 'http://localhost:1/x', title: 'X' } } });
         const image = (await (await send({ id: 4, method: 'tools/call', params: { name: 'capture_preview', arguments: {} } })).json()) as { result: { content: { type: string }[] } };
         assert.equal(image.result.content[0]?.type, 'image');

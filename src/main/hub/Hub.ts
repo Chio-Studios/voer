@@ -17,7 +17,8 @@ import { readNotes } from '../widgets/knowledge.ts';
 import { padFolder, Pads } from '../widgets/pads.ts';
 import { PreviewControl } from '../preview/preview-control.ts';
 import { callPreviewTool } from '../preview/preview-tools.ts';
-import { McpServer } from '../claude/mcp-server.ts';
+import { McpServer, type ShareInput, type ShareTool } from '../claude/mcp-server.ts';
+import type { ClaudeShares } from '../shares/ClaudeShares.ts';
 import { descendants, readProcesses } from '../system/processes.ts';
 import { findRepositories, readProjects } from '../projects/projects.ts';
 import { readServices } from '../projects/services.ts';
@@ -99,7 +100,7 @@ const UNSEEN_COLUMNS = 150;
 const UNSEEN_ROWS = 45;
 
 function startSnapshot(settings: Settings, speech: Speech): Snapshot {
-    return { sessions: [], remotes: [], operators: [], orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
+    return { sessions: [], remotes: [], operators: [], waitingFiles: 0, orders: [], terminals: [], projects: [], services: [], notes: [], shells: [], pages: [], previews: [], statuses: [], github: NO_GITHUB, freshIssues: [], builds: [], buildsAt: 0, projectsAt: 0, problems: [], claudeVersion: '', commands: [], approvals: [], relays: [], watches: [], simulators: [], system: null, settings, speech, home: HOME, editors: platform.editors.installed(), ready: false };
 }
 
 export function hasTranscript(folder: string, sessionId: string): boolean {
@@ -121,6 +122,8 @@ export class Hub {
     private readonly master: Master;
     /** The person's other devices, for the tools of the master. */
     elsewhere: MasterDevices | undefined;
+    /** The shared folders of paired devices, for the tools of Claude. */
+    shares: ClaudeShares | undefined;
     readonly team = new Team({ sessions: () => this.stand.current.sessions, terminals: () => this.terminals.list(), deliver: (terminalId, text, isSent) => this.terminals.deliver(terminalId, text, isSent) });
     readonly relays = new Relays({
         sessions: () => this.stand.current.sessions,
@@ -241,6 +244,7 @@ export class Hub {
                 this.statusFiles.save(input);
                 return '';
             },
+            useShares: (terminalId, tool, input) => this.useShares(terminalId, tool, input),
             tellMaster: (terminalId, hint) => this.tellMaster(terminalId, hint),
             showSimulator: (terminalId, name, note) => this.pages.showSimulator(terminalId, name, note),
             showPreview: (terminalId, page) => this.pages.show(terminalId, page),
@@ -334,6 +338,20 @@ export class Hub {
         return this.elsewhere;
     }
 
+    private async useShares(terminalId: string, tool: ShareTool, { device, folder, path, query, to, file, name, start }: ShareInput): Promise<string> {
+        const { shares } = this;
+        if (!shares) throw new Error('There are no other devices.');
+        const terminal = this.terminals.list().find((entry) => entry.id === terminalId);
+        const session = this.stand.current.sessions.find((entry) => entry.id === terminal?.sessionId);
+        const caller = { terminalId, isMaster: terminal?.role === 'master', name: session?.title ?? terminal?.title ?? '', project: terminal?.project ?? '' };
+        if (tool === 'list_shared') return shares.list(caller, device, folder);
+        if (tool === 'search_shared') return shares.search(caller, device, query);
+        if (tool === 'read_shared') return shares.read(caller, device, folder, path, start);
+        if (tool === 'fetch_shared') return shares.fetch(caller, device, folder, path, to);
+        if (tool === 'send_shared') return shares.send(caller, device, folder, file, path);
+        return shares.compare(caller, device, name);
+    }
+
     /** Starts a session without anyone having to look at it. */
     wake({ id }: OpenTerminal): void {
         this.terminals.start(id, UNSEEN_COLUMNS, UNSEEN_ROWS);
@@ -352,7 +370,7 @@ export class Hub {
     }
 
     /** What the connection to the other devices contributes. */
-    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders' | 'operators'>>): void {
+    setShared(part: Partial<Pick<Snapshot, 'remotes' | 'orders' | 'operators' | 'waitingFiles'>>): void {
         this.publish(part);
     }
 

@@ -400,6 +400,8 @@ export interface Snapshot {
     remotes: RemoteSession[];
     /** Which windows of this computer are open on other devices. */
     operators: Operator[];
+    /** Files from or for other devices that wait for a decision. */
+    waitingFiles: number;
     /** What other devices wanted done here, the latest first. */
     orders: Order[];
     terminals: OpenTerminal[];

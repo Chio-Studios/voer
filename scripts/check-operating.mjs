@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { sleep } from './demo-app.mjs';
-import { check, isConnected, portOf, runChecks, sides, start } from './two-apps.mjs';
+import { check, isConnected, pairBoth, runChecks, sides, start } from './two-apps.mjs';
 
 /** Without WebGL xterm writes real text into the page, and that can be read. */
 const readable = (side) => side.run(`(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind.startsWith('webgl') ? null : get.call(this, kind, ...rest); }; })()`);
@@ -14,15 +14,7 @@ await runChecks(85_000, async () => {
     sides.sort((a, b) => b.name.localeCompare(a.name));
     const [here, there] = sides;
     await Promise.all(sides.map(readable));
-    for (const side of sides) {
-        await side.run(`workspace.request('switchDevices', true)`);
-        await side.run(`workspace.request('renameDevice', '${side.name}')`);
-    }
-    await here.run(`workspace.request('openPairing')`);
-    await there.run(`workspace.request('pairDevice', '127.0.0.1:${portOf(here)}')`);
-    const code = `workspace.request('devicesState').then((state) => state.pairing?.code)`;
-    await Promise.all(sides.map((side) => side.until(code)));
-    for (const side of sides) await side.run(`workspace.request('confirmPairing', '${await side.run(code)}')`);
+    await pairBoth(here, there);
     check('connected', (await here.until(isConnected)) && (await there.until(isConnected)));
 
     const size = (side) => side.run(`(() => { const rows = document.querySelectorAll('.view .xterm-rows > div'); return { rows: rows.length, font: getComputedStyle(document.querySelector('.view .xterm-rows')).fontSize }; })()`);
@@ -38,7 +30,7 @@ await runChecks(85_000, async () => {
     await here.until(`!!document.querySelector('.remote-view article')`);
     check('off: only reading, and it says how to get the window', await here.run(`!document.querySelector('.xterm') && /ganz bedienen/.test(document.querySelector('.remote-view .strip').textContent)`));
 
-    const toggle = `[...document.querySelectorAll('.device-rows [role="switch"]')].at(-1)`;
+    const toggle = `[...document.querySelectorAll('.device-rows [role="switch"]')].at(1)`;
     await there.until(`!!${toggle}`);
     await there.run(`${toggle}.click()`);
     await there.run(`${toggle}.scrollIntoView({ block: 'center' })`);

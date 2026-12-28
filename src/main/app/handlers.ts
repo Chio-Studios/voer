@@ -15,6 +15,8 @@ import { readRepoLabels } from '../github/issues.ts';
 import { deviceHandlers } from '../devices/handlers.ts';
 import type { Devices } from '../devices/Devices.ts';
 import type { Orders } from '../devices/Orders.ts';
+import type { ShareParts } from '../shares/handlers.ts';
+import { shareHandlers } from '../shares/handlers.ts';
 import type { RemoteWork } from '../devices/RemoteWork.ts';
 import type { RemoteTerminals } from '../devices/RemoteTerminals.ts';
 import { HERE } from '../claude/SizeKeeper.ts';
@@ -59,9 +61,10 @@ export interface HandlerParts {
     orders: Orders;
     remoteTerminals: RemoteTerminals;
     remoteWork: RemoteWork;
+    shareParts: ShareParts;
 }
 
-function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork }: HandlerParts): Handlers {
+function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork, shareParts }: HandlerParts): Handlers {
     const known = createKnown(() => hub.snapshot());
     const workOf = async (scope: DiffScope, sessionId?: string) => (scope === 'session' && sessionId ? ((await hub.transcripts.work(sessionId)) ?? undefined) : undefined);
     let followed: View | null = null;
@@ -69,6 +72,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
     return {
         ...desk.handlers,
         ...deviceHandlers(devices, shared, orders, remoteTerminals, remoteWork),
+        ...shareHandlers(shareParts),
         handOver: (id, text) => hub.handOver(id, String(text).slice(0, 100_000)),
         snapshot: () => hub.snapshot(),
         openMaster: () => hub.openMaster(),
@@ -244,6 +248,11 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         handAssets: async () => {
             const [wasm, model] = await Promise.all([readFile(join(HANDS, 'vision.wasm')), readFile(join(HANDS, 'hand_landmarker.task'))]);
             return { wasm, model };
+        },
+        chooseFile: async () => {
+            if (!windows.main) return '';
+            const { filePaths } = await dialog.showOpenDialog(windows.main, { properties: ['openFile'] });
+            return filePaths[0] ?? '';
         },
         chooseFolder: async (from) => {
             const { settings } = hub.snapshot();
