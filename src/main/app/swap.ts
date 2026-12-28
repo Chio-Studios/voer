@@ -56,6 +56,7 @@ const PATIENCE = 3600_000;
 const STAYS_UP = 15_000;
 const SLOWEST_START = 120_000;
 const LOOK_UP = 1000;
+const LIST_TRIES = 4;
 const KEPT = ['settings.json', 'terminals.json'];
 /** Longer than the old app gives its processes to clean up (`leftovers.ts`), with room for slow answers of macOS. */
 const QUIT_ROUNDS = 180;
@@ -129,12 +130,13 @@ export async function startApp(plan: Pick<SwapPlan, 'target' | 'data' | 'env'>, 
  * Swaps the installed app for a new version: waits until none of its sessions is working, sets the old one aside,
  * starts the new one and brings the old one back if that fails. Runs in the new version, because it quits the old one.
  */
-export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps, machine: SwapMachine = platform.app.machine): Promise<boolean> {
+export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps, given: SwapMachine = platform.app.machine): Promise<boolean> {
+    const machine = patient(given, steps);
     const { pid, target, next, data, sessions } = plan;
     const folder = join(data, 'switch');
     const old = join(folder, machine.backup);
     mkdirSync(dirname(old), { recursive: true });
-    const say = (text: string) => appendFileSync(join(folder, 'switch.log'), `${new Date().toISOString()} ${text}\n`);
+    const say = (text: string) => attempt(() => appendFileSync(join(folder, 'switch.log'), `${new Date().toISOString()} ${text}\n`));
     const giveUp = (reason: string) => (say(`${reason}, nothing changed`), false);
 
     if (!machine.isApp(target) || !machine.isApp(next)) return giveUp('not this app');
@@ -144,17 +146,25 @@ export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps, machi
     try {
         await steps.verify(next);
     } catch (error) {
-        return giveUp(`the new version was refused: ${error instanceof Error ? error.message : String(error)}`);
+        return giveUp(`the new version was refused: ${wordsOf(error)}`);
     }
-    for (const name of KEPT) if (existsSync(join(data, name))) copyFileSync(join(data, name), join(folder, `${name}.before`));
+    // While the old app still runs: if the disk is full, nothing has happened yet.
+    try {
+        rmSync(old, { recursive: true, force: true });
+        machine.keep(target, old);
+        for (const name of KEPT) if (existsSync(join(data, name))) copyFileSync(join(data, name), join(folder, `${name}.before`));
+    } catch (error) {
+        return giveUp(`the old app could not be kept: ${wordsOf(error)}`);
+    }
     const conclude = (isDone: boolean) => writeJson(join(data, OUTCOME), { isDone, ...(plan.release ? { release: plan.release } : {}) });
     const terminals = runningTerminals(data);
-    say(`quitting the old app, ${terminals.length} windows continue afterwards`);
-    if (!(await stopApp(pid, target, steps, plan.env, machine))) return giveUp('the app could not be quit');
 
-    rmSync(old, { recursive: true, force: true });
-    machine.keep(target, old);
+    // From here on the old app may be gone. Whatever goes wrong, one of the two has to run in the end.
+    let isReplaced = false;
     try {
+        say(`quitting the old app, ${terminals.length} windows continue afterwards`);
+        if (!(await stopApp(pid, target, steps, plan.env, machine))) return giveUp('the app could not be quit');
+        isReplaced = true;
         await machine.place(next, target);
         conclude(true);
         if (await startApp(plan, terminals, steps, machine)) {
@@ -164,25 +174,50 @@ export async function swap(plan: SwapPlan, steps: SwapSteps = systemSteps, machi
         }
         say('the new app does not start');
     } catch (error) {
-        say(`error: ${error instanceof Error ? error.message : String(error)}`);
+        say(`error: ${wordsOf(error)}`);
     }
-    for (const entry of await runningIn(target, machine)) {
-        try {
-            process.kill(entry, 'SIGTERM');
-        } catch {
-            continue;
-        }
-    }
-    try {
-        await machine.place(old, target);
-    } catch (error) {
-        // Then the old app is still in its place, or in the folder of the swap.
-        say(`error while restoring: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    conclude(false);
-    for (const name of KEPT) if (existsSync(join(folder, `${name}.before`))) copyFileSync(join(folder, `${name}.before`), join(data, name));
-    say((await startApp(plan, terminals, steps, machine)) ? 'old app restored' : `the old app does not start either, it is in ${folder}`);
+    if (isReplaced) await restore();
+    attempt(() => conclude(false));
+    const isBack = await startApp(plan, terminals, steps, machine).catch((error: unknown) => (say(`error: ${wordsOf(error)}`), false));
+    say(isBack ? 'old app restored' : `the old app does not start either, it is in ${folder}`);
     return false;
+
+    async function restore(): Promise<void> {
+        for (const entry of await runningIn(target, machine).catch(() => [])) attempt(() => process.kill(entry, 'SIGTERM'));
+        try {
+            await machine.place(old, target);
+        } catch (error) {
+            // Then the old app is still in its place, or in the folder of the swap.
+            say(`error while restoring: ${wordsOf(error)}`);
+        }
+        for (const name of KEPT) attempt(() => existsSync(join(folder, `${name}.before`)) && copyFileSync(join(folder, `${name}.before`), join(data, name)));
+    }
+}
+
+const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** For everything that must not stop the way back. */
+function attempt(act: () => unknown): void {
+    try {
+        act();
+    } catch {
+        return;
+    }
+}
+
+/** One missed answer about the running programs must not end a swap halfway. */
+function patient(machine: SwapMachine, { sleep }: SwapSteps): SwapMachine {
+    const list = async () => {
+        for (let round = 1; ; round++) {
+            try {
+                return await machine.list();
+            } catch (error) {
+                if (round >= LIST_TRIES) throw error;
+                await sleep(1000);
+            }
+        }
+    };
+    return { ...machine, list };
 }
 
 export function readPlan(argv: string[]): SwapPlan | undefined {

@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, win32 } from 'node:path';
 import { APP_NAME } from '../../../shared/product.ts';
@@ -44,10 +44,10 @@ async function patiently(act: () => void, sleep = (ms: number) => new Promise((d
 
 /**
  * On Windows a folder with an open file cannot be deleted, and half of it would be gone by then. Renaming either works or changes
- * nothing. So the old app steps aside first and comes back if the new one cannot take its place.
+ * nothing. The names beside it are ones nobody else uses, because they are deleted. So the old app steps aside first and comes back if the new one cannot take its place.
  */
 export async function placeBeside(from: string, target: string, tries = TRIES): Promise<void> {
-    const [beside, aside] = [`${target}.new`, `${target}.old`];
+    const [beside, aside] = [`${target}.voer-update-new`, `${target}.voer-update-old`];
     for (const path of [beside, aside]) rmSync(path, { recursive: true, force: true });
     cpSync(from, beside, { recursive: true });
     if (existsSync(target)) await patiently(() => renameSync(target, aside), undefined, tries);
@@ -101,6 +101,12 @@ export const machine: SwapMachine = {
     },
     /** The list of installed programs should name the new version. A copy without the setup is not in it. */
     finish: (target, version) => {
-        if (existsSync(join(dirname(target), 'unins000.exe'))) execFile(win32.join(systemFolder(), 'reg.exe'), ['add', UNINSTALL, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true }, () => undefined);
+        if (!existsSync(join(dirname(target), 'unins000.exe'))) return;
+        try {
+            // Waited for, because this process ends right after and would take the other one along.
+            execFileSync(win32.join(systemFolder(), 'reg.exe'), ['add', UNINSTALL, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true, stdio: 'ignore', timeout: 10_000 });
+        } catch {
+            // Only the number in the list is old then.
+        }
     },
 };

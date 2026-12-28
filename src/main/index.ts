@@ -8,7 +8,7 @@ import { connect } from './app/handlers.ts';
 import { applyMoves, currentPath, knownMoves, loadMoves } from './app/moves.ts';
 import { endLeftovers } from './app/leftovers.ts';
 import { Notices } from './app/notices.ts';
-import { noteRunning, quitWish, waitForEnd } from './app/quit-request.ts';
+import { noteRunning, noteStaying, quitWish, waitForEnd } from './app/quit-request.ts';
 import { QUIT_NOW } from './platform/windows/release.ts';
 import { Secrets } from './app/secrets.ts';
 import { showDockIcon } from './app/dock-icon.ts';
@@ -58,6 +58,8 @@ function endOnSignal(): void {
 function mayClose(window: BrowserWindow, busy: number): boolean {
     if (isEnding || busy === 0) return true;
     const answer = dialog.showMessageBoxSync(window, { type: 'warning', message: busy === 1 ? t.app.aSessionIsStillWorking : t.app.sessionsAreStillWorking(busy), detail: t.app.closingCancelsThemYouCan, buttons: [t.app.leaveOpen, t.app.closeAnyway], defaultId: 0, cancelId: 0 });
+    // Whoever has asked for it, for example the setup, should not wait any longer.
+    if (answer !== 1 && system() === 'windows') noteStaying(app.getPath('userData'));
     return answer === 1;
 }
 
@@ -233,7 +235,8 @@ async function swapInstead(plan: SwapPlan): Promise<void> {
     await app.whenReady();
     const { release } = plan;
     // Checked once more by the new version itself, time has passed since the download.
-    app.exit((await swap(plan, { ...systemSteps, verify: (bundle) => (release ? platform.app.release.check(bundle, release.version) : undefined) })) ? 0 : 1);
+    const isDone = await swap(plan, { ...systemSteps, verify: (bundle) => (release ? platform.app.release.check(bundle, release.version) : undefined) }).catch(() => false);
+    app.exit(isDone ? 0 : 1);
 }
 
 /** Whoever starts the finished app with this could use everything it may do. The fuses do not cover it. */

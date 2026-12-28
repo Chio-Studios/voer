@@ -13,6 +13,13 @@ export const quitWish = (argv: string[]): typeof QUIT | typeof QUIT_NOW | undefi
 /** Who is running with this data folder, for whoever waits for its end. */
 export const noteRunning = (data: string) => writeJson(join(data, RUNNING_FILE), { pid: process.pid, at: Date.now() });
 
+/** The person wants to keep the app open. */
+export function noteStaying(data: string): void {
+    const path = join(data, RUNNING_FILE);
+    const saved = readJson(path);
+    if (isFields(saved)) writeJson(path, { ...saved, staysAt: Date.now() });
+}
+
 function isAlive(pid: number): boolean {
     try {
         process.kill(pid, 0);
@@ -24,11 +31,15 @@ function isAlive(pid: number): boolean {
 
 /** Waits until the running app has really ended. `false` if it stays, for example because the person wants to keep a session. */
 export async function waitForEnd(data: string, sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))): Promise<boolean> {
-    const saved = readJson(join(data, RUNNING_FILE));
+    const since = Date.now();
+    const read = () => readJson(join(data, RUNNING_FILE));
+    const saved = read();
     const pid = isFields(saved) && Number.isInteger(saved.pid) ? Number(saved.pid) : 0;
     if (pid < 2) return false;
     for (let waited = 0; waited < PATIENCE; waited += LOOK_EVERY) {
         if (!isAlive(pid)) return true;
+        const now = read();
+        if (isFields(now) && typeof now.staysAt === 'number' && now.staysAt >= since) return false;
         await sleep(LOOK_EVERY);
     }
     return false;

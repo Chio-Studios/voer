@@ -59,8 +59,8 @@ Filename: "{app}\voer-program\Voer.exe"; WorkingDir: "{app}"; Description: "{cm:
 [UninstallDelete]
 ; An update may have brought files the setup does not know.
 Type: filesandordirs; Name: "{app}\voer-program"
-Type: filesandordirs; Name: "{app}\voer-program.new"
-Type: filesandordirs; Name: "{app}\voer-program.old"
+Type: filesandordirs; Name: "{app}\voer-program.voer-update-new"
+Type: filesandordirs; Name: "{app}\voer-program.voer-update-old"
 ; Only copies of the program. Settings, windows and approvals stay, and nothing outside this folder is touched.
 Type: filesandordirs; Name: "{userappdata}\Voer\updates.noindex"
 Type: filesandordirs; Name: "{userappdata}\Voer\switch\before"

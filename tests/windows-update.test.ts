@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Downloads, readRelease } from '../src/main/app/downloads.ts';
-import { quitWish, waitForEnd } from '../src/main/app/quit-request.ts';
+import { noteStaying, quitWish, waitForEnd } from '../src/main/app/quit-request.ts';
 import { isSealed, sealText, type Sealed } from '../src/main/app/seal.ts';
 import { swap, type SwapPlan } from '../src/main/app/swap.ts';
 import type { ReleaseFiles, SwapMachine } from '../src/main/platform/platform.ts';
@@ -116,7 +116,11 @@ test('Windows update: one app takes the place of the other, or nothing changes',
     const [from, target] = [buildApp(join(folder, 'platz/neu'), '2'), buildApp(join(folder, 'platz/app'), '1')];
     writeFileSync(join(target, 'nur-alt.dll'), '');
     await placeBeside(from, target);
-    assert.deepEqual([versionIn(target), existsSync(join(target, 'nur-alt.dll')), existsSync(`${target}.old`), existsSync(`${target}.new`)], ['2', false, false, false]);
+    assert.deepEqual([versionIn(target), existsSync(join(target, 'nur-alt.dll')), existsSync(`${target}.voer-update-old`), existsSync(`${target}.voer-update-new`)], ['2', false, false, false]);
+    // Whatever else is beside it belongs to the person.
+    mkdirSync(`${target}.old`);
+    await placeBeside(from, target);
+    assert.ok(existsSync(`${target}.old`));
     await assert.rejects(placeBeside(join(folder, 'platz/fehlt'), target, 1));
     assert.equal(versionIn(target), '2');
 });
@@ -168,6 +172,58 @@ for (const [name, next, ends] of [['works', '2.0.0', true], ['goes back if the n
     });
 }
 
+function stage(name: string) {
+    const place = join(folder, name);
+    const [target, data] = [buildApp(join(place, 'app'), '1.0.0'), join(place, 'data')];
+    mkdirSync(data, { recursive: true });
+    const system = pretend();
+    const starts: string[] = [];
+    Object.assign(system, { isUp: () => versionIn(target) !== 'kaputt' });
+    const plan = (next: string): SwapPlan => ({ pid: system.launch(target), target, next: buildApp(join(place, 'new/Voer'), next), data, sessions: join(place, 'none'), env: '', isNow: true });
+    const steps = { start: (bundle: string) => (starts.push(versionIn(bundle)), system.start(bundle, '')), sleep: (ms: number) => new Promise<void>((done) => setTimeout(done, Math.min(ms, 20))), verify: () => undefined };
+    const read = (file: string) => readFileSync(join(data, file), 'utf8');
+    return { target, system, starts, plan, steps, read };
+}
+
+test('Windows update: a full disk is noticed before the old app is quit', async () => {
+    const { target, system, starts, plan, steps, read } = stage('voll');
+    const full = { ...system, keep: () => { throw new Error('ENOSPC'); } };
+    assert.equal(await swap(plan('2.0.0'), steps, full), false);
+    assert.deepEqual([system.asked, starts, versionIn(target)], [[], [], '1.0.0']);
+    assert.match(read('switch/switch.log'), /ENOSPC, nothing changed/);
+});
+
+test('Windows update: if the list of programs fails once, it goes on; if it fails for good, an app runs anyway', async () => {
+    const once = stage('einmal');
+    let calls = 0;
+    const list = () => {
+        if (++calls % 3 === 0) throw new Error('PowerShell does not answer');
+        return once.system.list();
+    };
+    assert.equal(await swap(once.plan('2.0.0'), once.steps, { ...once.system, list }), true);
+
+    for (const next of ['2.0.0', 'kaputt']) {
+        const gone = stage(`immer-${next}`);
+        const broken = () => {
+            if (gone.system.asked.length > 0) throw new Error('PowerShell does not answer');
+            return gone.system.list();
+        };
+        assert.equal(await swap(gone.plan(next), gone.steps, { ...gone.system, list: broken }), false);
+        assert.deepEqual([versionIn(gone.target), gone.starts], ['1.0.0', ['1.0.0']]);
+        assert.equal(JSON.parse(gone.read('switch/outcome.json')).isDone, false);
+    }
+});
+
+test('Windows update: if the list fails while the broken version runs, the old one still comes back', async () => {
+    const { target, system, starts, plan, steps } = stage('spaet');
+    const list = () => {
+        if (starts.length > 0) throw new Error('PowerShell does not answer');
+        return system.list();
+    };
+    assert.equal(await swap(plan('kaputt'), steps, { ...system, list }), false);
+    assert.deepEqual([versionIn(target), starts], ['1.0.0', ['kaputt', '1.0.0']]);
+});
+
 test('Quitting on request: the setup waits for the end and learns if the app stays', async () => {
     assert.deepEqual([['Voer.exe', '--quit'], ['Voer.exe', QUIT_NOW], ['Voer.exe', '--quit-later']].map(quitWish), ['--quit', QUIT_NOW, undefined]);
     const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
@@ -177,6 +233,9 @@ test('Quitting on request: the setup waits for the end and learns if the app sta
     assert.equal(await waitForEnd(data), false);
     writeFileSync(join(data, 'running.json'), JSON.stringify({ pid: child.pid }));
     assert.equal(await waitForEnd(data, async () => undefined), false);
+    const kept = waitForEnd(data);
+    noteStaying(data);
+    assert.equal(await kept, false);
     const ended = waitForEnd(data);
     child.kill('SIGKILL');
     assert.equal(await ended, true);
