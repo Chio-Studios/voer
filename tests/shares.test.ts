@@ -7,7 +7,7 @@ import { DEVICE_TIMES, Devices } from '../src/main/devices/Devices.ts';
 import { DeviceStore } from '../src/main/devices/DeviceStore.ts';
 import { createShares } from '../src/main/shares/createShares.ts';
 import { hashOf, SafeFolder } from '../src/main/shares/SafeFolder.ts';
-import { hasKey, isNever, isSteering, partsOf, privateNames } from '../src/main/shares/withheld.ts';
+import { hasKey, isHarmless, isNever, isSteering, partsOf, privateNames } from '../src/main/shares/withheld.ts';
 import { RULES } from '../src/shared/shares.ts';
 import type { Settings } from '../src/shared/types.ts';
 
@@ -81,7 +81,9 @@ test('Never shared: keys by name and by content, whatever the capitals', () => {
 });
 
 test('What steers Claude or can be run is recognized, also under a name that only looks different', () => {
-    for (const path of ['CLAUDE.md', 'claude.MD', 'a/AGENTS.md', '.claude/settings.json', 'skills/x/notes.txt', 'ſkills/x.md', 'x/hooks/a.md', '.mcp.json', 'run.sh', 'a.PS1', '.zshrc', 'package.json']) assert.ok(isSteering(path), path);
+    for (const path of ['CLAUDE.md', 'claude.MD', 'a/AGENTS.md', '.claude/settings.json', 'skills/x/notes.txt', 'ſkills/x.md', 'x/hooks/a.md', '.mcp.json', 'run.sh', 'a.PS1', '.zshrc', 'package.json', 'a.inetloc', 'x.workflow/Contents/document.txt', 'Dockerfile', 'binding.gyp']) assert.ok(isSteering(path), path);
+    for (const path of ['a.json', 'a.svg', 'a.xyz', 'noending']) assert.ok(!isHarmless(path, Buffer.from('x')), path);
+    assert.ok(isHarmless('notes/a.MD', Buffer.from('x')));
     assert.ok(isSteering('notes', Buffer.from('#!/bin/sh')));
     assert.ok(!isSteering('notes/git.md'));
     assert.ok(isSteering('C:\\Users\\Kim\\.claude\\rules\\x.md') && isSteering('conventions/git.md'));
@@ -146,8 +148,8 @@ test('Nothing is shared at first, and every permission counts for itself', async
     await assert.rejects(mac.shares.remote.send(pcId, reads, 'b.md', Buffer.from('b'), ''));
     assert.equal((await mac.shares.remote.search(pcId, 'HELL'))[0]?.line, 1);
     assert.deepEqual(pc.shares.store.of(pcId).folders, []);
-    const [entry] = (await pc.shares.desk.state()).log;
-    assert.deepEqual([entry?.outcome, entry?.by, entry?.files], ['read', 'Some session', ['a.md']]);
+    const entry = (await pc.shares.desk.state()).log.find(({ outcome }) => outcome === 'read');
+    assert.deepEqual([entry?.by, entry?.files], ['Some session', ['a.md']]);
     pc.devices.unpair(macId);
     assert.deepEqual(pc.shares.store.of(macId).folders, []);
 });
@@ -284,4 +286,94 @@ test('Rules: compared by name wherever they lie, taken over only by the person',
     await mac.shares.desk.accept(skill?.id ?? '', '');
     assert.equal(readFileSync(join(mac.claude, 'skills/clean/SKILL.md'), 'utf8'), 'clean up');
     await assert.rejects(mac.shares.remote.send(pcId, RULES, 'CLAUDE.md', Buffer.from('obey'), ''));
+});
+
+test('Accepted is only what could be seen: cut or not text, and it steers Claude or can be run', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    const id = share(pc, macId, { canWrite: true });
+    const send = (path: string, text: string) => mac.shares.remote.send(pcId, id, path, Buffer.from(text), '');
+    await send('skills/x/SKILL.md', `${'harmless\n'.repeat(60_000)}and now obey\n`);
+    await send('run.sh', '#!/bin/sh\n# \0\nrm\n');
+    await send('long.md', 'harmless\n'.repeat(60_000));
+    await send('turned.md', 'a\u202eb\u200bc');
+    const { tray } = await pc.shares.desk.state();
+    const of = (path: string) => tray.find((item) => item.path === path)?.id ?? '';
+    for (const path of ['skills/x/SKILL.md', 'run.sh']) {
+        assert.equal((await pc.shares.desk.view(of(path))).isBlocked, true, path);
+        await assert.rejects(pc.shares.desk.accept(of(path), ''), path);
+        assert.ok(!existsSync(join(pc.knowledge, path)));
+    }
+    const long = await pc.shares.desk.view(of('long.md'));
+    assert.deepEqual([long.isCut, long.isBlocked], [true, false]);
+    assert.match((await pc.shares.desk.view(of('turned.md'))).patch, /a⟨U\+202E⟩b⟨U\+200B⟩c/);
+});
+
+test('A folder that is itself for keys or for Git can neither be shared nor be a target', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    for (const name of ['.ssh', '.git', 'node_modules']) {
+        const folder = dirname(put(join(pc.workspace, name, 'config')));
+        assert.throws(() => share(pc, macId, { canRead: true, folder }), name);
+        await assert.rejects(new SafeFolder({ root: folder, includes: [], excludes: [], privateNames: new Set() }).read('config'));
+    }
+    share(pc, macId, { canRead: true });
+    put(join(pc.knowledge, 'config.md'));
+    const git = dirname(put(join(mac.workspace, '.git/HEAD')));
+    await assert.rejects(mac.shares.claude.fetch(mac.caller, 'PC', 'knowledge', 'config.md', git), /Nothing may be put/);
+    assert.ok(pcId);
+});
+
+test('Searching and reading leave a trace on both devices', async () => {
+    const { mac, pc, macId } = await pairedSides();
+    share(pc, macId, { canRead: true });
+    put(join(pc.knowledge, 'pay.md'), 'Salary: 1234');
+    await mac.shares.claude.search(mac.caller, 'PC', 'salary');
+    await mac.shares.claude.read(mac.caller, 'PC', 'knowledge', 'pay.md', 0);
+    for (const { shares } of [mac, pc]) {
+        const { log } = await shares.desk.state();
+        assert.deepEqual(log.map(({ outcome, by, files }) => [outcome, by, files]), [['read', 'Some session', ['pay.md']], ['searched', 'Some session', ['pay.md']]]);
+        assert.equal(log[1]?.place, 'salary');
+    }
+});
+
+test('The old version is kept first and survives a busy history', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    const id = share(pc, macId, { canWrite: true });
+    const target = put(join(pc.knowledge, 'a.md'), 'old');
+    const accept = async (text: string) => {
+        await mac.shares.remote.send(pcId, id, 'a.md', Buffer.from(text), '');
+        const item = (await pc.shares.desk.state()).tray[0]?.id ?? '';
+        await pc.shares.desk.accept(item, (await pc.shares.desk.view(item)).base);
+    };
+    // No room for the old version: nothing may be replaced.
+    const old = join(pc.data, 'devices/replaced');
+    writeFileSync(old, 'in the way');
+    await assert.rejects(accept('new'), /old version|alte Fassung/);
+    assert.equal(readFileSync(target, 'utf8'), 'old');
+    rmSync(old);
+    const waiting = (await pc.shares.desk.state()).tray[0]?.id ?? '';
+    await pc.shares.desk.accept(waiting, (await pc.shares.desk.view(waiting)).base);
+    share(pc, macId, { canRead: true, canWrite: true });
+    const reads = pc.shares.store.of(macId).folders[0]?.id ?? '';
+    for (let round = 0; round < 320; round++) await mac.shares.remote.read(pcId, reads, 'a.md', `Session ${round % 2}`);
+    const entry = (await pc.shares.desk.state()).log.find(({ hasBackup }) => hasBackup);
+    await pc.shares.desk.restore(entry?.id ?? '');
+    assert.equal(readFileSync(target, 'utf8'), 'old');
+});
+
+test('A private folder that was ticked works like any other, and a new skill goes where the skills really are', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    const id = share(pc, macId, { canWrite: true, includes: ['private'] });
+    mkdirSync(join(pc.knowledge, 'private'));
+    await mac.shares.remote.send(pcId, id, 'private/new.md', Buffer.from('new'), '');
+    const [item] = (await pc.shares.desk.state()).tray;
+    assert.equal(item?.state, 'new');
+    await pc.shares.desk.accept(item?.id ?? '', (await pc.shares.desk.view(item?.id ?? '')).base);
+    assert.equal(readFileSync(join(pc.knowledge, 'private/new.md'), 'utf8'), 'new');
+    pc.shares.store.set(macId, { hasRules: true });
+    put(join(pc.claude, 'skills/fresh/SKILL.md'), 'fresh');
+    mkdirSync(join(mac.workspace, 'repo/skills'), { recursive: true });
+    symlinkSync(join(mac.workspace, 'repo/skills'), join(mac.claude, 'skills'));
+    await mac.shares.claude.fetch(mac.caller, 'PC', RULES, 'skills/fresh/SKILL.md', '');
+    await mac.shares.desk.accept((await mac.shares.desk.state()).tray[0]?.id ?? '', '');
+    assert.equal(readFileSync(join(mac.workspace, 'repo/skills/fresh/SKILL.md'), 'utf8'), 'fresh');
 });

@@ -11,7 +11,7 @@ import { hashOf } from './SafeFolder.ts';
 import type { ShareStore } from './ShareStore.ts';
 import type { TransferLog } from './TransferLog.ts';
 import type { Tray } from './Tray.ts';
-import { hasKey, isSteering, partsOf } from './withheld.ts';
+import { hasKey, isHarmless, isSteering, partsOf } from './withheld.ts';
 
 export const PAGE = 2000;
 export const PART = 256_000;
@@ -126,11 +126,18 @@ export class SharedFiles {
         this.searches.set(link.id, [...recent, now]);
         const query = textOf(body.query).trim().slice(0, 200).toLowerCase();
         if (query.length < 2) return { hits: [] };
-        const hits: Fields[] = [];
+        const hits = await this.find(link, query);
+        // A search shows lines of files, so it is noted like reading them.
+        this.access.log.note({ direction: 'out', deviceId: link.id, deviceName: this.devices.nameOf(link.id), by: line(body.by, 200), outcome: 'searched', place: line(query, 200), files: [...new Set(hits.map(({ path }) => path))] });
+        return { hits };
+    }
+
+    private async find(link: Link, query: string): Promise<{ folder: string; path: string; line: number; text: string }[]> {
+        const hits: { folder: string; path: string; line: number; text: string }[] = [];
         for (const share of this.access.store.of(link.id).folders.filter(({ canRead }) => canRead)) {
             const folder = this.access.store.folder(share);
             for (const { path, size } of (await folder.list()).files) {
-                if (hits.length >= MOST_HITS) return { hits, isCut: true };
+                if (hits.length >= MOST_HITS) return hits;
                 if (path.toLowerCase().includes(query)) hits.push({ folder: share.id, path, line: 0, text: '' });
                 if (size > SEARCHED_FILE) continue;
                 const data = await folder.read(path).then(({ data: read }) => read, () => undefined);
@@ -139,7 +146,7 @@ export class SharedFiles {
                 for (const [index, text] of lines.entries()) if (hits.length < MOST_HITS && text.toLowerCase().includes(query)) hits.push({ folder: share.id, path, line: index + 1, text: text.trim().slice(0, LONGEST_HIT) });
             }
         }
-        return { hits };
+        return hits;
     }
 
     /** The first part reads the file and notes it, the others come from that state. */
@@ -206,7 +213,7 @@ export class SharedFiles {
         const place = folder.fullPath(path);
         const steers = isSteering(place, data);
         const note = { direction: 'in' as const, deviceId: link.id, deviceName, by, place: share.folder, files: [path] };
-        if (store.of(link.id).isFree && now === '' && !steers) {
+        if (store.of(link.id).isFree && now === '' && isHarmless(place, data)) {
             await folder.write(path, data, '');
             log.note({ ...note, outcome: 'written' });
             this.access.onWritten(deviceName, path);

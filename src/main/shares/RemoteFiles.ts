@@ -67,8 +67,8 @@ export class RemoteFiles {
         return { files, withheld };
     }
 
-    async search(deviceId: string, query: string): Promise<SearchHitThere[]> {
-        const { hits } = await this.ask(deviceId, 'share-search', { query }, LIST_TAKES);
+    async search(deviceId: string, query: string, by = ''): Promise<SearchHitThere[]> {
+        const { hits } = await this.ask(deviceId, 'share-search', { query, by }, LIST_TAKES);
         return listOf(hits).slice(0, 100).map((hit) => ({ folder: textOf(hit.folder), path: line(hit.path, 1000), line: amount(hit.line), text: line(hit.text, 200) }));
     }
 

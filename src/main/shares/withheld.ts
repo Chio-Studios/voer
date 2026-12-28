@@ -26,8 +26,10 @@ const SEARCHED = 5_000_000;
 
 /** Tells Claude Code or an editor what to do, or runs by itself. */
 const STEERING_FOLDERS = new Set(['.claude', '.claude-plugin', '.cursor', '.codex', '.agents', '.github', '.githooks', '.husky', '.vscode', '.idea', 'skills', 'hooks', 'agents', 'commands', 'rules', 'plugins', 'output-styles', 'conventions', 'konventionen', 'memory', 'memories']);
-const STEERING_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'skill.md', '.mcp.json', '.cursorrules', 'package.json', 'makefile', 'justfile']);
-const PROGRAMS = /\.(?:sh|bash|zsh|fish|command|tool|ps1|psm1|bat|cmd|com|exe|msi|dll|scr|vbs|vbe|wsf|hta|lnk|url|reg|app|pkg|dmg|scpt|applescript|workflow|terminal|webloc|py|rb|pl|js|mjs|cjs|ts|jar|desktop|plist|service)$/;
+const STEERING_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'skill.md', '.mcp.json', '.cursorrules', 'package.json', 'makefile', 'justfile', 'dockerfile', 'gemfile', 'rakefile', 'vagrantfile', 'procfile']);
+const PROGRAMS = /\.(?:sh|bash|zsh|fish|command|tool|ps1|psm1|bat|cmd|com|exe|msi|dll|scr|vbs|vbe|wsf|hta|lnk|url|reg|app|pkg|dmg|scpt|applescript|workflow|terminal|webloc|py|rb|pl|js|mjs|cjs|ts|jar|desktop|plist|service|inetloc|fileloc|mobileconfig|mpkg|msc|cpl|pif|jse|mts|cts|tsx|jsx|gyp|gypi|wflow|action|osax|prefpane|vb|reg|inf|sct|chm|gadget|php|lua|r|swift|docm|xlsm|pptm)$/;
+/** Only read or looked at. Everything else waits for the person, whatever has been invented to be run. */
+const HARMLESS = /\.(?:md|markdown|txt|csv|tsv|pdf|png|jpe?g|gif|webp|heic|tiff?|mp3|m4a|wav|mp4|mov|docx|xlsx|pptx|odt|ods)$/;
 
 const PRIVATE_NAMES = ['private', 'privat', 'memory', 'memories'];
 const LONGEST_PATH = 1000;
@@ -59,8 +61,10 @@ export function hasKey(data: Buffer): boolean {
 export function isSteering(path: string, data?: Buffer): boolean {
     const names = path.split(/[\\/]/).map(fold);
     const last = names.at(-1) ?? '';
-    return names.some((name) => STEERING_FOLDERS.has(name)) || STEERING_FILES.has(last) || last.startsWith('.') || PROGRAMS.test(last) || data?.subarray(0, 2).toString('latin1') === '#!';
+    return names.some((name) => STEERING_FOLDERS.has(name)) || STEERING_FILES.has(last) || last.startsWith('.') || names.some((name) => PROGRAMS.test(name)) || data?.subarray(0, 2).toString('latin1') === '#!';
 }
+
+export const isHarmless = (path: string, data: Buffer) => HARMLESS.test(fold(path)) && !isSteering(path, data);
 
 /** Names of folders that need a tick of their own. `more`: what the person hides in their notes. */
 export const privateNames = (more: string[]) => new Set([...PRIVATE_NAMES, ...more].map(fold));

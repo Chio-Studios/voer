@@ -7,9 +7,6 @@ What is new in each version. The section of a version becomes the text of its re
 - **Operate your other device:** once you allow it there, a session of the other device opens as a real window: type, press Esc, answer questions of Claude, use `/` commands and the plain terminal. Pictures and files you paste or drop are copied across. The diff with its commits, what is in each step and the context are there as well, and comments in the diff go to Claude over there. A switch of its own for each device, off until you turn it on. The device that is operated shows which window is open and can end it at once
 - **Knowledge and files between your devices:** share chosen folders with a device, reading and writing apart, nothing at first. Before anything goes across you see what is new, the same or different, and nothing is replaced without the difference in view and a way back. Keys and `.env` files never go along
 - **Claude looks there too:** every session can list, search and read what is shared, and compare the conventions, rules and skills of both devices. What it wants to bring or send waits for your click
-
-## 0.2.1
-
 - **Sessions of the other device are easy to read:** they show whether they are working, finished, waiting for you or ready exactly like your own, with the same colors and the same movement. A sign with the name says which device they are on. Only without a connection they are gray
 - **States in every look:** in “Nordic calm”, “Light and plain” and “Dusk” the edge of a card shows its state and the color of its project too
 

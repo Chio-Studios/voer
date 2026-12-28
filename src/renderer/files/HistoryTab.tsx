@@ -22,7 +22,7 @@ export function HistoryTab({ log, own }: { log: TransferEntry[]; own: string }) 
                         <p>
                             <code>{entry.files.slice(0, NAMED).join(', ')}</code> {entry.files.length > NAMED && t.shares.more(entry.files.length - NAMED)}
                         </p>
-                        <p>{[entry.place === 'rules' ? t.shares.rules : shortPath(entry.place, home), entry.by && t.shares.by(entry.by)].filter(Boolean).join(', ')}</p>
+                        <p>{[entry.place === 'rules' ? t.shares.rules : entry.outcome === 'searched' ? `„${entry.place}“` : shortPath(entry.place, home), entry.by && t.shares.by(entry.by)].filter(Boolean).join(', ')}</p>
                     </div>
                     <em>{t.shares.outcomes[entry.outcome]}</em>
                     <time>{when(entry.at)}</time>

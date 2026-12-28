@@ -4,6 +4,7 @@ import { lstat, open, readdir } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { MOST_FILE_SIZE } from '../../shared/devices.ts';
 import type { SharedFile, SharedFileList, Withheld, WithheldFile } from '../../shared/shares.ts';
+import { isFields } from '../lib/fields.ts';
 import { hasKey, isExcluded, isNever, partsOf, privatePart } from './withheld.ts';
 
 export const MOST_FILES = 5000;
@@ -51,7 +52,8 @@ export class SafeFolder {
     /** Why this path stays here. `undefined` if nothing speaks against it. */
     private refusal(parts: string[]): Withheld | undefined {
         const { root, includes, excludes, privateNames } = this.rules;
-        if (isNever(parts)) return 'secret';
+        // The folder itself can already be one that never goes across.
+        if (isNever(parts) || isNever(ownParts(root))) return 'secret';
         // The folder itself can be a private one, or lie in one.
         if (privatePart(ownParts(root), privateNames) !== undefined && !includes.includes('')) return 'private';
         for (let from = 0; from < parts.length; from++) {
@@ -176,7 +178,11 @@ export class SafeFolder {
         if ((await this.stateOf(path)) !== base) throw new Error('changed');
         if (base === '') {
             // Fails if something has appeared there in the meantime.
-            writeFileSync(full, data, { flag: 'wx', mode: 0o644 });
+            try {
+                writeFileSync(full, data, { flag: 'wx', mode: 0o644 });
+            } catch (error) {
+                throw isFields(error) && error.code === 'EEXIST' ? new Error('changed') : error;
+            }
             return undefined;
         }
         const before = await this.contentOf(full);

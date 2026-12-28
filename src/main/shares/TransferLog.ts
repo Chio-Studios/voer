@@ -13,7 +13,9 @@ const TOGETHER = 60_000;
 const KEPT = 30 * 24 * 3_600_000;
 
 /** Enough to put a file back to where it was. */
-interface Kept {
+export interface Kept {
+    /** Its name in the folder of old versions. */
+    backup: string;
     root: string;
     path: string;
     /** What was put in its place. */
@@ -43,23 +45,20 @@ export class TransferLog {
     }
 
     /** Many files in one go become one entry. */
-    note(entry: Omit<TransferEntry, 'id' | 'at' | 'hasBackup'>, before?: { data: Buffer } & Kept): void {
+    note(entry: Omit<TransferEntry, 'id' | 'at' | 'hasBackup'>, kept?: Kept): void {
         const now = Date.now();
         const last = this.entries.find((known) => known.deviceId === entry.deviceId && known.direction === entry.direction);
-        const isMore = !before && last && !last.kept && now - last.at < TOGETHER && last.outcome === entry.outcome && last.by === entry.by && last.place === entry.place && last.files.length < MOST_NAMES;
+        const isMore = !kept && last && !last.kept && now - last.at < TOGETHER && last.outcome === entry.outcome && last.by === entry.by && last.place === entry.place && last.files.length < MOST_NAMES;
         if (isMore) {
             const files = [...new Set([...last.files, ...entry.files])];
             this.entries = [{ ...last, at: now, files }, ...this.entries.filter((known) => known !== last)];
         } else {
-            const id = randomUUID();
-            if (before) {
-                mkdirSync(join(this.folder, 'replaced'), { recursive: true, mode: 0o700 });
-                writeFileSync(join(this.folder, 'replaced', id), before.data, { mode: 0o600 });
-            }
-            this.entries = [{ ...entry, id, at: now, ...(before ? { hasBackup: true, kept: { root: before.root, path: before.path, written: before.written } } : {}) }, ...this.entries];
+            this.entries = [{ ...entry, id: randomUUID(), at: now, ...(kept ? { hasBackup: true, kept } : {}) }, ...this.entries];
         }
-        const own = this.entries.filter(({ deviceId }) => deviceId === entry.deviceId);
-        for (const old of own.slice(MOST)) this.drop(old);
+        // An old version is promised for its time, whatever else happens until then.
+        const own = this.entries.filter(({ deviceId, kept: hasOld }) => deviceId === entry.deviceId && !hasOld);
+        const tooOld = new Set(own.slice(MOST));
+        this.entries = this.entries.filter((known) => !tooOld.has(known));
         this.keep();
     }
 
@@ -67,12 +66,19 @@ export class TransferLog {
     backup(id: string): { entry: TransferEntry; data: Buffer } & Kept {
         const entry = this.entries.find((known) => known.id === id);
         if (!entry?.kept) throw new SpokenError(() => t.shares.noLonger);
-        return { entry, data: readFileSync(join(this.folder, 'replaced', id)), ...entry.kept };
+        return { entry, data: readFileSync(join(this.folder, 'replaced', entry.kept.backup)), ...entry.kept };
     }
 
-    private drop(old: Saved): void {
-        this.entries = this.entries.filter((entry) => entry !== old);
-        rmSync(join(this.folder, 'replaced', old.id), { force: true });
+    /** Throws if there is no room, then nothing may be replaced. */
+    keepOld(data: Buffer): string {
+        const name = randomUUID();
+        mkdirSync(join(this.folder, 'replaced'), { recursive: true, mode: 0o700 });
+        writeFileSync(join(this.folder, 'replaced', name), data, { mode: 0o600, flush: true });
+        return name;
+    }
+
+    dropOld(name: string): void {
+        rmSync(join(this.folder, 'replaced', name), { force: true });
     }
 
     clean(now = Date.now()): void {
@@ -81,9 +87,9 @@ export class TransferLog {
             const { kept: _kept, hasBackup: _has, ...rest } = entry;
             return rest;
         });
-        const needed = new Set(this.entries.filter(({ kept }) => kept).map(({ id }) => id));
+        const needed = new Set(this.entries.flatMap(({ kept }) => (kept ? [kept.backup] : [])));
         try {
-            for (const name of readdirSync(join(this.folder, 'replaced'))) if (!needed.has(name)) rmSync(join(this.folder, 'replaced', name), { force: true });
+            for (const name of readdirSync(join(this.folder, 'replaced'))) if (!needed.has(name)) this.dropOld(name);
         } catch {
             // Nothing was ever replaced.
         }

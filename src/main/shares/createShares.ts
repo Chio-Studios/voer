@@ -51,5 +51,5 @@ export function createShares({ data, devices, settings, onChange, onNews, claude
     const desk = new ShareDesk({ devices, store, rules, tray, log, remote });
     setInterval(() => log.clean(), CLEANED).unref();
     changed();
-    return { store, desk, remote, onChange: changed, claude: new ClaudeShares({ devices, store, rules, tray, remote, desk, places: settings }) };
+    return { store, desk, remote, onChange: changed, claude: new ClaudeShares({ devices, store, rules, tray, remote, desk, log, places: settings }) };
 }

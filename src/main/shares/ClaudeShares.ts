@@ -8,8 +8,9 @@ import type { Rules } from './Rules.ts';
 import { realPath, WithheldError } from './SafeFolder.ts';
 import { isInside, type ShareDesk } from './ShareDesk.ts';
 import type { ShareStore } from './ShareStore.ts';
+import type { TransferLog } from './TransferLog.ts';
 import type { Tray } from './Tray.ts';
-import { isSteering, partsOf } from './withheld.ts';
+import { isNever, isSteering, partsOf } from './withheld.ts';
 
 const MOST_LISTED = 500;
 const LONGEST_READ = 200_000;
@@ -33,6 +34,7 @@ interface ClaudeSharesParts {
     tray: Tray;
     remote: RemoteFiles;
     desk: ShareDesk;
+    log: TransferLog;
     /** Folders something may be brought to: knowledge and the start folder. */
     places: () => { knowledgeRoots: string[]; workspace: string };
 }
@@ -53,6 +55,11 @@ export class ClaudeShares {
         const recent = (this.calls.get(terminalId) ?? []).filter((at) => now - at < MINUTE);
         if (recent.length >= CALLS_A_MINUTE) throw new Error('Too many questions to other devices within a minute. Wait a moment.');
         this.calls.set(terminalId, [...recent, now]);
+    }
+
+    /** The history on this side as well, the other device keeps its own. */
+    private note(deviceId: string, deviceName: string, { name }: Caller, outcome: 'read' | 'searched', place: string, files: string[]): void {
+        this.parts.log.note({ direction: 'in', deviceId, deviceName, by: name, outcome, place, files });
     }
 
     /** Without a device all of them, with a folder what is in it. */
@@ -95,7 +102,8 @@ export class ClaudeShares {
         this.count(caller);
         const { id, name } = findDevice(this.parts.devices, device);
         if (query.trim().length < 2) throw new Error('The query needs at least two characters.');
-        const hits = await this.parts.remote.search(id, query);
+        const hits = await this.parts.remote.search(id, query, caller.name);
+        this.note(id, name, caller, 'searched', oneLine(query, 200), [...new Set(hits.map(({ path }) => path))]);
         if (hits.length === 0) return `Nothing found in the shared folders on “${name}”.`;
         return `Found on “${name}”, read_shared shows a file:\n${foreign(hits.map((hit) => JSON.stringify(hit.line ? hit : { folder: hit.folder, path: hit.path })).join('\n'))}`;
     }
@@ -105,6 +113,7 @@ export class ClaudeShares {
         const { id, name } = findDevice(this.parts.devices, device);
         const key = folder.trim().toLowerCase() === RULES ? RULES : (await this.folderOn(id, folder, 'canRead')).id;
         const data = await this.parts.remote.read(id, key, path, caller.name);
+        this.note(id, name, caller, 'read', key === RULES ? RULES : folder, [path]);
         if (data.subarray(0, 8000).includes(0)) return `“${oneLine(path, 300)}” on “${name}” is not text (${data.length} bytes). fetch_shared brings it here.`;
         const text = data.toString('utf8');
         const from = Math.max(0, Math.trunc(start) || 0);
@@ -143,6 +152,7 @@ export class ClaudeShares {
             throw new Error('The target folder does not exist.');
         }
         if (!allowed.some((folder) => isInside(real, folder))) throw new Error('The target folder has to be in the project of this session, the start folder or a knowledge folder.');
+        if (isNever(real.split(sep).filter(Boolean))) throw new Error('Nothing may be put into this folder.');
         return real;
     }
 
@@ -177,7 +187,10 @@ export class ClaudeShares {
         this.count(caller);
         const { devices, rules, remote } = this.parts;
         const { id, name: deviceName } = findDevice(devices, device);
-        if (name) return this.compareOne(id, deviceName, name, caller.name);
+        if (name) {
+            this.note(id, deviceName, caller, 'read', RULES, [name]);
+            return this.compareOne(id, deviceName, name, caller.name);
+        }
         const [here, there] = await Promise.all([rules.list(), remote.list(id, RULES)]);
         const [own, other] = [new Map(here.files.map((file) => [file.path, file.hash])), new Map(there.files.map((file) => [file.path, file.hash]))];
         const row = (paths: string[]) => paths.slice(0, MOST_LISTED).join('\n') || 'none';

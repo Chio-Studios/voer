@@ -9,9 +9,9 @@ import type { RemoteFiles } from './RemoteFiles.ts';
 import type { Rules } from './Rules.ts';
 import { hashOf, realPath, SafeFolder, WithheldError } from './SafeFolder.ts';
 import type { ShareStore } from './ShareStore.ts';
-import type { TransferLog } from './TransferLog.ts';
+import type { Kept, TransferLog } from './TransferLog.ts';
 import type { Tray, Waiting } from './Tray.ts';
-import { isSteering, privateNames } from './withheld.ts';
+import { isSteering } from './withheld.ts';
 
 const LONGEST_PATCH = 400_000;
 
@@ -24,8 +24,11 @@ interface DeskParts {
     remote: RemoteFiles;
 }
 
-/** A place the person has chosen here. Private folders are their business then, keys still stay out. */
-export const ownFolder = (root: string) => new SafeFolder({ root, includes: [''], excludes: [], privateNames: privateNames([]) });
+/** A place on this computer the person decides about. Private folders are their business then, keys still stay out. */
+export const ownFolder = (root: string) => new SafeFolder({ root, includes: [], excludes: [], privateNames: new Set() });
+/** Turn the writing direction around or cannot be seen, so a line could look like another one. */
+const HIDDEN = /[\u202a-\u202e\u2066-\u2069\u200b\u200c\u200e\u200f\u2060-\u2064\ufeff]/g;
+const shownCharacter = (found: string) => `⟨U+${(found.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`;
 const isText = (data: Buffer) => !data.subarray(0, 8000).includes(0);
 
 /** What the person does with files between the devices. Nothing here is reachable for Claude or for another device. */
@@ -141,7 +144,10 @@ export class ShareDesk {
         const next = tray.read(id);
         const base = item.direction === 'in' ? await ownFolder(item.root).stateOf(item.path) : '';
         const before = base === '' ? Buffer.alloc(0) : (await ownFolder(item.root).content(item.path));
-        return { base, patch: isText(next) && isText(before) ? await this.patch(before, next) : '' };
+        const isBinary = !isText(next) || !isText(before);
+        const patch = isBinary ? '' : await this.patch(before, next);
+        const isCut = patch.length > LONGEST_PATCH;
+        return { base, patch: patch.slice(0, LONGEST_PATCH).replace(HIDDEN, shownCharacter), isBinary, isCut, isBlocked: item.isSteering && (isBinary || isCut) };
     }
 
     private async patch(before: Buffer, next: Buffer): Promise<string> {
@@ -149,8 +155,7 @@ export class ShareDesk {
         try {
             writeFileSync(join(folder, 'before'), before, { mode: 0o600 });
             writeFileSync(join(folder, 'next'), next, { mode: 0o600 });
-            const patch = await run('git', ['diff', '--no-index', '--no-ext-diff', '--no-textconv', '--no-color', '--text', '-U4', '--', 'before', 'next'], { cwd: folder, accept: [1] });
-            return patch.slice(0, LONGEST_PATCH);
+            return await run('git', ['diff', '--no-index', '--no-ext-diff', '--no-textconv', '--no-color', '--text', '-U4', '--', 'before', 'next'], { cwd: folder, accept: [1] });
         } finally {
             rmSync(folder, { recursive: true, force: true });
         }
@@ -160,15 +165,38 @@ export class ShareDesk {
     async accept(id: string, base: string): Promise<void> {
         const { tray, log } = this.parts;
         const item = tray.find(id);
+        if ((await this.view(id)).isBlocked) throw new SpokenError(() => t.shares.blocked);
         const data = tray.read(id);
         const { deviceId, deviceName, by, root, path } = item;
         if (item.direction === 'out') {
             await this.send(deviceId, root, path, data, by);
             return tray.remove(id);
         }
-        const before = await ownFolder(root).write(path, data, base).catch(() => Promise.reject(new SpokenError(() => t.shares.changed)));
-        log.note({ direction: 'in', deviceId, deviceName, by, outcome: 'accepted', place: root, files: [path] }, before && { data: before, root, path, written: item.hash });
+        const kept = await this.replace(root, path, data, base);
+        log.note({ direction: 'in', deviceId, deviceName, by, outcome: 'accepted', place: root, files: [path] }, kept);
         tray.remove(id);
+    }
+
+    /** The old version is safe before anything takes its place. */
+    private async replace(root: string, path: string, data: Buffer, base: string): Promise<Kept | undefined> {
+        const { log } = this.parts;
+        const folder = ownFolder(root);
+        try {
+            const before = base === '' ? undefined : await folder.content(path);
+            if (before && hashOf(before) !== base) throw new Error('changed');
+            const backup = before && log.keepOld(before);
+            try {
+                await folder.write(path, data, base);
+            } catch (error) {
+                if (backup) log.dropOld(backup);
+                throw error;
+            }
+            return backup ? { backup, root, path, written: hashOf(data) } : undefined;
+        } catch (error) {
+            const { message } = error instanceof Error ? error : new Error(String(error));
+            if (error instanceof WithheldError) throw new SpokenError(() => t.shares.notThere(t.shares.reasons[error.reason]));
+            throw new SpokenError(() => (message === 'changed' ? t.shares.changed : t.shares.notWritten(message)));
+        }
     }
 
     discard(id: string): void {
@@ -182,9 +210,9 @@ export class ShareDesk {
     async restore(id: string): Promise<void> {
         const { log } = this.parts;
         const { entry, data, root, path, written } = log.backup(id);
-        const before = await ownFolder(root).write(path, data, written).catch(() => Promise.reject(new SpokenError(() => t.shares.changed)));
+        const kept = await this.replace(root, path, data, written);
         const { direction, deviceId, deviceName, by } = entry;
-        log.note({ direction, deviceId, deviceName, by, outcome: 'restored', place: root, files: [path] }, before && { data: before, root, path, written: hashOf(data) });
+        log.note({ direction, deviceId, deviceName, by, outcome: 'restored', place: root, files: [path] }, kept);
     }
 }
 

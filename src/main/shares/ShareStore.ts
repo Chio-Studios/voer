@@ -6,7 +6,7 @@ import { t } from '../../texts/index.ts';
 import { isFields, textOf } from '../lib/fields.ts';
 import { readJson, writeJson } from '../lib/json-file.ts';
 import { realPath, SafeFolder } from './SafeFolder.ts';
-import { privateNames } from './withheld.ts';
+import { isNever, privateNames } from './withheld.ts';
 
 const NOTHING: DeviceShares = { folders: [], hasRules: false, isFree: false };
 const MOST_FOLDERS = 50;
@@ -52,6 +52,7 @@ export class ShareStore {
         const isAbove = (path: string) => path === real || path.startsWith(real.endsWith(sep) ? real : real + sep);
         const inside = real.startsWith(home + sep) ? real.slice(home.length + 1).split(sep) : [];
         const isSystem = inside[0] === 'Library' || inside[0] === 'AppData';
+        if (isNever(real.split(sep).filter(Boolean))) throw new Error(t.shares.neverShared);
         if (isAbove(home) || isAbove(data) || real.startsWith(data + sep) || isSystem) throw new Error(t.shares.tooMuch);
         return real;
     }

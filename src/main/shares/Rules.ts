@@ -99,7 +99,10 @@ export class Rules {
         const source = this.sources().find(({ prefix, only }) => !only && path.startsWith(`${prefix}/`));
         if (source) return { root: source.root, path: path.slice(source.prefix.length + 1) };
         if (path === 'start/CLAUDE.md' && workspace) return { root: realPath(workspace), path: 'CLAUDE.md' };
-        if (path === 'CLAUDE.md' || KINDS.some((kind) => path.startsWith(`${kind}/`))) return { root: realPath(claude), path };
+        // The folder itself is often a link to a repo as well.
+        const kind = KINDS.find((entry) => path.startsWith(`${entry}/`));
+        if (kind && existsSync(join(claude, kind))) return { root: realPath(join(claude, kind)), path: path.slice(kind.length + 1) };
+        if (path === 'CLAUDE.md' || kind) return { root: realPath(claude), path };
         throw new WithheldError('unreadable');
     }
 }

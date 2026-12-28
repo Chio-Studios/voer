@@ -101,9 +101,14 @@ export interface TrayView {
     base: string;
     /** As a Git diff, empty for anything that is not text. */
     patch: string;
+    isBinary: boolean;
+    /** The end is missing, there is too much of it. */
+    isCut: boolean;
+    /** It steers Claude or can be run and could not be shown completely, so it cannot be accepted. */
+    isBlocked: boolean;
 }
 
-export type TransferOutcome = 'read' | 'sent' | 'waiting' | 'written' | 'accepted' | 'discarded' | 'restored';
+export type TransferOutcome = 'read' | 'searched' | 'sent' | 'waiting' | 'written' | 'accepted' | 'discarded' | 'restored';
 
 export interface TransferEntry {
     id: string;
