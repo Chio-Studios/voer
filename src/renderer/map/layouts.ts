@@ -244,7 +244,7 @@ function mapView(graph: Graph, options: MapOptions, { width, height }: Size): Ar
     result.labels = [
         { text: t.map.sessions2, x: width * zones.sessions[0], y: height * 0.03 },
         { text: t.map.projects, x: width * zones.projects[0], y: height * 0.03 },
-        ...(hasTasks ? [{ action: 'tasks' as const, text: options.filter === '' ? t.map.githubNeedsYou : tasks.length > MAX_TASKS ? t.map.githubOf(MAX_TASKS, tasks.length) : 'GitHub', x: width * zones.tasks[0], y: height * 0.03 }] : []),
+        ...(hasTasks ? [{ action: 'tasks' as const, text: options.filter === '' && tasks.length > 0 ? t.map.githubNeedsYou : tasks.length > MAX_TASKS ? t.map.githubOf(MAX_TASKS, tasks.length) : 'GitHub', x: width * zones.tasks[0], y: height * 0.03 }] : []),
         ...(hasTasks && graph.openTasks > 0 ? [{ action: 'github' as const, text: t.map.viewAll(graph.openTasks), x: width * zones.tasks[0], y: belowTasks }] : []),
         ...(tools.length > 0 ? [{ text: t.map.widgets, x: width * zones.tools[0], y: height * 0.03 }] : []),
         ...(hasNotes ? [{ text: t.map.knowledge, x: width * zones.notes[0], y: height * 0.03 }] : []),

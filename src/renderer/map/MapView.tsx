@@ -4,7 +4,7 @@ import { handControl } from '../hands/HandControl.ts';
 import { api } from '../lib/api.ts';
 import { resumable } from '../workplace/places.ts';
 import { resumeWorkplace } from '../workplace/workplace.ts';
-import { onLeaveWindow, openGitHub, openGitHubAt, showView, takesGitHubEscape } from '../lib/actions.ts';
+import { onLeaveWindow, openAllGitHub, openGitHubAt, showView, takesGitHubEscape } from '../lib/actions.ts';
 import { PACKS, sounds } from '../lib/sound.ts';
 import { sessionOf } from '../lib/seen.ts';
 import { getState, setState, useStore, type View } from '../lib/store.ts';
@@ -110,7 +110,7 @@ export function MapView() {
                 onFocus: (node) => setHud({ node }),
                 onZoom: (zoom) => setHud({ zoom: Math.round(zoom * 100) / 100 }),
                 onHeading: openTaskMenu,
-                onGitHub: (task) => (task ? openGitHubAt(task) : openGitHub()),
+                onGitHub: (task) => (task ? openGitHubAt(task) : openAllGitHub()),
                 onHub: (hub) => setOptions({ hub }),
                 onMenu: (node, x, y) => openNodeMenu(node, x, y),
                 onLeave: () => setState({ view: null, beside: null }),

@@ -83,6 +83,12 @@ export function openGitHubFor(repo: string): void {
     setState({ isGitHubOpen: true, gitHubTab: 'tasks', gitHubFilter: repo, gitHubTask: '', overlay: null });
 }
 
+/** Really everything, also what the filter from last time would hide. */
+export function openAllGitHub(): void {
+    if (getOptions().taskFilter !== 'all') setOptions({ taskFilter: 'all' });
+    openGitHub();
+}
+
 /** With the details of one PR or issue. */
 export function openGitHubAt(url: string): void {
     if (getOptions().taskFilter !== 'all') setOptions({ taskFilter: 'all' });

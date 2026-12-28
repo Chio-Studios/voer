@@ -18,8 +18,13 @@ export function walkRows(event: KeyboardEvent<HTMLElement>, drawer: HTMLElement,
     const rows = [...drawer.querySelectorAll<HTMLElement>(ROWS)];
     const { gitHubTask } = getState();
     const own = isSearch ? null : target.closest('li')?.querySelector<HTMLElement>(ROWS);
-    const from = own && rows.includes(own) ? own : isSearch ? undefined : rowOf(drawer, gitHubTask);
-    const next = from ? rows[rows.indexOf(from) + by] : rows[0];
+    const from = own && rows.includes(own) ? own : isSearch || target.closest('.gh-list') ? undefined : rowOf(drawer, gitHubTask);
+    // From a heading or “show more” it goes to the row that is next on the screen.
+    const beside = () => {
+        const isBelow = (row: HTMLElement) => (target.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        return by > 0 ? rows.find(isBelow) : rows.findLast((row) => !isBelow(row));
+    };
+    const next = from ? rows[rows.indexOf(from) + by] : target.closest('.gh-list') ? beside() : rows[0];
     event.preventDefault();
     if (!next) return;
     next.focus();

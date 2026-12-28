@@ -10,4 +10,7 @@ export function Split({ pane, children }: { pane?: ReactNode; children: ReactNod
     );
 }
 
+/** In a narrow window for an entry that the search or the filter hides from the list. */
+export const Lonely = ({ children }: { children: ReactNode }) => <div className="gh-inline">{children}</div>;
+
 export const Inline = ({ children }: { children: ReactNode }) => <li className="gh-inline">{children}</li>;

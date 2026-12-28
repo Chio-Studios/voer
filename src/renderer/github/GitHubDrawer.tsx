@@ -55,6 +55,14 @@ function useReturnToRow(drawer: RefObject<HTMLElement | null>): void {
     }, [task, drawer]);
 }
 
+/** Opened from the map, the row may be far down. */
+function useShowRow(drawer: RefObject<HTMLElement | null>): void {
+    const task = useStore((state) => state.gitHubTask);
+    useEffect(() => {
+        if (task && drawer.current) rowOf(drawer.current, task)?.scrollIntoView({ block: 'nearest' });
+    }, [task, drawer]);
+}
+
 /** An entry that was closed in the meantime leaves no details behind that Esc would have to close. */
 function useForgetGone(): void {
     const isGone = useStore(({ gitHubTask, data: { github } }) => gitHubTask !== '' && github.updatedAt > 0 && ![...github.pulls, ...github.issues].some(({ url }) => url === gitHubTask));
@@ -99,6 +107,7 @@ export function GitHubDrawer() {
     const isWide = useIsWide(drawer);
     const [before] = useState(() => document.activeElement);
     useReturnToRow(drawer);
+    useShowRow(drawer);
     useForgetGone();
     useEffect(() => {
         drawer.current?.focus();

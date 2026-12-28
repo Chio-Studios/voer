@@ -7,7 +7,7 @@ import { useOptions } from '../map/options.ts';
 import { useFolds } from './folds.ts';
 import { groupTasks, isGroupOpen, liveRepos, searchTasks } from './groups.ts';
 import { useRepoColor } from './parts.tsx';
-import { Inline, Split } from './Split.tsx';
+import { Inline, Lonely, Split } from './Split.tsx';
 import { TaskGroup } from './TaskGroup.tsx';
 import { TaskPane } from './TaskPane.tsx';
 import { TaskRow } from './TaskRow.tsx';
@@ -43,6 +43,7 @@ export function TasksTab({ isWide }: { isWide: boolean }) {
     const isSearching = filter.trim() !== '';
     const open = all.find(({ url }) => url === selected);
     const pane = open && <TaskPane key={open.url} entry={open} color={colorOf(open.repo)} />;
+    const isSelected = ({ url }: TaskEntry) => url === selected;
     const row = (hasRepo: boolean) => (entry: TaskEntry) => (
         <Fragment key={entry.url}>
             <TaskRow entry={entry} color={colorOf(entry.repo)} isSelected={entry.url === selected} isFresh={fresh.includes(entry.url)} hasRepo={hasRepo} />
@@ -51,6 +52,7 @@ export function TasksTab({ isWide }: { isWide: boolean }) {
     );
     return (
         <Split pane={isWide && pane}>
+            {!isWide && open && !hits.includes(open) && <Lonely>{pane}</Lonely>}
             {needed.length > 0 && (
                 <section className="gh-needed" aria-label={t.project.needsYou}>
                     <h3>
@@ -60,16 +62,16 @@ export function TasksTab({ isWide }: { isWide: boolean }) {
                 </section>
             )}
             {groups.map(({ repo, entries, isLive }) => (
-                <TaskGroup key={repo} name={shortRepo(repo)} hint={repo} color={colorOf(repo)} amount={amountText(entries)} entries={entries} isLive={isLive} isOpen={isGroupOpen(folds[repo], isLive, isSearching)} isSearching={isSearching} onFold={(isOpen) => fold(repo, isOpen)}>
+                <TaskGroup key={repo} name={shortRepo(repo)} hint={repo} color={colorOf(repo)} amount={amountText(entries)} entries={entries} isLive={isLive} isSelected={isSelected} isOpen={isGroupOpen(folds[repo], isLive, isSearching)} isSearching={isSearching} onFold={(isOpen) => fold(repo, isOpen)}>
                     {row(false)}
                 </TaskGroup>
             ))}
             {updates.length > 0 && (
-                <TaskGroup name={t.project.automaticUpdatesGroup} color="var(--fg3)" amount={updates.length} entries={updates} isOpen={isGroupOpen(folds[UPDATES], false, isSearching)} isSearching={isSearching} onFold={(isOpen) => fold(UPDATES, isOpen)}>
+                <TaskGroup name={t.project.automaticUpdatesGroup} color="var(--fg3)" amount={updates.length} entries={updates} isSelected={isSelected} isOpen={isGroupOpen(folds[UPDATES], false, isSearching)} isSearching={isSearching} onFold={(isOpen) => fold(UPDATES, isOpen)}>
                     {row(true)}
                 </TaskGroup>
             )}
-            {hits.length === 0 && <p className="quiet">{all.length > 0 ? t.project.nothingFound : t.project.nothingOpenHere}</p>}
+            {hits.length === 0 && <p className="quiet">{isSearching ? t.project.nothingFound : t.project.nothingOpenHere}</p>}
         </Split>
     );
 }

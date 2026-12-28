@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { BoardPlace, GitHubTask } from '../../shared/github.ts';
+import type { BoardPlace, GitHubLabel, GitHubTask } from '../../shared/github.ts';
 import { showView } from '../lib/actions.ts';
 import { count, when } from '../lib/format.ts';
 import { shortRepo } from '../lib/github-text.ts';
@@ -10,7 +10,7 @@ import { openUrl, taskMenu } from '../lib/tasks.ts';
 import { Button, CloseButton } from '../ui/Button.tsx';
 import { WatchButton } from '../watches/WatchButton.tsx';
 import { reasonOf, toneOf } from './groups.ts';
-import { Labels, Tag, tint } from './parts.tsx';
+import { Labels, Tag, tint, withTags } from './parts.tsx';
 import { openMenu } from './rows.ts';
 import { BoardStatus, CommentForm } from './TaskActions.tsx';
 import { PullFacts, TaskText, useTaskDetail } from './TaskDetail.tsx';
@@ -52,7 +52,7 @@ function LaterContent(props: ContentProps) {
 }
 
 /** Everything about one PR or issue, where it can also be edited. */
-export function TaskPane({ entry, color, round = 0, onMoved }: { entry: TaskEntry; color: string; round?: number; onMoved?: ContentProps['onMoved'] }) {
+export function TaskPane({ entry, color, tags = [], round = 0, onMoved }: { entry: TaskEntry; color: string; tags?: GitHubLabel[] | undefined; round?: number; onMoved?: ContentProps['onMoved'] }) {
     const { repo, number, title, url, author, comments, createdAt, updatedAt, labels } = entry;
     const task = taskOf(entry);
     const pull = isPull(entry) ? entry : undefined;
@@ -87,7 +87,7 @@ export function TaskPane({ entry, color, round = 0, onMoved }: { entry: TaskEntr
             <div className="task-tags">
                 {pull && <PullFacts pull={pull} />}
                 {milestone && <Tag color="var(--accent)" title={t.project.milestone}>{milestone}</Tag>}
-                <Labels labels={labels} />
+                <Labels labels={withTags(tags, labels)} />
             </div>
             <p className="task-foot">
                 {author && <span>{author}</span>}

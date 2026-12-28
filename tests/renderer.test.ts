@@ -615,7 +615,7 @@ test('Map: the GitHub column only shows what needs you, below it everything open
     assert.deepEqual([full.heading, full.all?.text, full.numbers], ['GitHub, braucht dich', 'Alle 34 ansehen', [7, 8]]);
     assert.ok(full.all && full.all.y > full.lowest && full.all.y < 700);
     const calm = column({ issues });
-    assert.deepEqual([calm.heading, calm.all?.text, calm.numbers], ['GitHub, braucht dich', 'Alle 30 ansehen', []]);
+    assert.deepEqual([calm.heading, calm.all?.text, calm.numbers], ['GitHub', 'Alle 30 ansehen', []]);
     assert.deepEqual([column({}).heading, column({}).all], [undefined, undefined]);
     assert.deepEqual(column({ pulls, issues }, 'issue 12').numbers, [12]);
     const many = column({ pulls: Array.from({ length: 24 }, (_, index) => pullOf(index + 1, { wantsReview: true })) });

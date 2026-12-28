@@ -11,9 +11,9 @@ import { Empty } from '../panels/Panel.tsx';
 import { useFolds } from './folds.ts';
 import { isGroupOpen, matchesWords } from './groups.ts';
 import { ListRow } from './ListRow.tsx';
-import { Labels, useRepoColor } from './parts.tsx';
+import { Labels, useRepoColor, withTags } from './parts.tsx';
 import { openMenu } from './rows.ts';
-import { Inline, Split } from './Split.tsx';
+import { Inline, Lonely, Split } from './Split.tsx';
 import { TaskGroup } from './TaskGroup.tsx';
 import { TaskPane } from './TaskPane.tsx';
 import { TaskRow } from './TaskRow.tsx';
@@ -43,7 +43,7 @@ function OtherRow({ item, color, moves }: { item: BoardItem; color: string; move
             facts={
                 <>
                     <span className="gh-row-labels">
-                        <Labels labels={[...tags, ...labels.filter((label) => !tags.some((tag) => tag.name === label.name))].slice(0, 2)} />
+                        <Labels labels={withTags(tags, labels).slice(0, 2)} />
                     </span>
                     <span className="gh-row-note">{isDraft ? t.project.draft : shortRepo(repo)}</span>
                 </>
@@ -67,7 +67,8 @@ export function RoadmapTab({ id, isWide }: { id: string; isWide: boolean }) {
     const known = new Map<string, TaskEntry>([...pulls, ...issues].map((entry) => [entry.url, entry]));
     const isSearching = filter.trim() !== '';
     const open = known.get(selected);
-    const pane = open && <TaskPane key={open.url} entry={open} color={colorOf(open.repo)} round={round} onMoved={follow} />;
+    const tags = columns.flatMap(({ items }) => items).find(({ url }) => url === selected)?.tags;
+    const pane = open && <TaskPane key={open.url} entry={open} tags={tags} color={colorOf(open.repo)} round={round} onMoved={follow} />;
     const movesOf = (item: BoardItem, from: BoardColumn): MenuItem[] => columns.filter(({ name, option }) => option && name !== from.name).map((to, index) => ({ label: t.project.to(to.name), run: () => void move(item, to), isNewGroup: index === 0 }));
     const groups = columns.map((column) => {
         const hits = column.items.filter((item) => matchesWords(filter, textOf(item)));
@@ -78,16 +79,17 @@ export function RoadmapTab({ id, isWide }: { id: string; isWide: boolean }) {
     const shown = groups.filter(({ amount }) => amount > 0);
     return (
         <Split pane={isWide && pane}>
+            {!isWide && open && !shown.some(({ items }) => items.some(({ url }) => url === selected)) && <Lonely>{pane}</Lonely>}
             <ShareBar label={t.project.stateOfTheRoadmap} slices={columns.map(({ name, color, items }) => ({ key: name, name, color, amount: items.length }))} />
             {shown.map(({ column, isDone, amount, items }) => (
-                <TaskGroup key={column.name} name={column.name} color={column.color} amount={amount} entries={items} isOpen={isGroupOpen(folds[`${id} ${column.name}`], !isDone, isSearching)} isSearching={isSearching} onFold={(isOpen) => fold(`${id} ${column.name}`, isOpen)}>
+                <TaskGroup key={column.name} name={column.name} color={column.color} amount={amount} entries={items} isSelected={({ url }) => known.has(url) && url === selected} isOpen={isGroupOpen(folds[`${id} ${column.name}`], !isDone, isSearching)} isSearching={isSearching} onFold={(isOpen) => fold(`${id} ${column.name}`, isOpen)}>
                     {(item) => {
                         const entry = known.get(item.url);
                         const moves = movesOf(item, column);
                         if (!entry) return <OtherRow key={item.id} item={item} color={colorOf(item.repo)} moves={moves} />;
                         return (
                             <Fragment key={item.id}>
-                                <TaskRow entry={entry} color={colorOf(entry.repo)} isSelected={entry.url === selected} isFresh={fresh.includes(entry.url)} hasRepo moves={moves} />
+                                <TaskRow entry={entry} color={colorOf(entry.repo)} isSelected={entry.url === selected} isFresh={fresh.includes(entry.url)} hasRepo tags={item.tags} moves={moves} />
                                 {!isWide && entry.url === selected && <Inline>{pane}</Inline>}
                             </Fragment>
                         );
