@@ -8,8 +8,9 @@ import type { PreviewWidth, Service, ShownPage } from '../../shared/types.ts';
 import { attempt } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
 import { count } from '../lib/format.ts';
+import { useWorkSource } from '../lib/work-source.ts';
 import { keepPreviewPlace, previewPlace } from '../lib/preview-memory.ts';
-import { simulatorUrl, udidOf } from '../../shared/simulator.ts';
+import { simulatorUrl, udidOf, type Simulator } from '../../shared/simulator.ts';
 import { notice, setState, useStore } from '../lib/store.ts';
 import { SimulatorScreen } from './SimulatorScreen.tsx';
 import { ImageChoice } from './ImageChoice.tsx';
@@ -39,12 +40,22 @@ interface PreviewPanelProps {
     onInsert?: (text: string) => Promise<boolean>;
     /** With the master and in the project view: there the preview does not belong to the parts of the window. */
     onClose?: () => void;
+    /** The pages run on another device. */
+    there?: PreviewThere;
+}
+
+export interface PreviewThere {
+    /** Where `localhost` is the other device. */
+    area: string;
+    services: Service[];
+    isAway: boolean;
 }
 
 const CONSOLE = 'preview-console';
 /** Metro's output belongs to the simulator. */
 const METRO = 8081;
 const NO_PAGES: ShownPage[] = [];
+const NO_SIMULATORS: Simulator[] = [];
 /** Only pages from this computer open by themselves, everything else only on a click. */
 export const isLocal = (url: string) => udidOf(url) !== undefined || isImagesUrl(url) || isLocalPage(url);
 const addressOf = (service: Service) => `http://localhost:${service.port}/`;
@@ -72,15 +83,18 @@ export function PreviewPanel(props: PreviewPanelProps) {
     return <PreviewContent key={area} area={area} {...props} />;
 }
 
-function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_PAGES, wanted, onSend, onInsert, onClose }: PreviewPanelProps & { area: string }) {
-    const services = useStore((state) => state.data.services);
+export function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_PAGES, wanted, onSend, onInsert, onClose, there }: PreviewPanelProps & { area: string }) {
+    const ownServices = useStore((state) => state.data.services);
+    const services = there?.services ?? ownServices;
+    const source = useWorkSource();
     const shells = useStore((state) => state.data.shells);
     const workspace = useStore((state) => state.data.settings.workspace);
     const places = useMemo(() => ownRepos(repos, workspace), [repos, workspace]);
     const { own, other } = useMemo(() => {
+        if (there) return { own: sortPages(services, ports), other: [] };
         const split = splitServices(services, shells, { repos, workspace, sessionId });
         return { own: sortPages(split.own, ports), other: sortPages(split.other, ports) };
-    }, [services, shells, repos, workspace, sessionId, ports]);
+    }, [services, shells, repos, workspace, sessionId, ports, there !== undefined]);
     const [isShowingAll, setShowingAll] = useState(false);
     const memory = terminalId ?? sessionId ?? repos.join(' ');
     // A web view that has just started with the project's own page ignores a change of address right after.
@@ -104,8 +118,9 @@ function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_
     // The page stays loaded behind simulator and images, otherwise it would be new when switching back.
     if (isPage) lastPage.current = url;
     const pageUrl = lastPage.current;
-    const use = usePreviewUse({ terminalId, web, hasPage: pageUrl !== '', onWidth: setWidth });
-    const simulators = useStore((state) => state.data.simulators);
+    const use = usePreviewUse({ terminalId: there ? undefined : terminalId, web, hasPage: pageUrl !== '', onWidth: setWidth });
+    const ownSimulators = useStore((state) => state.data.simulators);
+    const simulators = there ? NO_SIMULATORS : ownSimulators;
     const running = simulators.filter(({ state, udid }) => simulatorUrl(udid) === url || (state === 'on' && (isShowingAll || previewPlace(memory).simulators.includes(udid))));
     const hidden = other.length + simulators.filter((simulator) => simulator.state === 'on' && !running.includes(simulator)).length;
     const chooseSimulator = (x: number, y: number) => setState({ menu: { x, y, title: t.panels.simulator, items: simulators.map(({ udid, name, system }) => ({ label: `${name}, ${system}`, run: () => open(simulatorUrl(udid)) })) } });
@@ -159,7 +174,7 @@ function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_
     };
     const pageLog = usePageLog(web, pageUrl !== '');
     const shownPort = URL.canParse(address || pageUrl) ? Number(new URL(address || pageUrl).port) || undefined : undefined;
-    const isServed = shownPort !== undefined && services.some((service) => service.port === shownPort);
+    const isServed = !there?.isAway && shownPort !== undefined && services.some((service) => service.port === shownPort);
     // If the service only arrives after the page, for example when carrying on, nobody else would reload it.
     useEffect(() => {
         if (isServed && failure) open(address || pageUrl);
@@ -193,7 +208,7 @@ function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_
     };
     const sendPicture = async () => {
         const id = web.current?.getWebContentsId();
-        const path = id === undefined ? '' : await attempt(() => api.request('capturePreview', id));
+        const path = id === undefined ? '' : await attempt(() => source.picture(id));
         if (!path) return;
         if (await onSend?.(t.panels.lookAtThisImage(address || url, path))) notice(t.panels.imageSentToClaude);
     };
@@ -228,9 +243,11 @@ function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_
                                 {marking.isPicking ? t.panels.cancel : t.panels.mark}
                             </Button>
                             {onSend && <Button icon="picture" onClick={() => void sendPicture()}>{t.panels.imageToClaude}</Button>}
-                            <Button icon="browser" title={t.panels.openInTheNormalBrowser} onClick={() => void api.request('openExternal', address || url)}>
-                                {t.panels.browser}
-                            </Button>
+                            {!there && (
+                                <Button icon="browser" title={t.panels.openInTheNormalBrowser} onClick={() => void api.request('openExternal', address || url)}>
+                                    {t.panels.browser}
+                                </Button>
+                            )}
                         </>
                     )}
                 </>
@@ -251,7 +268,7 @@ function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_
                                 <b>{page.title}</b>
                                 <span>{page.note || (page.images ? count(page.images.length, t.panels.image, t.panels.images) : udidOf(page.url) ? t.panels.simulator : page.url)}</span>
                             </Button>
-                            <CloseButton aria-label={t.panels.remove2(page.title)} onClick={() => void api.request('hidePage', page.terminalId, page.url)} />
+                            {!there && <CloseButton aria-label={t.panels.remove2(page.title)} onClick={() => void api.request('hidePage', page.terminalId, page.url)} />}
                         </li>
                     ))}
                 </ul>
@@ -289,7 +306,7 @@ function PreviewContent({ area, terminalId, repos, sessionId, ports, pages = NO_
                     <webview ref={web as never} src={pageUrl} partition={area} />
                 </div>
             )}
-            {hasConsole && <Console repos={places} sessionId={sessionId} port={device ? METRO : shownPort} pageLog={pageLog} onSend={onSend} onInsert={onInsert} />}
+            {hasConsole && <Console repos={there ? [] : places} sessionId={there ? undefined : sessionId} port={device ? METRO : there ? undefined : shownPort} pageLog={pageLog} onSend={onSend} onInsert={onInsert} />}
             {marking.overlay}
         </Panel>
     );

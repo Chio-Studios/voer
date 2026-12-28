@@ -31,6 +31,8 @@ import { Operators, windowsBuild } from './devices/Operators.ts';
 import { RemoteWork } from './devices/RemoteWork.ts';
 import { WindowWork } from './devices/WindowWork.ts';
 import { diffOverview, filePatch, readCommits, repoOf } from './projects/git.ts';
+import { PreviewServer } from './devices/PreviewServer.ts';
+import { RemotePreviews } from './preview/RemotePreviews.ts';
 import { RemoteTerminals } from './devices/RemoteTerminals.ts';
 import { HERE } from './claude/SizeKeeper.ts';
 import { SharedSessions } from './devices/SharedSessions.ts';
@@ -105,6 +107,7 @@ function start(): void {
     let shared: SharedSessions | undefined;
     let orders: Orders | undefined;
     let operators: Operators | undefined;
+    let previewServer: PreviewServer | undefined;
     const hub: Hub = new Hub(
         data,
         {
@@ -161,6 +164,7 @@ function start(): void {
         shared?.publish();
         orders?.changed();
         operators?.changed();
+        previewServer?.changed();
     } });
     shared = new SharedSessions(devices, {
         state: () => hub.snapshot(),
@@ -210,7 +214,7 @@ function start(): void {
         onVisit: (deviceName, title) => notices.visit(deviceName, title),
     });
     const operating = operators;
-    new WindowWork(devices, {
+    const windowWork = new WindowWork(devices, {
         state: () => hub.snapshot(),
         windowFor: (link, window) => operating.windowFor(link, window),
         isRepo: (path) => repoOf(path) === path,
@@ -220,6 +224,8 @@ function start(): void {
         commits: readCommits,
         step: (sessionId, step) => hub.transcripts.step(sessionId, step),
     });
+    previewServer = new PreviewServer(devices, (link, window, port) => windowWork.mayReach(link, window, port));
+    const remotePreviews = new RemotePreviews(devices, previewServer.streams);
     const remoteTerminals = new RemoteTerminals(devices, (name, payload) => windows.emit(name, payload));
     const shares = createShares({
         data,
@@ -266,6 +272,7 @@ function start(): void {
         noteQuit('devices');
         // Not waited for, the keychain may still be asking the person something.
         void devices.stop();
+        remotePreviews.stop();
         noteQuit('hub');
         hub.stop();
         noteQuit('leftovers');
@@ -276,7 +283,7 @@ function start(): void {
     app.on('quit', () => noteQuit('quit'));
     // macOS shows an app as open as long as anything it started is alive. So it goes last.
     finishBeforeQuit(app, finish);
-    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork: new RemoteWork(devices), shareParts: shares });
+    connect({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork: new RemoteWork(devices), remotePreviews, shareParts: shares });
     camera.guard(windows);
     showDockIcon(hub.store.settings.appIcon);
     windows.openMain();

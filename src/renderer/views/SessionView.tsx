@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DetachableKind, OpenTerminal, SessionDetail, SessionSummary, View } from '../../shared/types.ts';
 import { showShell } from '../lib/actions.ts';
 import { api } from '../lib/api.ts';
@@ -15,16 +15,13 @@ import { StatusBar } from '../panels/StatusBar.tsx';
 import { StepsPanel } from '../panels/StepsPanel.tsx';
 import { TerminalPanel } from '../panels/TerminalPanel.tsx';
 import { Columns } from '../workspace/Columns.tsx';
+import { BOTH, SideStack, STEPS_BESIDE_ONE, STEPS_BESIDE_TWO } from '../workspace/SideStack.tsx';
 import { useWidth } from '../workspace/useWidth.ts';
 import { useWorkspace } from '../workspace/useWorkspace.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Choice } from '../ui/Choice.tsx';
 import { t } from '../../texts/index.ts';
 
-/** From here on diff and preview have room next to each other, below that they share a column. */
-const BOTH = 2200;
-const STEPS_BESIDE_TWO = 1150;
-const STEPS_BESIDE_ONE = 820;
 const NONE: never[] = [];
 
 /** Follows the session as long as it is visible; in the background the last state stays. */
@@ -39,19 +36,6 @@ function useDetail(sessionId: string | undefined, isActive: boolean): SessionDet
     }, [sessionId, isActive, hasTranscript]);
     if (current) last.current = current;
     return last.current?.id === sessionId ? (last.current ?? null) : null;
-}
-
-/** Diff and preview in one column, switched in the bar at the bottom. Both stay alive, otherwise the page would be new after every switch. */
-function Stack({ kinds, side, children }: { kinds: DetachableKind[]; side: DetachableKind; children: (kind: DetachableKind) => ReactNode }) {
-    return (
-        <div className="stack">
-            {kinds.map((kind) => (
-                <div key={kind} hidden={kind !== side}>
-                    {children(kind)}
-                </div>
-            ))}
-        </div>
-    );
 }
 
 interface ClaudeWindowProps {
@@ -141,9 +125,9 @@ export function SessionView({ view, isActive, isBeside = false }: { view: View; 
                       weight: 36,
                       min: 320,
                       content: (
-                          <Stack kinds={beside} side={current}>
+                          <SideStack kinds={beside} side={current}>
                               {panel}
-                          </Stack>
+                          </SideStack>
                       ),
                   },
               ]

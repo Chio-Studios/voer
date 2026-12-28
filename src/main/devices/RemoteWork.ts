@@ -1,4 +1,5 @@
-import type { SharedRepo, WindowInfo } from '../../shared/devices.ts';
+import { isLocalPage } from '../../shared/local-page.ts';
+import type { SharedRepo, SharedService, WindowInfo } from '../../shared/devices.ts';
 import type { ClaudeStatus, CommitList, DiffFile, DiffOverview, DiffScope, Limit, ListedCommit, StepDetail } from '../../shared/types.ts';
 import { t } from '../../texts/index.ts';
 import { isFields, textOf, type Fields } from '../lib/fields.ts';
@@ -39,6 +40,11 @@ function readStatus(value: unknown): ClaudeStatus | undefined {
 
 const readRepo = (entry: Fields): SharedRepo => ({ path: line(entry.path, LONGEST_PATH), name: line(entry.name, 200), branch: line(entry.branch, 200), changed: amount(entry.changed), ahead: amount(entry.ahead) });
 
+const readService = (entry: Fields): SharedService[] => (Number.isInteger(entry.port) && amount(entry.port) > 0 && amount(entry.port) < 65_536 ? [{ port: amount(entry.port), title: line(entry.title, 200), repo: line(entry.repo, LONGEST_PATH), isPage: entry.isPage === true }] : []);
+
+/** Only addresses of the computer itself, everything else opens by itself on no device. */
+const readPage = (entry: Fields): WindowInfo['pages'] => (isLocalPage(textOf(entry.url)) ? [{ url: line(entry.url, 2000), title: line(entry.title, 60), note: line(entry.note, 240), at: moment(entry.at) }] : []);
+
 const readFile = (entry: Fields): DiffFile => ({ path: line(entry.path, LONGEST_PATH), status: STATUS.find((known) => known === entry.status) ?? 'modified', added: amount(entry.added), removed: amount(entry.removed), binary: entry.binary === true });
 
 function readCommit(entry: Fields): ListedCommit[] {
@@ -57,9 +63,9 @@ export class RemoteWork {
     }
 
     async info(window: string): Promise<WindowInfo> {
-        const { repos, status } = await this.ask(window, 'window-info');
+        const { repos, status, services, pages } = await this.ask(window, 'window-info');
         const known = readStatus(status);
-        return { repos: listOf(repos).map(readRepo).filter(({ path }) => path !== ''), ...(known ? { status: known } : {}) };
+        return { repos: listOf(repos).map(readRepo).filter(({ path }) => path !== ''), services: listOf(services).slice(0, 50).flatMap(readService), pages: listOf(pages).slice(0, 20).flatMap(readPage), ...(known ? { status: known } : {}) };
     }
 
     async diff(window: string, repo: string, scope: DiffScope): Promise<DiffOverview> {

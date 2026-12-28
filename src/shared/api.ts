@@ -264,6 +264,10 @@ export interface Requests {
     restoreFile: (id: string) => void;
     /** A file dialog, empty if nothing was chosen. */
     chooseFile: () => string;
+    /** The area for a preview of pages over there, `home` is the project. In it `localhost` is the other device. */
+    openRemotePreview: (window: string, home: string) => string;
+    /** A picture of this preview as a file on the device of the terminal. */
+    remotePicture: (terminalId: string, webContentsId: number, area?: { x: number; y: number; width: number; height: number }) => string;
     /** Copies a file to the device of this terminal. The answer is its path there. */
     sendFile: (terminalId: string, name: string, data: ArrayBuffer) => { path: string; system: System };
 }

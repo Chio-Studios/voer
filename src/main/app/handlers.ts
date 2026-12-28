@@ -1,7 +1,7 @@
 import { showDockIcon } from './dock-icon.ts';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { app, dialog, ipcMain, shell } from 'electron';
 import type { RequestName, Requests } from '../../shared/api.ts';
 import type { DiffScope, View } from '../../shared/types.ts';
@@ -15,6 +15,7 @@ import { readRepoLabels } from '../github/issues.ts';
 import { deviceHandlers } from '../devices/handlers.ts';
 import type { Devices } from '../devices/Devices.ts';
 import type { Orders } from '../devices/Orders.ts';
+import type { RemotePreviews } from '../preview/RemotePreviews.ts';
 import type { ShareParts } from '../shares/handlers.ts';
 import { shareHandlers } from '../shares/handlers.ts';
 import type { RemoteWork } from '../devices/RemoteWork.ts';
@@ -62,9 +63,10 @@ export interface HandlerParts {
     remoteTerminals: RemoteTerminals;
     remoteWork: RemoteWork;
     shareParts: ShareParts;
+    remotePreviews: RemotePreviews;
 }
 
-function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork, shareParts }: HandlerParts): Handlers {
+function createHandlers({ hub, windows, notices, camera, focus, desk, devices, shared, orders, remoteTerminals, remoteWork, shareParts, remotePreviews }: HandlerParts): Handlers {
     const known = createKnown(() => hub.snapshot());
     const workOf = async (scope: DiffScope, sessionId?: string) => (scope === 'session' && sessionId ? ((await hub.transcripts.work(sessionId)) ?? undefined) : undefined);
     let followed: View | null = null;
@@ -213,6 +215,11 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
             return settings;
         },
         capturePreview,
+        openRemotePreview: (window, home) => remotePreviews.open(String(window), String(home)),
+        remotePicture: async (terminalId, id, area) => {
+            const path = await capturePreview(id, area);
+            return path && (await remoteTerminals.sendFile(terminalId, basename(path), readFileSync(path))).path;
+        },
         watchSimulator: (udid, isFirst) => {
             const last = hub.simulators.watch(udid);
             return isFirst && last ? last : null;

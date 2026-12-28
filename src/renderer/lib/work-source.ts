@@ -5,12 +5,21 @@ import { api } from './api.ts';
 import { LastAnswers } from './last-answers.ts';
 import { getState } from './store.ts';
 
+interface PictureArea {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
 /** Where the diff and the steps of a window come from. Without a provider from this computer. */
 export interface WorkSource {
     diff: (repo: string, scope: DiffScope, sessionId?: string) => Promise<DiffOverview>;
     patch: (repo: string, scope: DiffScope, path: string, sessionId?: string) => Promise<string>;
     commits: (repo: string, amount: number) => Promise<CommitList>;
     step: (sessionId: string, stepId: string) => Promise<StepDetail>;
+    /** A picture of a preview as a file Claude can read, so it lies where Claude runs. */
+    picture: (webContentsId: number, area?: PictureArea) => Promise<string>;
 }
 
 const HERE: WorkSource = {
@@ -18,6 +27,7 @@ const HERE: WorkSource = {
     patch: (...args) => api.request('patch', ...args),
     commits: (...args) => api.request('commits', ...args),
     step: (...args) => api.request('stepDetail', ...args),
+    picture: (...args) => api.request('capturePreview', ...args),
 };
 
 export const WorkSourceContext = createContext<WorkSource>(HERE);
@@ -37,6 +47,7 @@ export function remoteSource(window: string): WorkSource {
         diff: (repo, scope) => ask('diff', [repo, scope], () => api.request('remoteDiff', window, repo, scope)),
         patch: (repo, scope, path) => ask('patch', [repo, scope, path], () => api.request('remotePatch', window, repo, scope, path)),
         commits: (repo, amount) => ask('commits', [repo, amount], () => api.request('remoteCommits', window, repo, amount)),
+        picture: (id, area) => api.request('remotePicture', `${window}/claude`, id, area),
         step: (_sessionId, stepId) => ask('step', [stepId], () => api.request('remoteStep', window, stepId)),
     };
 }

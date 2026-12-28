@@ -60,6 +60,9 @@ export async function start(name, debugPort, language) {
 export const isConnected = `workspace.request('devicesState').then((state) => state.devices[0]?.state === 'connected')`;
 export const portOf = (side) => JSON.parse(readFileSync(join(side.home, 'data/devices/devices.json'), 'utf8')).port;
 
+/** Without WebGL xterm writes real text into the page, and that can be read. */
+export const readable = (side) => side.run(`(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind.startsWith('webgl') ? null : get.call(this, kind, ...rest); }; })()`);
+
 /** Turns both on and pairs them, without the clicks that `check-devices.mjs` looks at. */
 export async function pairBoth(one, two) {
     for (const side of [one, two]) {

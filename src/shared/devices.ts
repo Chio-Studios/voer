@@ -1,5 +1,5 @@
 import type { System } from './platform.ts';
-import type { ClaudeStatus, SessionState, SessionSummary } from './types.ts';
+import type { ClaudeStatus, SessionState, SessionSummary, ShownPage } from './types.ts';
 
 /** Where a device listens unless something else is already there. */
 export const DEVICE_PORT = 47_610;
@@ -108,10 +108,22 @@ export interface SharedRepo {
     ahead: number;
 }
 
+export interface SharedService {
+    port: number;
+    title: string;
+    repo: string;
+    /** Answers with a web page, otherwise it is something a page may need. */
+    isPage: boolean;
+}
+
 /** What belongs to a window over there, only for a device that may operate it. */
 export interface WindowInfo {
     repos: SharedRepo[];
     status?: ClaudeStatus;
+    /** Dev servers of this session, only these can be reached. */
+    services: SharedService[];
+    /** Web pages Claude is showing there, the latest first. */
+    pages: Pick<ShownPage, 'url' | 'title' | 'note' | 'at'>[];
 }
 
 /** Another device has a window of this computer open and may type there. */

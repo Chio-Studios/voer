@@ -1,11 +1,15 @@
-import type { SharedRepo, WindowInfo } from '../../shared/devices.ts';
-import type { ClaudeStatus, CommitList, DiffOverview, DiffScope, OpenTerminal, Snapshot, StepDetail } from '../../shared/types.ts';
+import type { SharedRepo, SharedService, WindowInfo } from '../../shared/devices.ts';
+import type { ClaudeStatus, CommitList, DiffOverview, DiffScope, OpenTerminal, Service, Snapshot, StepDetail } from '../../shared/types.ts';
+import { isLocalPage } from '../../shared/local-page.ts';
+import { splitServices } from '../../shared/scope.ts';
 import type { SessionWork } from '../claude/session-work.ts';
 import { textOf, type Fields } from '../lib/fields.ts';
 import type { Devices } from './Devices.ts';
 import type { Link } from './Link.ts';
 
 const MOST_REPOS = 20;
+const MOST_SERVICES = 50;
+const MOST_PAGES = 20;
 const MOST_FILES = 2000;
 const MOST_COMMITS = 1000;
 /** In bytes as they are sent, well below what fits into one message. */
@@ -36,7 +40,7 @@ function fittingList<T>(list: T[], most: number): T[] {
 }
 
 export interface WindowWorkAccess {
-    state: () => Pick<Snapshot, 'sessions' | 'projects' | 'statuses'>;
+    state: () => Pick<Snapshot, 'sessions' | 'projects' | 'statuses' | 'services' | 'shells' | 'pages'> & { settings: Pick<Snapshot['settings'], 'workspace'> };
     /** The window if this device may use it, checked anew for every question. */
     windowFor: (link: Link, window: string) => OpenTerminal | undefined;
     isRepo: (path: string) => boolean;
@@ -113,6 +117,20 @@ export class WindowWork {
             const project = projects.find((entry) => entry.path === path);
             return { path, name: project?.name ?? '', branch: project?.branch ?? '', changed: project?.changed ?? 0, ahead: project?.ahead ?? 0 };
         });
-        return { repos, ...(status ? { status } : {}) };
+        const services = this.servicesOf(window).slice(0, MOST_SERVICES).map(({ port, title, repo, isPage }): SharedService => ({ port, title, repo, isPage }));
+        const pages = this.access.state().pages.filter(({ terminalId, url }) => terminalId === window.id && isLocalPage(url)).slice(0, MOST_PAGES).map(({ url, title, note, at }) => ({ url, title, note, at }));
+        return { repos, services, pages, ...(status ? { status } : {}) };
+    }
+
+    /** The same as in the preview on this computer: from the projects of the session or started by it. */
+    private servicesOf(window: OpenTerminal): Service[] {
+        const { services, shells, settings } = this.access.state();
+        return splitServices(services, shells, { repos: this.reposOf(window), workspace: settings.workspace, sessionId: window.sessionId }).own;
+    }
+
+    /** Whether a preview on this device may connect to a port here. */
+    mayReach(link: Link, windowId: string, port: number): boolean {
+        const window = this.access.windowFor(link, windowId);
+        return window !== undefined && this.servicesOf(window).some((service) => service.port === port);
     }
 }

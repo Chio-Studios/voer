@@ -17,7 +17,7 @@ function ends(more: Partial<WindowWorkAccess> = {}) {
     const asked: string[] = [];
     const window: OpenTerminal = { id: 'w', kind: 'claude', cwd: '/home', title: '', sessionId: 's', project: '/shop', running: true };
     const access: WindowWorkAccess = {
-        state: () => ({ sessions: [{ id: 's', repos: ['/api', '/plain'] }], projects: [{ path: '/shop', name: 'shop', branch: 'main', changed: 2, ahead: 1 }], statuses: [{ sessionId: 's', model: 'Opus', contextUsed: 40, contextTokens: 4, contextSize: 10 }, { sessionId: 'other', model: 'x' }] }) as unknown as Snapshot,
+        state: () => ({ sessions: [{ id: 's', repos: ['/api', '/plain'] }], projects: [{ path: '/shop', name: 'shop', branch: 'main', changed: 2, ahead: 1 }], statuses: [{ sessionId: 's', model: 'Opus', contextUsed: 40, contextTokens: 4, contextSize: 10 }, { sessionId: 'other', model: 'x' }], services: [{ port: 3000, title: 'Shop', repo: '/shop', isPage: true }, { port: 5432, title: '', repo: '/other', isPage: false }, { port: 4000, title: '', repo: '/elsewhere', isPage: false }], shells: [{ sessionId: 's', ports: [4000] }], pages: [{ terminalId: 'w', url: 'http://localhost:3000/a', title: 'A', note: '', at: 3 }, { terminalId: 'w', url: 'https://example.com/', title: 'B', note: '', at: 2 }, { terminalId: 'x', url: 'http://localhost:1/', title: 'C', note: '', at: 1 }], settings: { workspace: '/work' } }) as unknown as Snapshot,
         windowFor: (_link, id) => (id === 'w' ? window : undefined),
         isRepo: (path) => path !== '/plain',
         work: async (session) => (asked.push(`work ${session}`), { startedAt: 1 } as never),
@@ -27,14 +27,17 @@ function ends(more: Partial<WindowWorkAccess> = {}) {
         step: async (session, step) => (asked.push(`step ${session} ${step}`), { input: 'in', output: 'out' }),
         ...more,
     };
-    new WindowWork({ add: (topic: { actions?: DeviceActions }) => (actions = topic.actions ?? {}) } as unknown as Devices, access);
+    const work = new WindowWork({ add: (topic: { actions?: DeviceActions }) => (actions = topic.actions ?? {}) } as unknown as Devices, access);
     const ask = async (name: string, body: object) => JSON.parse(JSON.stringify(await actions[name]?.(link, JSON.parse(JSON.stringify(body)))));
-    return { asked, ask, remote: new RemoteWork({ link: (id: string) => (id === 'pc' ? { ask } : undefined) } as unknown as Devices) };
+    return { asked, ask, work, remote: new RemoteWork({ link: (id: string) => (id === 'pc' ? { ask } : undefined) } as unknown as Devices) };
 }
 
 test('Diff, commits, steps and context of a window over there', async () => {
-    const { remote, asked } = ends();
-    const { repos, status } = await remote.info('pc/w');
+    const { remote, asked, work } = ends();
+    const { repos, status, services, pages } = await remote.info('pc/w');
+    assert.deepEqual([services.map(({ port }) => port), pages.map(({ url }) => url)], [[3000, 4000], ['http://localhost:3000/a']]);
+    assert.deepEqual([3000, 4000, 5432, 22].map((port) => work.mayReach(link, 'w', port)), [true, true, false, false]);
+    assert.equal(work.mayReach(link, 'other', 3000), false);
     assert.deepEqual(repos, [{ path: '/shop', name: 'shop', branch: 'main', changed: 2, ahead: 1 }, { path: '/api', name: '', branch: '', changed: 0, ahead: 0 }]);
     assert.deepEqual([status?.model, status?.contextUsed, status?.week], ['Opus', 40, undefined]);
     assert.equal((await remote.diff('pc/w', '/api', 'session')).files[0]?.path, 'a.ts');

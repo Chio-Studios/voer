@@ -4,10 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { sleep } from './demo-app.mjs';
-import { check, isConnected, pairBoth, runChecks, sides, start } from './two-apps.mjs';
-
-/** Without WebGL xterm writes real text into the page, and that can be read. */
-const readable = (side) => side.run(`(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind.startsWith('webgl') ? null : get.call(this, kind, ...rest); }; })()`);
+import { check, isConnected, pairBoth, readable, runChecks, sides, start } from './two-apps.mjs';
 
 await runChecks(85_000, async () => {
     await Promise.all([start('Studio', 9433, 'de'), start('Desk', 9434, 'en')]);
