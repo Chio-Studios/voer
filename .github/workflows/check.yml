@@ -48,7 +48,7 @@ jobs:
         run: npm install -g "$(node -p "require('./package.json').packageManager")"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: node --test tests/windows.test.ts
+      - run: node --test tests/windows.test.ts tests/windows-terminal.test.ts
       - run: pnpm build
       - run: node scripts/make-windows.mjs --debuggable
       - run: node scripts/make-setup.mjs
