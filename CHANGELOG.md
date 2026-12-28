@@ -6,9 +6,9 @@ What is new in each version. The section of a version becomes the text of its re
 
 **The map**
 
-- **Every session has its place:** cards no longer change places all the time. Only a session that asks you something comes to the front and goes back afterwards. Places survive a restart, and nothing moves while the mouse is on the sessions. The cards are large, in at most two columns, and keep their size whatever else you show or hide
+- **Every session has its place:** cards no longer change places all the time. Only a session that asks you something comes to the front and goes back afterwards. Places survive a restart and `/clear`, and nothing moves while the mouse is on the sessions. The cards are large, in at most two columns, and keep their size whatever else you show or hide
 - **Only sessions look like cards:** projects are folders in their color, issues and pull requests are tickets, knowledge is a note with a folded corner. If you like it calmer, choose “Calm list” in the settings under “Look”
-- **Colors for projects:** choose a color for a project and its sessions wear it too, so you see what belongs together without the lines. It is kept in `.voer.json` in the project and never gets into Git
+- **Colors for projects:** choose a color with “Color” next to the name of a project or with a right-click, and its sessions wear it too, so you see what belongs together without the lines. It is kept in `.voer.json` in the project and stays out of Git, unless the project already has that file there
 - **A card becomes its session:** the card you open grows into the window and shrinks back to its place when you leave. You can type at once and turn back at any moment
 - **Signs that live:** every state has its own form and color, one turns softly into the other, and with each step of a session a small wave leaves its sign. A new state runs around the edge of the card once as a light. With less motion in the system settings everything is simply there
 
