@@ -1,28 +1,14 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import type { TLSSocket } from 'node:tls';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { Link } from '../src/main/devices/Link.ts';
 import { claude, moment, pairedSides, root, side, until, usePorts, type Side } from './device-sides.ts';
+import { backAfter, cut, linkOf, settled, silence, socketOf } from './lines.ts';
 
 usePorts(48_150);
 
 /* Nobody pulls the cable by hand for this, so the tests do: the line breaks hard, or it goes silent without a word, as with sleep and lost Wi-Fi. */
 
-const socketOf = (link: Link) => (link as unknown as { channel: { socket: TLSSocket } }).channel.socket;
-const linkOf = ({ devices }: Side) => devices.connected()[0] as Link;
-
-/** From now on nothing arrives any more in either direction, and neither side is told. */
-function silence(...sides: Side[]): void {
-    for (const entry of sides) {
-        const socket = socketOf(linkOf(entry));
-        socket.removeAllListeners('data');
-        socket.resume();
-        socket.write = () => true;
-    }
-}
-const cut = (entry: Side) => socketOf(linkOf(entry)).destroy();
 const BREAKS: [name: string, how: (mac: Side, pc: Side) => void][] = [
     ['cut', (mac) => cut(mac)],
     ['cut over there', (_mac, pc) => cut(pc)],
@@ -32,18 +18,13 @@ const BREAKS: [name: string, how: (mac: Side, pc: Side) => void][] = [
 async function operated() {
     const [mac, pc] = [side('Mac'), side('PC', [claude('w')])];
     const { first: macId, second: pcId } = await pairedSides(mac, pc);
-    // Two connections may have crossed, one of them stays.
-    await moment(80);
+    await settled(mac, pc);
     pc.devices.allowOperating(macId, true);
     const id = `${pcId}/w/claude`;
     await mac.remote.open(id, 80, 24);
     await until(() => mac.screen.resets > 0, 'open');
     return { mac, pc, macId, pcId, id };
 }
-async function backAfter(mac: Side, pc: Side, before: Link): Promise<void> {
-    await until(() => mac.devices.connected().length === 1 && pc.devices.connected().length === 1 && linkOf(mac) !== before, 'connected again');
-}
-
 for (const [name, breakIt] of BREAKS) {
     test(`In the middle of output, ${name}: afterwards the screen is complete, without a gap and without anything twice`, async () => {
         const { mac, pc } = await operated();
@@ -92,13 +73,30 @@ for (const [name, breakIt] of BREAKS) {
         const [before, since] = [linkOf(mac), Date.now()];
         breakIt(mac, pc);
         assert.equal(await outcome, 'failed');
-        assert.ok(Date.now() - since < 2000);
+        assert.ok(Date.now() - since < 4000);
         await backAfter(mac, pc, before);
         await until(() => readdirSync(inbox).length === 0, 'half a file is gone');
         const { path } = await mac.remote.sendFile(id, 'large.bin', data);
         assert.equal(readFileSync(path).length, data.length);
     });
 }
+
+test('The new line is there before the end of the old one is noticed: half a file does not take up a place for good', async () => {
+    const { mac, pc, id } = await operated();
+    const inbox = join(root, `inbox-${pc.number}`);
+    for (let round = 0; round < 5; round++) {
+        const sending = mac.remote.sendFile(id, 'large.bin', new Uint8Array(6_000_000)).then(() => 'arrived', () => 'failed');
+        await until(() => existsSync(inbox) && readdirSync(inbox).length > 0, 'begun');
+        // Only this side gives up, the other one still believes in the old line.
+        const [before, there] = [linkOf(mac), socketOf(linkOf(pc))];
+        there.removeAllListeners('end').removeAllListeners('close').removeAllListeners('error').on('error', () => undefined);
+        cut(mac);
+        assert.equal(await sending, 'failed');
+        await backAfter(mac, pc, before);
+    }
+    await until(() => readdirSync(inbox).length === 0, 'half files are gone');
+    assert.ok((await mac.remote.sendFile(id, 'small.bin', new Uint8Array(9))).path);
+});
 
 test('Waking up after a line that died in sleep: asked at once, connected and drawn again, without waiting for the silence', async () => {
     const { mac, pc } = await operated();

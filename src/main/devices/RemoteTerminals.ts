@@ -179,18 +179,26 @@ export class RemoteTerminals {
         const link = this.devices.link(deviceId);
         if (!link) throw new Error(t.devices.notConnected);
         try {
-            const { file } = await link.ask('file-begin', { name, size: data.length });
-            let path = '';
-            for (let from = 0; !path && from <= data.length; from += FILE_PART) {
-                const answer = await link.ask('file-part', { file, data: Buffer.from(data.subarray(from, from + FILE_PART)).toString('base64') });
-                path = textOf(answer.path);
-            }
-            // It goes into a terminal, so nothing in it may be a key.
-            if (!path || /\p{Cc}/u.test(path)) throw new Error('no path');
-            return { path, system: this.devices.systemOf(deviceId) ?? 'mac' };
+            return await this.copy(link, name, data).catch((error: unknown) => {
+                // The connection was replaced by another one in the middle of it, then it starts over there once.
+                const next = this.devices.link(deviceId);
+                return next && next !== link ? this.copy(next, name, data) : Promise.reject(error);
+            });
         } catch {
             throw new Error(t.devices.fileFailed(name));
         }
+    }
+
+    private async copy(link: Link, name: string, data: Uint8Array): Promise<{ path: string; system: System }> {
+        const { file } = await link.ask('file-begin', { name, size: data.length });
+        let path = '';
+        for (let from = 0; !path && from <= data.length; from += FILE_PART) {
+            const answer = await link.ask('file-part', { file, data: Buffer.from(data.subarray(from, from + FILE_PART)).toString('base64') });
+            path = textOf(answer.path);
+        }
+        // It goes into a terminal, so nothing in it may be a key.
+        if (!path || /\p{Cc}/u.test(path)) throw new Error('no path');
+        return { path, system: this.devices.systemOf(link.id) ?? 'mac' };
     }
 
     /** A new window in a project over there. */

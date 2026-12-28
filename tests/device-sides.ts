@@ -18,7 +18,8 @@ import type { OpenTerminal, Project, SessionSummary } from '../src/shared/types.
 
 const HOST = '127.0.0.1';
 const vault = { seal: async (text: string) => text, open: async (text: string) => text };
-const times = { ...DEVICE_TIMES, beat: 40, silence: 400, hello: 300, retry: [20, 40] };
+/** Short enough for a test, and long enough that a busy build server does not look like a dead line. */
+const times = { ...DEVICE_TIMES, beat: 60, silence: 1500, hello: 1200, retry: [20, 40] };
 export const root = mkdtempSync(join(tmpdir(), 'voer-operating-'));
 const running: Devices[] = [];
 afterEach(() => Promise.all(running.splice(0).map((devices) => devices.stop())));

@@ -72,7 +72,20 @@ export class RemoteFiles {
         return listOf(hits).slice(0, 100).map((hit) => ({ folder: textOf(hit.folder), path: line(hit.path, 1000), line: amount(hit.line), text: line(hit.text, 200) }));
     }
 
-    async read(deviceId: string, folder: string, path: string, by: string): Promise<Buffer> {
+    /** Another connection has taken the place of this one in the middle of it, then it starts once more on the new one. */
+    private async again<T>(deviceId: string, work: () => Promise<T>): Promise<T> {
+        const link = this.linkTo(deviceId);
+        return work().catch((error: unknown) => {
+            const next = this.devices.link(deviceId);
+            return next && next !== link ? work() : Promise.reject(error);
+        });
+    }
+
+    read(deviceId: string, folder: string, path: string, by: string): Promise<Buffer> {
+        return this.again(deviceId, () => this.readOnce(deviceId, folder, path, by));
+    }
+
+    private async readOnce(deviceId: string, folder: string, path: string, by: string): Promise<Buffer> {
         const parts: Buffer[] = [];
         let [got, size, hash] = [0, 1, ''];
         while (got < size || parts.length === 0) {
@@ -100,8 +113,12 @@ export class RemoteFiles {
         return found;
     }
 
-    /** `waiting`: the person over there has to agree. */
-    async send(deviceId: string, folder: string, path: string, data: Buffer, by: string): Promise<'written' | 'waiting'> {
+    /** `waiting`: the person over there has to agree. The same file twice counts once there. */
+    send(deviceId: string, folder: string, path: string, data: Buffer, by: string): Promise<'written' | 'waiting'> {
+        return this.again(deviceId, () => this.sendOnce(deviceId, folder, path, data, by));
+    }
+
+    private async sendOnce(deviceId: string, folder: string, path: string, data: Buffer, by: string): Promise<'written' | 'waiting'> {
         const { file } = await this.ask(deviceId, 'share-begin', { folder, path, size: data.length, hash: hashOf(data), by });
         let answer: Fields = {};
         for (let from = 0; from === 0 || from < data.length; from += PART) answer = await this.ask(deviceId, 'share-part', { file, data: data.subarray(from, from + PART).toString('base64') }, LIST_TAKES);
