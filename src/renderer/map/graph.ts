@@ -10,7 +10,7 @@ import type { View } from '../lib/store.ts';
 import { checksText, projectOf, pullNote, shortRepo } from '../lib/github-text.ts';
 import { needsYou, openTabs, STATE_TEXT } from '../lib/tabs.ts';
 import { isStuck, teamChips, workersOf, workerText } from '../lib/team.ts';
-import { pullReason } from '../lib/waiting.ts';
+import { isReadyToMerge, pullReason } from '../lib/waiting.ts';
 import { filterTasks, isPull, isQuietUpdate, sortTasks, type TaskFilter, type TaskOrder } from '../lib/task-order.ts';
 import { NO_PLACES, type Places, type Seat } from './places.ts';
 import { byAlphabet, dateFormat } from '../../shared/words.ts';
@@ -78,6 +78,8 @@ export interface MapNode {
     isActive?: boolean;
     /** How much height a widget needs compared with the others. */
     weight?: number;
+    /** What it is waiting for is good news, such as a PR that can be merged. */
+    isGood?: boolean;
     /** Height in pixels that the content of a widget needs. */
     need?: number;
     /** Color of the project, if it has one. */
@@ -350,7 +352,7 @@ const ALL_TASKS: TaskChoice = { order: 'important', filter: 'all', showsUpdates:
 
 /** Open PRs and issues in the chosen order. A PR that needs something from you has the same color as a waiting session. */
 function taskNodes({ github, projects }: Snapshot, now: number, { order, filter, showsUpdates }: TaskChoice): MapNode[] {
-    const make = (entry: GitHubPull | GitHubIssue, kind: GitHubTask['kind'], more: { reason: string; note: string; tag: string; state?: SessionState }): MapNode => {
+    const make = (entry: GitHubPull | GitHubIssue, kind: GitHubTask['kind'], more: { reason: string; note: string; tag: string; state?: SessionState; isGood?: boolean }): MapNode => {
         const project = projectOf(projects, entry.repo)?.path;
         const place = `${shortRepo(entry.repo)} #${entry.number}`;
         return {
@@ -360,8 +362,9 @@ function taskNodes({ github, projects }: Snapshot, now: number, { order, filter,
             view: { kind: 'task', id: entry.url },
             task: { kind, repo: entry.repo, number: entry.number, title: entry.title, url: entry.url },
             ...(more.state ? { state: more.state } : {}),
+            ...(more.isGood ? { isGood: true } : {}),
             ...(project ? { project } : {}),
-            content: { glyph: kind, eyebrow: `${kind === 'pull' ? 'PR' : t.map.issue} #${entry.number}`, tag: more.tag || when(entry.updatedAt, now), title: entry.title, claim: more.reason || more.note, meta: shortRepo(entry.repo), chips: chipsOf(entry), chart: 'mix', barsTitle: '', bars: [], factors: [], foot: t.map.last(place, when(entry.updatedAt, now)) },
+            content: { glyph: kind, eyebrow: `${kind === 'pull' ? 'PR' : t.map.issue} #${entry.number}`, tag: more.tag || when(entry.updatedAt, now), title: entry.title, claim: more.isGood ? t.map.readyToMerge : more.reason || more.note, meta: shortRepo(entry.repo), chips: chipsOf(entry), chart: 'mix', barsTitle: '', bars: [], factors: [], foot: t.map.last(place, when(entry.updatedAt, now)) },
             metrics: { recent: entry.updatedAt, state: (more.state ? 2e14 : kind === 'pull' ? 1e14 : 0) + entry.updatedAt, tools: 0, messages: 0, duration: 0, name: 0 },
             scores: { recent: when(entry.updatedAt, now), state: more.reason || (kind === 'pull' ? t.map.prOpen : entry.isMine ? t.map.yours : t.map.open), tools: '', messages: '', duration: '', name: '' },
             search: `github #${entry.number} ${entry.title} ${entry.repo} ${more.note}`.toLowerCase(),
@@ -369,7 +372,7 @@ function taskNodes({ github, projects }: Snapshot, now: number, { order, filter,
     };
     const ofPull = (pull: GitHubPull) => {
         const reason = pullReason(pull);
-        return make(pull, 'pull', { reason, note: pullNote(pull), tag: pull.isDraft ? t.map.draft : checksText(pull.checks), ...(reason ? { state: pull.checks === 'failed' ? 'asks' : 'done' } : {}) });
+        return make(pull, 'pull', { reason, note: pullNote(pull), tag: pull.isDraft ? t.map.draft : checksText(pull.checks), ...(reason ? { state: pull.checks === 'failed' ? 'asks' : 'done', isGood: isReadyToMerge(pull) } : {}) });
     };
     const ofIssue = (issue: GitHubIssue) => make(issue, 'issue', { reason: '', note: count(issue.comments, t.map.comment, t.map.comments), tag: issue.isMine ? t.map.yours : '' });
     const shown = filterTasks([...github.pulls, ...github.issues], filter).filter((entry) => showsUpdates || !isQuietUpdate(entry));

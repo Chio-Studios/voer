@@ -1,5 +1,9 @@
 /* More looks. Every text color has at least 4.5:1 on every surface, tests/themes.test.ts checks it. */
 [data-theme='nordic'] {
+    --paper: #b2bcc0;
+    --paper-ink: #141c22;
+    --paper-soft: #313d45;
+    --paper-fold: #84939a;
     --code-keyword: #c9a6f0;
     --code-string: #8fd3a5;
     --code-number: #7fe3c4;
@@ -42,6 +46,10 @@
     --sans: Inter, -apple-system, system-ui, sans-serif;
 }
 [data-theme='plain-light'] {
+    --paper: #fbf4df;
+    --paper-ink: #2a2417;
+    --paper-soft: #655a40;
+    --paper-fold: #dccfa9;
     --bg: #f3f4f6;
     --canvas: #f7f8fa;
     --surface: #ffffff;
@@ -150,6 +158,10 @@
     --sans: Inter, -apple-system, system-ui, sans-serif;
 }
 [data-theme='blueprint'] {
+    --paper: #b9c9e4;
+    --paper-ink: #0e2c62;
+    --paper-soft: #27427a;
+    --paper-fold: #93aad3;
     --code-keyword: #e0b7a2;
     --code-string: #9fc9a6;
     --code-number: #7dcbd3;
@@ -192,6 +204,10 @@
     --sans: 'IBM Plex Mono', Menlo, Consolas, monospace;
 }
 [data-theme='dusk'] {
+    --paper: #c6b2ac;
+    --paper-ink: #2b1420;
+    --paper-soft: #4a313c;
+    --paper-fold: #997f7d;
     --code-keyword: #ff9fb0;
     --code-string: #b6d98c;
     --code-number: #ffb27d;

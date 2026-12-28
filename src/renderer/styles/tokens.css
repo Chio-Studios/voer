@@ -109,6 +109,11 @@
     --term-bright-magenta: #dcbfff;
     --term-bright-cyan: #8bf2ff;
     --term-bright-white: #ffffff;
+    /* A sheet of paper, dimmed so that it does not glare next to dark cards */
+    --paper: #bdb5a3;
+    --paper-ink: #1f1c15;
+    --paper-soft: #3f392c;
+    --paper-fold: #8f8773;
     --scheme: dark;
     /* Labels move their color towards it */
     --label-ink: white;
