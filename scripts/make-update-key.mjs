@@ -28,7 +28,8 @@ if (known) stop('There already is a key. Replacing it would lock out everybody w
 
 /** The secret only goes through the input, other programs can read command lines. Answers of the programs are not shown on success. */
 function hand(command, args, input, secret) {
-    const { status, error, stderr } = spawnSync(command, args, { input, encoding: 'utf8' });
+    // Through cat, because op only reads a real pipe and Node hands over a socket.
+    const { status, error, stderr } = spawnSync('/bin/sh', ['-c', 'cat | "$0" "$@"', command, ...args], { input, encoding: 'utf8' });
     if (error || status !== 0) stop(`${command} did not work, nothing was changed in the repo: ${error?.message ?? stderr.replaceAll(input, '…').replaceAll(secret, '…').trim()}`);
 }
 
