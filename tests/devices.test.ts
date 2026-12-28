@@ -454,6 +454,17 @@ test('Unpairing: applies at once on both, and the way back is closed', async () 
     assert.equal(second.state().devices[0]?.state, 'ended');
 });
 
+test('Unpaired right after pairing, while two connections are crossing: the other one still hears of it', async (context) => {
+    context.mock.method(Math, 'random', () => 0);
+    for (let round = 0; round < 12; round++) {
+        const { first, second } = await paired();
+        if (round % 2) second.devices.wake();
+        first.devices.unpair(first.state().devices[0]?.id ?? '');
+        await until(() => second.state().devices[0]?.state === 'ended', 'heard of it');
+        await Promise.all([first.devices.stop(), second.devices.stop()]);
+    }
+});
+
 test('Unpaired while the other one was away: turned away, and pairing again works', async () => {
     const { first, second } = await paired();
     await second.devices.stop();

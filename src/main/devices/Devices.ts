@@ -509,7 +509,8 @@ export class Devices {
         this.different.delete(id);
         if (!this.pairing) this.endPairing(null);
         link?.close('unpaired');
-        for (const other of [...this.all]) if (other.id === id) other.close();
+        // Two connections can just be crossing, and the other device may only be listening to this one.
+        for (const other of [...this.all]) if (other.id === id) other.close('unpaired');
         this.links.delete(id);
         this.facts.delete(id);
         for (const topic of this.topics) topic.onForget?.(id);
