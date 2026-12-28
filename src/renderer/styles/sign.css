@@ -1,0 +1,51 @@
+/* What a session is doing: every state has a form and a color of its own, and one turns into the other. */
+.sign {
+    --state: var(--fg3);
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+.sign.busy {
+    --state: var(--accent);
+}
+.sign.ready {
+    --state: var(--green);
+}
+.sign:is(.asks, .done) {
+    --state: var(--alert);
+}
+.sign > .glyph,
+.card[data-mark] .sign > .glyph,
+.card .sign > .glyph {
+    stroke: var(--state);
+    transition: stroke 0.38s ease-out;
+}
+.sign path {
+    transition: d 0.38s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+/* Between two steps it only breathes. */
+.sign.busy > .glyph {
+    --low: 0.5;
+    animation: pulse 3.8s ease-in-out infinite;
+}
+/* In a list on a card it only says what is, the card of the session itself is alive. */
+.card-rows .sign > .glyph {
+    animation: none;
+}
+.sign-wave {
+    position: absolute;
+    inset: 0;
+    border: 1.25px solid var(--state);
+    border-radius: 50%;
+    pointer-events: none;
+}
+:root[data-unseen] .sign :is(.glyph, path) {
+    transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .sign :is(.glyph, path) {
+        transition: none !important;
+    }
+}

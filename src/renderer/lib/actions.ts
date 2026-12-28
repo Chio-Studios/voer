@@ -162,7 +162,8 @@ export async function closeTerminal(id: string): Promise<void> {
     const { view, beside } = getState();
     if (beside?.id === id) setState({ beside: null });
     // If the left one of two is closed, the right one moves up.
-    if (view?.id === id) setState({ view: beside, beside: null });
+    if (view?.id === id && !beside) showMap();
+    else if (view?.id === id) setState({ view: beside, beside: null });
     await attempt(() => api.request('closeTerminal', id));
     dropTerminal(id);
     const stillOpen = new Set(getState().data.terminals.map((terminal) => terminal.id));

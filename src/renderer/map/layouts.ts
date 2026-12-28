@@ -1,5 +1,6 @@
 import { isWaiting, openFirst, sorted, type Graph, type MapNode } from './graph.ts';
 import { sortsFor, type MapOptions } from './options.ts';
+import { inOrder, seated } from './places.ts';
 import { t } from '../../texts/index.ts';
 
 export interface Rect {
@@ -64,24 +65,58 @@ const MAX_SESSIONS = 18;
 const MAX_TASKS = 24;
 /** Share of the rows in the grid that issues and PRs get at most as long as there are sessions. */
 const TASK_ROWS = 0.4;
-/** From where to where the areas of the map reach, depending on whether GitHub is included. */
-const ZONES = {
-    plain: { sessions: [0.02, 0.37], projects: [0.4, 0.66], tasks: [0, 0], tools: [0, 0], notes: [0.69, 0.99] },
-    github: { sessions: [0.02, 0.33], projects: [0.355, 0.575], tasks: [0.6, 0.77], tools: [0, 0], notes: [0.795, 0.99] },
-    plainTools: { sessions: [0.015, 0.265], projects: [0.285, 0.54], tasks: [0, 0], tools: [0.56, 0.845], notes: [0.865, 0.99] },
-    plainToolsNarrow: { sessions: [0.015, 0.25], projects: [0.27, 0.5], tasks: [0, 0], tools: [0.52, 0.81], notes: [0.83, 0.99] },
-    githubTools: { sessions: [0.015, 0.215], projects: [0.235, 0.45], tasks: [0.47, 0.605], tools: [0.625, 0.87], notes: [0.89, 0.99] },
-    githubToolsNarrow: { sessions: [0.012, 0.202], projects: [0.216, 0.404], tasks: [0.418, 0.54], tools: [0.555, 0.835], notes: [0.848, 0.992] },
-} as const;
-type Zones = Record<keyof (typeof ZONES)['plain'], readonly [number, number]>;
+/** Sessions get the same room whatever else is shown, so that their cards never change size because of it. */
+const SESSIONS = { from: 0.012, pitch: 0.14, least: 380, most: 470, share: 0.46, columns: 2, height: 244, room: 0.86, line: 24 };
+type Zone = readonly [from: number, to: number];
+type Area = 'projects' | 'tasks' | 'tools' | 'notes';
+/** How the rest is divided, and from which width on cards would only become larger than they need to be. */
+const AREAS: Record<Area, { weight: number; most: number }> = { projects: { weight: 1.2, most: 980 }, tasks: { weight: 0.66, most: 640 }, tools: { weight: 1.4, most: 1500 }, notes: { weight: 0.8, most: 1100 } };
+const BETWEEN = 0.018;
+const END = 0.99;
 
-/** Without knowledge the other areas share its space, each in the same proportion. */
-export function withoutNotes(zones: Zones): Zones {
-    const start = zones.sessions[0];
-    const end = Math.max(zones.projects[1], zones.tasks[1], zones.tools[1]);
-    const stretch = (at: number) => start + ((at - start) * (zones.notes[1] - start)) / (end - start);
-    const wide = ([from, to]: readonly [number, number]) => [stretch(from), stretch(to)] as const;
-    return { sessions: wide(zones.sessions), projects: wide(zones.projects), tasks: wide(zones.tasks), tools: wide(zones.tools), notes: zones.notes };
+export function sessionColumns(width: number): { x: number; pitch: number; columns: number } {
+    const pitch = Math.min(width * 0.42, SESSIONS.most, Math.max(SESSIONS.least, width * SESSIONS.pitch));
+    return { x: width * SESSIONS.from, pitch, columns: pitch * SESSIONS.columns <= width * SESSIONS.share ? SESSIONS.columns : 1 };
+}
+
+/** What is shown shares the room beside the sessions. If something reaches its largest width, the others get what it leaves. */
+export function areasFor(shown: Area[], width: number): Record<Area, Zone> {
+    const { x, pitch, columns } = sessionColumns(width);
+    const between = width * BETWEEN;
+    const start = x + pitch * columns + between * 0.6;
+    const sizes = new Map<Area, number>();
+    let left = width * END - start - between * Math.max(0, shown.length - 1);
+    for (let open = shown; open.length > 0; ) {
+        const unit = left / open.reduce((sum, area) => sum + AREAS[area].weight, 0);
+        const full = open.filter((area) => AREAS[area].weight * unit > AREAS[area].most);
+        for (const area of full.length > 0 ? full : open) {
+            const size = full.length > 0 ? AREAS[area].most : AREAS[area].weight * unit;
+            sizes.set(area, size);
+            left -= size;
+        }
+        open = full.length > 0 ? open.filter((area) => !sizes.has(area)) : [];
+    }
+    let at = start;
+    const zone = (area: Area): Zone => {
+        const size = sizes.get(area);
+        if (size === undefined) return [0, 0];
+        at += size + between;
+        return [(at - size - between) / width, (at - between) / width];
+    };
+    return { projects: zone('projects'), tasks: zone('tasks'), tools: zone('tools'), notes: zone('notes') };
+}
+
+/** Large cards for open sessions in at most two columns, below them workers and ended ones as narrow rows. Only the size of the window and how many are open count. */
+export function sessionGrid(open: number, ended: number, width: number, area: { y: number; h: number }): Rect[] {
+    const { x, pitch, columns } = sessionColumns(width);
+    const rows = Math.ceil(open / columns);
+    const step = Math.min(SESSIONS.height, (area.h * SESSIONS.room) / Math.max(1, rows));
+    const row = (index: number, y: number, high: number): Rect => ({ x: x + (index % columns) * pitch, y: y + Math.floor(index / columns) * high, w: pitch * 0.94, h: high - Math.min(GAP, high * 0.22) });
+    const top = area.y + rows * step;
+    const left = area.y + area.h - top;
+    const lines = Math.min(ended, Math.floor(left / SESSIONS.line) * columns);
+    const low = Math.min(LINE_HEIGHT, left / Math.max(1, Math.ceil(lines / columns)));
+    return [...Array.from({ length: open }, (_, index) => row(index, area.y, step)), ...Array.from({ length: lines }, (_, index) => row(index, top, low))];
 }
 
 /** Below this, projects get fewer columns so that their names stay readable. */
@@ -198,19 +233,19 @@ function mapView(graph: Graph, options: MapOptions, { width, height }: Size): Ar
     const hasTasks = tasks.length > 0 || (options.filter === '' && graph.openTasks > 0);
     const tools = graph.nodes.filter((node) => node.kind === 'tool' && fits(node));
     const hasNotes = graph.nodes.some((node) => node.kind === 'folder');
-    const all: Zones = ZONES[`${hasTasks ? 'github' : 'plain'}${tools.length > 0 ? (width < NARROW ? 'ToolsNarrow' : 'Tools') : ''}` as const];
-    const zones = hasNotes ? all : withoutNotes(all);
-    const zone = ([from, to]: readonly [number, number]): Rect => ({ x: width * from, y: height * TOP, w: width * (to - from), h: height * (0.985 - TOP) });
+    const zones = areasFor(['projects', ...(hasTasks ? (['tasks'] as const) : []), ...(tools.length > 0 ? (['tools'] as const) : []), ...(hasNotes ? (['notes'] as const) : [])], width);
+    const zone = ([from, to]: Zone): Rect => ({ x: width * from, y: height * TOP, w: width * (to - from), h: height * (0.985 - TOP) });
     const place = (nodes: MapNode[], rects: Rect[]) =>
         nodes.forEach((node, index) => {
             const rect = rects[index];
-            const shift = node.kind === 'tool' ? undefined : options.moved[node.id];
-            if (rect) result.targets.set(node.id, { rect: shift ? { ...rect, x: rect.x + shift.x * width, y: rect.y + shift.y * height } : rect, ...(node.parent ? { parent: node.parent } : {}) });
+            const moved = node.kind === 'tool' ? undefined : options.moved[node.id];
+            const base = moved?.isPlace ? { x: 0, y: 0 } : rect;
+            if (rect && base) result.targets.set(node.id, { rect: moved ? { ...rect, x: base.x + moved.x * width, y: base.y + moved.y * height } : rect, ...(node.parent ? { parent: node.parent } : {}) });
         });
-    const ranked = openFirst(sorted(graph.nodes.filter((node) => node.kind === 'session' && fits(node)), 'recent'));
-    const open = ranked.filter((node) => node.isOpen).length;
-    const sessions = ranked.slice(0, Math.max(MAX_SESSIONS, open));
-    place(sessions, focusGrid(open, sessions.length - open, zone(zones.sessions), { card: 290, line: 210 }));
+    const { open, workers, ended } = seated(sorted(graph.nodes.filter((node) => node.kind === 'session' && fits(node)), 'recent'), graph.places);
+    const old = [...workers, ...ended.slice(0, Math.max(0, MAX_SESSIONS - open.length - workers.length))];
+    const spots = sessionGrid(open.length, old.length, width, { y: height * TOP, h: height * (0.985 - TOP) });
+    place([...open, ...old].slice(0, spots.length), spots);
     const projects = sorted(graph.nodes.filter((node) => node.kind === 'project' && fits(node)), 'recent');
     const active = projects.filter((node) => node.isActive).slice(0, MAX_PROJECTS);
     place([...active, ...projects.filter((node) => !active.includes(node))], focusGrid(active.length, projects.length - active.length, zone(zones.projects), { card: 170, line: 110 }));
@@ -229,7 +264,7 @@ function mapView(graph: Graph, options: MapOptions, { width, height }: Size): Ar
         if (rect) place(children, grid(children.length, { x: rect.x + rect.w * 0.02, y: rect.y + rect.h * 0.09, w: rect.w * 0.99, h: rect.h * 0.92 }, 2));
     }
     result.labels = [
-        { text: t.map.sessions2, x: width * zones.sessions[0], y: height * 0.03 },
+        { text: t.map.sessions2, x: width * SESSIONS.from, y: height * 0.03 },
         { text: t.map.projects, x: width * zones.projects[0], y: height * 0.03 },
         ...(hasTasks ? [{ action: 'tasks' as const, text: tasks.length > MAX_TASKS ? t.map.githubOf(MAX_TASKS, tasks.length) : 'GitHub', x: width * zones.tasks[0], y: height * 0.03 }] : []),
         ...(tools.length > 0 ? [{ text: t.map.widgets, x: width * zones.tools[0], y: height * 0.03 }] : []),
@@ -289,7 +324,9 @@ function orbitView(graph: Graph, options: MapOptions, { width, height }: Size): 
     const card = { w: Math.min(ORBIT_CARD.maxW, Math.max(ORBIT_CARD.minW, width * ORBIT_CARD.w)), h: ORBIT_CARD.h };
     const center = { x: width / 2, y: height / 2 };
     result.targets.set(hub, { rect: { x: center.x - card.w * 0.65, y: center.y - card.h * 0.9, w: card.w * 1.3, h: card.h * 1.8 } });
-    const order = sorted(graph.nodes.filter((node) => distance.has(node.id) && node.id !== hub && fits(node)), 'recent');
+    const around = sorted(graph.nodes.filter((node) => distance.has(node.id) && node.id !== hub && fits(node)), 'recent');
+    const { open, workers, ended } = seated(around.filter((node) => node.kind === 'session'), graph.places);
+    const order = [...open, ...workers, ...ended, ...around.filter((node) => node.kind !== 'session')];
     // A note measures “latest” in links and would otherwise always be at the end, so they are mixed by kind.
     const byKind = (nodes: MapNode[]) => {
         const kinds = [...Map.groupBy(nodes, (node) => node.kind).values()];
@@ -317,7 +354,11 @@ function matrixView(graph: Graph, options: MapOptions, { width, height }: Size):
     const sessions = graph.nodes.filter((node) => (node.kind === 'session' || node.kind === 'task') && node.project && fits(node));
     const byProject = Map.groupBy(sessions, (node) => node.project ?? '');
     const last = (project: string) => Math.max(...(byProject.get(project) ?? []).map((node) => node.metrics.recent));
-    const projects = [...byProject.keys()].filter((id) => graph.byId.has(id)).sort((a, b) => last(b) - last(a));
+    const open = inOrder(graph.nodes.filter((node) => node.kind === 'session' && node.isOpen && node.project && fits(node)), graph.places.order);
+    // A column stays where it is, too. Those without an open session follow by what happened last.
+    const column = new Map([...new Set(open.map((node) => node.project ?? ''))].map((project, index) => [project, index]));
+    const placeOf = (project: string) => column.get(project) ?? Number.MAX_SAFE_INTEGER;
+    const projects = [...byProject.keys()].filter((id) => graph.byId.has(id)).sort((a, b) => placeOf(a) - placeOf(b) || last(b) - last(a));
     const amount = Math.min(projects.length, Math.max(3, Math.min(10, Math.floor(width / 270))));
     if (amount === 0) return result;
     const cell = (width * 0.96) / amount;
@@ -326,11 +367,17 @@ function matrixView(graph: Graph, options: MapOptions, { width, height }: Size):
     const top = height * 0.05;
     const head = Math.max(58, card.h * 1.15);
     const rows = Math.max(1, Math.floor((height * 0.94 - top - head - 20) / pitch));
-    projects.slice(0, amount).forEach((project, column) => {
-        const x = width * 0.02 + column * cell + (cell - card.w) / 2;
+    // If there is no room for all, one where someone is asking is never missing.
+    const asked = new Set(graph.places.waiting);
+    const isAsked = (project: string) => (byProject.get(project) ?? []).some((node) => asked.has(node.id) || (!graph.places.staying && node.state === 'asks'));
+    const chosen = new Set([...projects].sort((a, b) => Number(isAsked(b)) - Number(isAsked(a))).slice(0, amount));
+    projects.filter((project) => chosen.has(project)).forEach((project, index) => {
+        const x = width * 0.02 + index * cell + (cell - card.w) / 2;
         const own = sorted(byProject.get(project) ?? [], options.sort);
-        const waiting = own.filter(isWaiting);
-        const [working, tasks] = [own.filter((node) => !isWaiting(node) && node.kind === 'session'), own.filter((node) => !isWaiting(node) && node.kind === 'task')];
+        // A chosen order is kept, only who asks is still at the top.
+        const seats = seated(own.filter((node) => node.kind === 'session'), options.sort === 'recent' ? graph.places : { ...graph.places, order: [] });
+        const waiting = [...seats.asking, ...own.filter((node) => node.kind === 'task' && isWaiting(node))];
+        const [working, tasks] = [[...seats.open.slice(seats.asking.length), ...seats.workers, ...seats.ended], own.filter((node) => !isWaiting(node) && node.kind === 'task')];
         // A project with many sessions would otherwise never show its issues.
         const roomForTasks = Math.min(tasks.length, Math.max(Math.floor(rows * TASK_ROWS), rows - waiting.length - working.length));
         const first = [...waiting, ...working].slice(0, Math.max(0, rows - roomForTasks));

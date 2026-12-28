@@ -49,8 +49,8 @@
 .team > li[data-state='stuck'] em {
     color: var(--alert);
 }
-.team > li[data-state='stuck'] .dot {
-    background: var(--alert);
+.team > li[data-state='stuck'] .sign {
+    --state: var(--alert);
 }
 .team > li[data-state='ended'] em {
     color: var(--green);

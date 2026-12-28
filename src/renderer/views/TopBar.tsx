@@ -19,14 +19,15 @@ import { masterTab, needsYou, openTabs, STATE_TEXT, type Tab } from '../lib/tabs
 import { Button, CloseButton } from '../ui/Button.tsx';
 import { UpdateHint } from '../settings/UpdateHint.tsx';
 import { WatchMenu } from '../watches/WatchMenu.tsx';
+import { StateSign } from '../ui/StateSign.tsx';
 import { t } from '../../texts/index.ts';
 
 /** The session currently shown large. */
-function TabButton({ tab, project, color, onClose }: { tab: Tab; project: string | undefined; color: string | undefined; onClose: () => void }) {
+function TabButton({ tab, steps, project, color, onClose }: { tab: Tab; steps: number | undefined; project: string | undefined; color: string | undefined; onClose: () => void }) {
     return (
         <div className={`tab ${tab.state}`} data-current="true" data-mark={color ? '' : undefined} style={{ '--mark': color } as CSSProperties} onContextMenu={(event) => openWindowMenu(tab.view, tab.title, project, event.clientX, event.clientY)}>
             <Button title={tab.title} aria-current="true" onClick={() => showView(tab.view)}>
-                <i className={`dot ${tab.state}`} />
+                <StateSign state={tab.state} steps={steps} />
                 <b>{tab.title}</b>
                 <small>{tab.line}</small>
             </Button>
@@ -164,7 +165,7 @@ export function TopBar() {
             </div>
             <nav aria-label={t.panels.currentlyInView}>
                 {shown.map((tab) => (
-                    <TabButton key={tab.key} tab={tab} project={projectOfTab(tab)} color={projectColor({ projects, settings }, projectOfTab(tab))} onClose={() => close(tab)} />
+                    <TabButton key={tab.key} tab={tab} steps={sessions.find((session) => session.id === (tab.terminal?.sessionId ?? tab.view.id))?.toolCount} project={projectOfTab(tab)} color={projectColor({ projects, settings }, projectOfTab(tab))} onClose={() => close(tab)} />
                 ))}
             </nav>
             {(waiting > 0 || isApproving) && (

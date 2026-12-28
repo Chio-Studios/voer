@@ -97,7 +97,7 @@ export function Docker() {
                                     {container.isRunning ? <ConfirmButton icon="stop" label={t.widgets.stop} isBusy={busy.includes(container.id)} onConfirm={() => void act([container], 'stop')} /> : <Button icon="play" variant="more" disabled={busy.includes(container.id)} onClick={() => void act([container], 'start')}>{t.widgets.start}</Button>}
                                     {container.isRunning && (
                                         <i className="track">
-                                            <i style={{ width: `${(container.memory / most) * 100}%` }} />
+                                            <i style={{ transform: `scaleX(${container.memory / most})` }} />
                                         </i>
                                     )}
                                 </li>

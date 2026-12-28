@@ -14,6 +14,10 @@ What is new in each version. The section of a version becomes the text of its re
 - **Waiting on the other device counts too:** the number at the top, ⌘J, the end of the day and the number on the app icon include sessions of a connected device
 - **Testing the connection right after pairing:** no longer says that the device did not answer when both have called each other at the same moment
 - **Much less load on the computer:** while sessions work the app needs far less for drawing, and next to nothing once its window is minimized, on the Mac also once it is covered. It also starts fewer Git programs in the background and writes less to the disk
+- **Cards come alive and stay calm:** only what changes on a card moves from the old to the new state. A card that changes places is lifted over the others, which make room one after the other. A new state runs around the edge once as a light, and the context counts to its new value. With less motion in the system settings everything is there at once. Texts only show whole lines
+- **Every session has its place:** cards no longer change places all the time. Only a session that asks you something comes to the front and goes back afterwards. Places survive a restart, and nothing moves while the mouse is on the sessions. Their cards are large, in at most two columns, and keep their size whatever else you show or hide
+- **Signs that live:** every state has its own form and color, the same on cards, in lists and in the search, and one turns softly into the other. While a session works, a small wave leaves its sign with each step, in between it only breathes
+- **A card becomes its session:** the card you open grows into the window, title and sign wander along, and it shrinks back to its place when you leave. Also from the table, with the keys and out of the search. You can type at once, and turn back at any moment
 
 ## 0.2.0
 

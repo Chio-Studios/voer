@@ -48,7 +48,7 @@ export interface MapOptions {
     /** Where the master opens. */
     masterSide: MasterSide;
     /** Cards moved by hand, as a share of the area. */
-    moved: Record<string, { x: number; y: number }>;
+    moved: Record<string, { x: number; y: number; isPlace?: boolean }>;
 }
 
 export const LAYOUTS: Layout[] = ['map', 'orbit', 'matrix', 'table'];
