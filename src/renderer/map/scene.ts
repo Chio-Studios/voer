@@ -28,6 +28,8 @@ export interface Hooks {
     /** Right-click on a card. */
     onMenu: (node: MapNode, x: number, y: number) => void;
     /** The dragged widget now lies on another's place, without arguments the dragging is over. */
+    /** What was set for a session goes over to the one that follows it in its window. */
+    onPass: (options: Pick<MapOptions, 'moved' | 'hub'>) => void;
     onSwap: (moved?: string, over?: string) => void;
     onMove: (id: string, place: { x: number; y: number; isPlace: true }) => void;
     /** The window in front of the map is far enough away to leave it. */

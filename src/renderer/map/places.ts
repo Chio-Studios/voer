@@ -6,6 +6,8 @@ export interface Places {
     waiting: string[];
     /** Nothing may move right now: these keep their place even if they have ended meanwhile. */
     staying?: ReadonlySet<string>;
+    /** Who has taken over from whom while the app was running. After `/clear` a window goes on under a new id. */
+    heirs?: ReadonlyMap<string, string>;
 }
 
 /** What counts for the place of a session. */
@@ -15,6 +17,10 @@ export interface Seat {
     isOpen: boolean;
     startedAt: number;
     updatedAt: number;
+    /** The window it runs in, that one stays. */
+    window?: string;
+    /** The session before `/clear`. Only known once something has been written in the new one. */
+    previous?: string;
     /** Only for a session on another device. */
     device?: { id: string; isAway: boolean };
 }
@@ -45,6 +51,8 @@ export class PlaceBook {
     places: Places;
     private readonly goneSince = new Map<string, number>();
     private readonly awaySince = new Map<string, number>();
+    private readonly windows = new Map<string, string>();
+    private heirs: ReadonlyMap<string, string> = new Map();
 
     constructor(places: Places) {
         this.places = places;
@@ -61,7 +69,8 @@ export class PlaceBook {
             // Without a connection nobody knows whether it is still open there.
             return seat !== undefined || at < 0 || here.has(id.slice(0, at));
         };
-        const kept = this.places.order.filter((id) => !isComplete || !this.lasts(this.goneSince, id, isGone(id), now, ENDED_FOR));
+        const inherited = isComplete ? this.inherit(seats, known) : this.places.order;
+        const kept = inherited.filter((id) => !isComplete || !this.lasts(this.goneSince, id, isGone(id), now, ENDED_FOR));
         const placed = new Set(kept);
         const added = isComplete ? seats.filter(({ id, isOpen }) => isOpen && !placed.has(id)).sort((a, b) => a.startedAt - b.startedAt) : [];
         const order = [...kept, ...added.map(({ id }) => id)].slice(-MOST);
@@ -73,8 +82,24 @@ export class PlaceBook {
         const before = this.places.waiting.filter((id) => asking.has(id) || (!known.has(id) && placed.has(id)));
         const newly = [...asking.values()].filter(({ id }) => !before.includes(id)).sort((a, b) => a.updatedAt - b.updatedAt);
         const waiting = [...before, ...newly.map(({ id }) => id)];
-        if (!isSame(order, this.places.order) || !isSame(waiting, this.places.waiting)) this.places = { order, waiting };
+        if (!isSame(order, this.places.order) || !isSame(waiting, this.places.waiting)) this.places = { order, waiting, heirs: this.heirs };
         return this.places;
+    }
+
+    /** Whoever goes on in the window of another one, or after it, gets its place. */
+    private inherit(seats: Seat[], known: Map<string, Seat>): string[] {
+        const { order } = this.places;
+        const fresh = new Map<string, string>();
+        for (const { id, isOpen, window, previous } of seats) {
+            if (!isOpen) continue;
+            const before = [window && this.windows.get(window), previous].find((old) => old && old !== id && order.includes(old) && !known.get(old)?.isOpen && !fresh.has(old));
+            if (before) fresh.set(before, id);
+            if (window) this.windows.set(window, id);
+        }
+        if (fresh.size === 0) return order;
+        this.heirs = new Map([...this.heirs, ...fresh]);
+        const heirs = new Set(fresh.values());
+        return order.flatMap((id) => fresh.get(id) ?? (heirs.has(id) ? [] : [id]));
     }
 
     /** Whether something has been so for long enough. */
@@ -87,6 +112,12 @@ export class PlaceBook {
         since.set(id, start);
         return now - start >= long;
     }
+}
+
+/** The place a card was given by hand goes over to its heir. */
+export function passOn<Spot>(moved: Record<string, Spot>, from: string, to: string): Record<string, Spot> {
+    const { [from]: spot, ...others } = moved;
+    return spot === undefined ? moved : { [to]: spot, ...others };
 }
 
 const last = Number.MAX_SAFE_INTEGER;

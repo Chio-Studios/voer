@@ -14,7 +14,7 @@ import { getOptions, type MapOptions } from './options.ts';
 import { carried, halt, setOff } from './moves.ts';
 import { anchorsAt, Travel } from './travel.ts';
 import { toScreen } from './draw.ts';
-import { NO_PLACES, type Places } from './places.ts';
+import { NO_PLACES, passOn, type Places } from './places.ts';
 import { isStill } from './still.ts';
 import { Painter, type Current } from './Painter.ts';
 import { centerOf, isOpenFolder, ROW_BLOOM, type Hooks, type Item, type Label, type MapSurfaces, type Scene } from './scene.ts';
@@ -56,6 +56,7 @@ export class MapEngine {
     private focused: string | undefined;
     private focusedAt = 0;
     private seen: string | undefined;
+    private readonly passed = new Map<string, string>();
     private readonly drag: MapDrag;
     private scroll = 0;
     private frame = 0;
@@ -143,10 +144,45 @@ export class MapEngine {
         const { targets, table } = this.arrangement;
         this.fresh = graph;
         this.graph = this.isResting ? this.asBefore(graph) : graph;
-        if (this.graph === graph) this.kept = undefined;
+        if (this.graph === graph) {
+            this.kept = undefined;
+            this.passOn(graph.places.heirs);
+        }
         this.rearrange(false);
         if (!table && !isStill()) this.setOff(targets);
         this.settleMoved();
+    }
+
+    /** After `/clear` a session goes on under a new id. Its card, its place and an open window stay as they are. */
+    private passOn(heirs: Graph['places']['heirs']): void {
+        for (const [from, to] of heirs ?? []) {
+            if (this.passed.get(from) === to) continue;
+            this.passed.set(from, to);
+            const item = this.items.get(from);
+            if (item && !this.items.has(to)) {
+                this.items.delete(from);
+                item.id = to;
+                this.items.set(to, item);
+            }
+            if (this.focused === from) this.focused = to;
+            if (this.seen === from) this.seen = to;
+            if (this.hub === from) this.hub = to;
+            if (this.camera.arriving === from) this.camera.arriving = to;
+            if (this.window.id === from) this.window.rename(to);
+            const { moved, hub } = this.options;
+            const next = { moved: passOn(moved, from, to), hub: hub === from ? to : hub };
+            if (next.moved === moved && next.hub === hub) continue;
+            this.options = { ...this.options, ...next };
+            this.hooks.onPass(next);
+        }
+    }
+
+    /** The open window shows another session, without having been opened anew. */
+    keep(id: string): void {
+        if (!this.window.isOpen || this.window.id === id) return;
+        this.window.rename(id);
+        this.seen = id;
+        this.request();
     }
 
     /** Center of the orbit. What it was at first stays it, otherwise every step of a session could turn everything around. */
@@ -160,7 +196,8 @@ export class MapEngine {
     /** The hand is on the sessions, with the mouse or the arrow keys. Then none of them may slip away from under it. */
     private get isResting(): boolean {
         // At the start everything still has to find its place.
-        if (this.isYoung || this.arrangement.table || this.window.isOpen || this.isGuided) return false;
+        // Behind another program the mouse stays where it was last, nobody is holding on to anything there.
+        if (!isInSight() || this.isYoung || this.arrangement.table || this.window.isOpen || this.isGuided) return false;
         if (this.focused && this.items.get(this.focused)?.node.kind === 'session') return true;
         const { pointer } = this;
         return pointer !== undefined && [...this.items.values()].some(({ node, isShown, base }) => node.kind === 'session' && isShown && distanceTo(base, pointer.x, pointer.y) < BESIDE);

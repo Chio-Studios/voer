@@ -236,13 +236,13 @@ export class Card {
 
     constructor(node: MapNode) {
         this.element.tabIndex = 0;
-        this.element.dataset.id = node.id;
         this.element.toggleAttribute('data-fresh', true);
         setTimeout(() => this.element.removeAttribute('data-fresh'), FRESH);
         this.update(node);
     }
 
     update(node: MapNode): void {
+        this.element.dataset.id = node.id;
         this.need = node.need;
         const hasOtherState = node.state !== this.state;
         this.state = node.state;

@@ -435,8 +435,8 @@ export function isBlank({ projectsAt, projects, sessions, terminals }: Pick<Snap
 export function seatsOf({ sessions, remotes, terminals }: Pick<Snapshot, 'sessions' | 'remotes' | 'terminals'>): Seat[] {
     const open = new Set(sessions.filter(({ state }) => state !== 'ended').map(({ id }) => id));
     return [
-        ...sessions.map(({ id, state, lead, startedAt, updatedAt }) => ({ id, state, startedAt, updatedAt, isOpen: state !== 'ended' || (lead !== undefined && open.has(lead)) })),
-        ...remotes.map(({ key, state, startedAt, updatedAt, deviceId, isAway }) => ({ id: key, state, startedAt, updatedAt, isOpen: state !== 'ended', device: { id: deviceId, isAway } })),
+        ...sessions.map(({ id, state, lead, startedAt, updatedAt, terminalId, previous }) => ({ id, state, startedAt, updatedAt, ...(terminalId ? { window: terminalId } : {}), ...(previous ? { previous } : {}), isOpen: state !== 'ended' || (lead !== undefined && open.has(lead)) })),
+        ...remotes.map(({ key, state, startedAt, updatedAt, deviceId, isAway, window }) => ({ id: key, state, startedAt, updatedAt, ...(window ? { window: `${deviceId}/${window.id}` } : {}), isOpen: state !== 'ended', device: { id: deviceId, isAway } })),
         ...terminals.filter(({ kind }) => kind === 'shell').map(({ id }) => ({ id, state: 'ready' as const, startedAt: Number.MAX_SAFE_INTEGER, updatedAt: 0, isOpen: true })),
     ];
 }

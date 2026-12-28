@@ -76,6 +76,11 @@ export class HeldWindow {
         this.isFollowing = false;
     }
 
+    /** The same window, but its session goes on under another id. Nothing moves. */
+    rename(id: string): void {
+        if (this.held) this.held.id = id;
+    }
+
     get isWaiting(): boolean {
         return this.held?.isWaiting === true;
     }

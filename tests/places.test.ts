@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { MapNode } from '../src/renderer/map/graph.ts';
 import { areasFor, arrange, sessionGrid, worldSize, type Rect } from '../src/renderer/map/layouts.ts';
 import { getOptions, type MapOptions } from '../src/renderer/map/options.ts';
-import { NO_PLACES, PlaceBook, readPlaces, seated, type Places, type Seat } from '../src/renderer/map/places.ts';
+import { NO_PLACES, passOn, PlaceBook, readPlaces, seated, type Places, type Seat } from '../src/renderer/map/places.ts';
 import type { SessionState } from '../src/shared/types.ts';
 
 const MINUTE = 60_000;
@@ -63,6 +63,43 @@ test('Places: a restart keeps them, also while not everything has been read in',
     const list = seats({ a: 'paused', b: 'paused', c: 'paused' });
     assert.equal(shown(list, book.update(list, true, 21 * MINUTE)), 'cab|');
     for (const text of [null, 'x', '3', 'null', '{"order":[1,"a","a"],"waiting":{}}']) assert.ok(readPlaces(text).order.length <= 1, String(text));
+});
+
+test('Places: after /clear the window goes on in the same place, under its new id', () => {
+    const windows: Record<string, Partial<Seat>> = { a: { window: '1' }, b: { window: '2' }, c: { window: '3' }, x: { window: '1' }, y: { window: '1' } };
+    const book = new PlaceBook(NO_PLACES);
+    const at = (stand: Stand, now: number, more = windows) => {
+        const list = seats(stand, more);
+        return shown(list, book.update(list, true, now));
+    };
+    assert.equal(at({ a: 'busy', b: 'busy', c: 'busy' }, 0), 'abc|');
+    // Nothing has been written yet, so nobody knows what came before.
+    assert.equal(at({ a: 'ended', b: 'busy', c: 'busy', x: 'ready' }, 1), 'xbc|a');
+    assert.equal(at({ a: 'ended', b: 'busy', c: 'busy', x: 'ended', y: 'ready' }, 2), 'ybc|ax');
+    assert.equal(at({ a: 'ended', b: 'busy', c: 'busy', x: 'ended', y: 'ready' }, 9000), 'ybc|ax');
+    assert.deepEqual([...(book.places.heirs ?? [])], [['a', 'x'], ['x', 'y']]);
+    // Opened again elsewhere, the old one is a session like any other.
+    assert.equal(at({ a: 'busy', b: 'busy', c: 'busy', y: 'ready' }, 9001, { ...windows, a: { window: '4' } }), 'ybca|');
+});
+
+test('Places: without a window of the app what is written in the transcript counts, even if it comes later', () => {
+    const book = new PlaceBook(NO_PLACES);
+    const at = (stand: Stand, now: number, more: Record<string, Partial<Seat>> = {}) => {
+        const list = seats(stand, more);
+        return shown(list, book.update(list, true, now));
+    };
+    assert.equal(at({ a: 'busy', b: 'busy' }, 0), 'ab|');
+    assert.equal(at({ a: 'ended', b: 'busy', x: 'busy' }, 1), 'bx|a');
+    assert.equal(at({ a: 'ended', b: 'busy', x: 'busy' }, 2, { x: { previous: 'a' } }), 'xb|a');
+    // Whoever is still open keeps its place.
+    assert.equal(at({ b: 'busy', x: 'busy', z: 'busy' }, 3, { z: { previous: 'b' } }), 'xbz|');
+});
+
+test('Moved by hand: the spot goes over to the session after /clear, the old one does not keep it', () => {
+    const [spot, other] = [{ x: 0.5, y: 0.6 }, { x: 0.1, y: 0.1 }];
+    assert.deepEqual(passOn({ a: spot, b: other }, 'a', 'x'), { x: spot, b: other });
+    const moved = { b: other };
+    assert.equal(passOn(moved, 'a', 'x'), moved);
 });
 
 test('Places: the other device keeps its places while the connection is gone', () => {

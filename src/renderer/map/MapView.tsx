@@ -122,6 +122,7 @@ export function MapView() {
                 onMenu: (node, x, y) => openNodeMenu(node, x, y),
                 onLeave: () => setState({ view: null, beside: null }),
                 onStage: (stage) => placeWindow(area, stage),
+                onPass: setOptions,
                 onSwap: (moved, over) => {
                     if (!moved || !over) return void (orderBefore = undefined);
                     // Always swapped from the beginning, otherwise all those merely dragged across would move along.
@@ -149,6 +150,11 @@ export function MapView() {
 
     useEffect(() => engine.current?.setGraph(graph), [graph]);
     useEffect(() => engine.current?.setOptions(options), [options]);
+    // After `/clear` the same window shows another session. Only after the map knows it.
+    const shown = useStore((state) => (state.view?.kind === 'terminal' ? sessionOf(state) : undefined));
+    useEffect(() => {
+        if (shown) engine.current?.keep(shown);
+    }, [shown]);
     useEffect(() => {
         if (size.width) engine.current?.resize(size.width, size.height);
     }, [size]);

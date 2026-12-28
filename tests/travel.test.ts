@@ -127,6 +127,24 @@ test('Window: another one that opens during the way back stays large', () => {
     assert.equal(camera.goal, undefined);
 });
 
+test('Window: after /clear it stays large and goes back to the card of the new session', () => {
+    const { items, item, held, stages, run, left } = world();
+    items.set('ended', { ...item, id: 'ended', world: { x: 40, y: 860, w: 360, h: 30 } } as Item);
+    held.take('ended');
+    held.settleIn();
+    run(1);
+    held.rename('a');
+    run(5);
+    assert.equal(held.isAsleep, true);
+    assert.equal(left(), 0);
+    held.shrink(true);
+    run(12);
+    const last = stages.findLast((stage) => stage !== undefined);
+    assert.ok(last && last.y < 700, `${last?.y}`);
+    run(120);
+    assert.equal(left(), 1);
+});
+
 test('Window: a card scrolled out of view is not flown to, neither there nor back', () => {
     const { camera, item, held, stages, run, left } = world();
     item.world = { ...item.world, y: 1400 };
