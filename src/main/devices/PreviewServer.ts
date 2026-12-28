@@ -34,6 +34,8 @@ export class PreviewServer {
             socket.on('close', () => {
                 clearTimeout(timer);
                 stream.destroy();
+                // Given up while still connecting, otherwise the question would stay open forever.
+                reject(new Error('closed'));
             });
             stream.on('close', () => socket.destroy());
             socket.pipe(stream).pipe(socket);
@@ -42,6 +44,6 @@ export class PreviewServer {
 
     /** A permission may have been taken away. */
     changed(): void {
-        this.streams.drop((link) => !this.devices.mayOperate(link.id));
+        this.streams.dropServed((link) => !this.devices.mayOperate(link.id));
     }
 }

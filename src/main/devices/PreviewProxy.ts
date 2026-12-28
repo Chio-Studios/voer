@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { lookup, type LookupAddress } from 'node:dns';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { BlockList, connect, isIP, type LookupFunction } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream';
@@ -17,31 +18,40 @@ const HOP = new Set(['proxy-authorization', 'proxy-connection', 'connection', 'k
 const plain = (host: string) => host.replace(/^\[|\]$/g, '').toLowerCase();
 const isOwnAddress = (address: string) => isIP(address) !== 0 && OWN.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
 /** What a page calls its own computer. For a page of another device that is the other device. */
-const isThere = (host: string) => host === 'localhost' || host.endsWith('.localhost') || isOwnAddress(host);
+const isThere = (host: string) => host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.test') || isOwnAddress(host);
+
+/** Under its address in the network this computer is meant as well, and what runs here is not what the page asks for. */
+const isThisComputer = (address: string) => isOwnAddress(address) || Object.values(networkInterfaces()).some((entries) => entries?.some((entry) => entry.address === address));
 
 /** A name that leads back to this computer would reach what runs here instead of over there. */
 const outside: LookupFunction = (host, options, done) => {
     lookup(host, { ...options, all: true }, (error, found: LookupAddress[]) => {
         const [first] = found ?? [];
-        if (error || !first || found.some(({ address }) => isOwnAddress(address))) return done(error ?? Object.assign(new Error('own address'), { code: 'ENOTFOUND' }), '', 4);
+        if (error || !first || found.some(({ address }) => isThisComputer(address))) return done(error ?? Object.assign(new Error('own address'), { code: 'ENOTFOUND' }), '', 4);
         if (options.all) (done as unknown as (error: null, found: LookupAddress[]) => void)(null, found);
         else done(null, first.address, first.family);
     });
 };
 
-function headersOf({ rawHeaders }: IncomingMessage): Record<string, string[]> {
+export function plainHeaders(rawHeaders: string[]): Record<string, string | string[]> {
     const found: Record<string, string[]> = {};
     for (let at = 0; at + 1 < rawHeaders.length; at += 2) {
         const name = rawHeaders[at] ?? '';
         if (!HOP.has(name.toLowerCase())) (found[name] ??= []).push(rawHeaders[at + 1] ?? '');
     }
-    return found;
+    // Node wants `host` as plain text, and only some headers may come more than once.
+    return Object.fromEntries(Object.entries(found).map(([name, values]) => [name, values.length === 1 ? (values[0] ?? '') : values]));
 }
+
+type Open = (port: number) => Promise<Duplex>;
 
 interface Pass {
     password: string;
-    open: (port: number) => Promise<Duplex>;
+    /** One per window, the latest first. They share their sign-ins, but each may reach other ports. */
+    ways: Map<string, Open>;
 }
+
+const MOST_WAYS = 20;
 
 /**
  * The way of a preview to the servers of another device. The page keeps its address, `localhost` just means the other computer.
@@ -82,10 +92,12 @@ export class PreviewProxy {
         this.server.closeAllConnections();
     }
 
-    /** A colon would end the name when signing in. The same name again replaces where it leads, the password stays. */
-    allow(name: string, open: Pass['open']): void {
+    /** A colon would end the name when signing in. */
+    allow(name: string, window: string, open: Open): void {
         if (name.includes(':')) throw new Error('no colon');
-        this.passes.set(name, { password: this.passes.get(name)?.password ?? randomBytes(24).toString('hex'), open });
+        const { password = randomBytes(24).toString('hex'), ways = new Map<string, Open>() } = this.passes.get(name) ?? {};
+        const others = [...ways].filter(([known]) => known !== window).slice(0, MOST_WAYS - 1);
+        this.passes.set(name, { password, ways: new Map([[window, open], ...others]) });
     }
 
     forget(name: string): void {
@@ -94,6 +106,14 @@ export class PreviewProxy {
 
     passwordOf(name: string): string | undefined {
         return this.passes.get(name)?.password;
+    }
+
+    private async open({ ways }: Pass, port: number): Promise<Duplex> {
+        for (const way of ways.values()) {
+            const stream = await way(port).catch(() => undefined);
+            if (stream) return stream;
+        }
+        throw new Error('refused');
     }
 
     private passFor({ headers }: IncomingMessage): Pass | undefined {
@@ -108,10 +128,17 @@ export class PreviewProxy {
         const url = URL.canParse(incoming.url ?? '') ? new URL(incoming.url ?? '') : undefined;
         if (url?.protocol !== 'http:') return this.fail(response);
         const [host, port] = [plain(url.hostname), Number(url.port) || 80];
-        const way = isThere(host) ? await pass.open(port).then((stream) => ({ createConnection: () => stream as never })) : { host, port, lookup: outside };
-        const outgoing = request({ ...way, method: incoming.method, path: url.pathname + url.search, headers: headersOf(incoming), setHost: false });
+        const way = isThere(host) ? await this.open(pass, port).then((stream) => ({ createConnection: () => stream as never })) : { host, port, lookup: outside };
+        if (!isThere(host) && isThisComputer(host)) return this.fail(response);
+        const outgoing = request({ ...way, method: incoming.method, path: url.pathname + url.search, headers: plainHeaders(incoming.rawHeaders), setHost: false });
         outgoing.on('response', (answer) => {
-            response.writeHead(answer.statusCode ?? 502, answer.statusMessage, headersOf(answer));
+            try {
+                response.writeHead(answer.statusCode ?? 502, answer.statusMessage, plainHeaders(answer.rawHeaders));
+            } catch {
+                // A status no server should send. Uncaught it would end the whole app.
+                answer.destroy();
+                return this.fail(response);
+            }
             pipeline(answer, response, () => undefined);
         });
         outgoing.on('error', () => this.fail(response));
@@ -125,14 +152,18 @@ export class PreviewProxy {
         if (!pass) return void socket.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="voer"\r\nContent-Length: 0\r\n\r\n');
         const [, name = '', digits = ''] = /^(.+):(\d{1,5})$/.exec(incoming.url ?? '') ?? [];
         const [host, port] = [plain(name), Number(digits)];
-        const way = isThere(host) ? await pass.open(port) : await this.reach(host, port);
+        const way = isThere(host) ? await this.open(pass, port) : await this.reach(host, port);
         socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
         if (head.length > 0) way.write(head);
-        pipeline(way, socket, () => way.destroy());
-        pipeline(socket, way, () => socket.destroy());
+        // One side may be done with sending and still wait for the answer.
+        pipeline(way, socket, (error) => error && way.destroy());
+        pipeline(socket, way, (error) => error && socket.destroy());
+        socket.on('close', () => way.destroy());
+        way.on('close', () => socket.destroy());
     }
 
     private reach(host: string, port: number): Promise<Duplex> {
+        if (isThisComputer(host)) return Promise.reject(new Error('own address'));
         return new Promise((resolve, reject) => {
             const socket = connect({ host, port, lookup: outside });
             socket.once('error', reject);

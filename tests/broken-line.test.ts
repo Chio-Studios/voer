@@ -1,28 +1,14 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import type { TLSSocket } from 'node:tls';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { Link } from '../src/main/devices/Link.ts';
 import { claude, moment, pairedSides, root, side, until, usePorts, type Side } from './device-sides.ts';
+import { backAfter, cut, linkOf, settled, silence, socketOf } from './lines.ts';
 
 usePorts(48_150);
 
 /* Nobody pulls the cable by hand for this, so the tests do: the line breaks hard, or it goes silent without a word, as with sleep and lost Wi-Fi. */
 
-const socketOf = (link: Link) => (link as unknown as { channel: { socket: TLSSocket } }).channel.socket;
-const linkOf = ({ devices }: Side) => devices.connected()[0] as Link;
-
-/** From now on nothing arrives any more in either direction, and neither side is told. */
-function silence(...sides: Side[]): void {
-    for (const entry of sides) {
-        const socket = socketOf(linkOf(entry));
-        socket.removeAllListeners('data');
-        socket.resume();
-        socket.write = () => true;
-    }
-}
-const cut = (entry: Side) => socketOf(linkOf(entry)).destroy();
 const BREAKS: [name: string, how: (mac: Side, pc: Side) => void][] = [
     ['cut', (mac) => cut(mac)],
     ['cut over there', (_mac, pc) => cut(pc)],
@@ -39,25 +25,6 @@ async function operated() {
     await until(() => mac.screen.resets > 0, 'open');
     return { mac, pc, macId, pcId, id };
 }
-/** Both use the same line, and that for a moment: right after connecting two calls can cross, and one of them is given up. */
-async function settled(mac: Side, pc: Side): Promise<void> {
-    const isSame = () => {
-        const [one, two] = [mac.devices.connected()[0], pc.devices.connected()[0]];
-        return one !== undefined && two !== undefined && socketOf(one).localPort === socketOf(two).remotePort && socketOf(one).remotePort === socketOf(two).localPort;
-    };
-    for (let calm = 0; calm < 6; calm++) {
-        await moment(15);
-        if (!isSame()) {
-            calm = -1;
-            await until(isSame, 'both on the same line');
-        }
-    }
-}
-async function backAfter(mac: Side, pc: Side, before: Link): Promise<void> {
-    await until(() => mac.devices.connected().length === 1 && linkOf(mac) !== before, 'connected again');
-    await settled(mac, pc);
-}
-
 for (const [name, breakIt] of BREAKS) {
     test(`In the middle of output, ${name}: afterwards the screen is complete, without a gap and without anything twice`, async () => {
         const { mac, pc } = await operated();

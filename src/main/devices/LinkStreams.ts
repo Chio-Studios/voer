@@ -4,9 +4,12 @@ import { textOf, type Fields } from '../lib/fields.ts';
 import type { Devices } from './Devices.ts';
 import type { Link } from './Link.ts';
 
-const PIECE = 32_000;
-/** So much of one stream may be on its way. All together stay below what a connection holds back before it gives up. */
-const WINDOW = 64_000;
+const PIECE = 16_000;
+/**
+ * So much of one stream may be on its way. All together it was measured to be up to 1.6 times the sum, and that has to stay
+ * well below the 8 MB after which a connection gives up, because the terminals go over it as well.
+ */
+const WINDOW = 32_000;
 export const MOST_STREAMS = 64;
 const OPEN_TAKES = 10_000;
 /** A page asks for many files at once, the other device only answers so many questions at the same time. */
@@ -94,7 +97,7 @@ class LinkStream extends Duplex {
 
 /** Many connections over the one between two devices, each with its own limit. */
 export class LinkStreams {
-    private readonly streams = new Map<string, { link: Link; stream: LinkStream }>();
+    private readonly streams = new Map<string, { link: Link; stream: LinkStream; isServed: boolean }>();
     private opening = 0;
     private readonly queue: (() => void)[] = [];
 
@@ -106,7 +109,7 @@ export class LinkStreams {
                 'stream-open': async (link, body) => {
                     const id = textOf(body.stream);
                     if (!/^[\w-]{1,80}$/.test(id) || this.streams.has(this.key(link, id)) || this.count(link) >= MOST_STREAMS) throw new Error('refused');
-                    const stream = this.make(link, id);
+                    const stream = this.make(link, id, true);
                     try {
                         await serve(link, body, stream);
                     } catch (error) {
@@ -131,10 +134,10 @@ export class LinkStreams {
     private readonly key = (link: Link, id: string) => `${link.id} ${id}`;
     private readonly count = (link: Link) => [...this.streams.values()].filter((entry) => entry.link === link).length;
 
-    private make(link: Link, id: string): LinkStream {
+    private make(link: Link, id: string, isServed: boolean): LinkStream {
         const key = this.key(link, id);
         const stream = new LinkStream(link, id, () => this.streams.delete(key));
-        this.streams.set(key, { link, stream });
+        this.streams.set(key, { link, stream, isServed });
         return stream;
     }
 
@@ -142,7 +145,7 @@ export class LinkStreams {
         if (this.opening >= OPENED_AT_ONCE) await new Promise<void>((resolve) => this.queue.push(resolve));
         else this.opening++;
         const id = randomUUID();
-        const stream = this.make(link, id);
+        const stream = this.make(link, id, false);
         try {
             await link.ask('stream-open', { ...wish, stream: id }, OPEN_TAKES);
             return stream;
@@ -156,7 +159,12 @@ export class LinkStreams {
         }
     }
 
-    drop(isMeant: (link: Link) => boolean): void {
+    /** Only what others have opened here. What this device has opened itself is up to the other one. */
+    dropServed(isMeant: (link: Link) => boolean): void {
+        for (const { link, stream, isServed } of [...this.streams.values()]) if (isServed && isMeant(link)) stream.destroy();
+    }
+
+    private drop(isMeant: (link: Link) => boolean): void {
         for (const { link, stream } of [...this.streams.values()]) if (isMeant(link)) stream.destroy();
     }
 }
