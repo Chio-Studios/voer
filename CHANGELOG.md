@@ -2,10 +2,11 @@
 
 What is new in each version. The section of a version becomes the text of its release, and the app shows it before and after the update.
 
-## 0.2.1
+## 0.3.0
 
 - **Sessions of the other device are easy to read:** they show whether they are working, finished, waiting for you or ready exactly like your own, with the same colors and the same movement. A sign with the name says which device they are on. Only without a connection they are gray
 - **States in every look:** in “Nordic calm”, “Light and plain” and “Dusk” the edge of a card shows its state and the color of its project too
+- **Much less load on the computer:** while sessions work the app needs far less for drawing, and next to nothing once its window is minimized, on the Mac also once it is covered. It also starts fewer Git programs in the background and writes less to the disk
 
 ## 0.2.0
 

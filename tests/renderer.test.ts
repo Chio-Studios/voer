@@ -6,6 +6,7 @@ import { consoleSources } from '../src/renderer/lib/console.ts';
 import { ownRepos, pickSimulator, splitServices } from '../src/shared/scope.ts';
 import { highlight, splitAt } from '../src/renderer/lib/syntax.ts';
 import { markedText, readMarked } from '../src/renderer/lib/marking.ts';
+import { Pulses, type Fade } from '../src/renderer/lib/pulses.ts';
 import { waitingItems } from '../src/renderer/lib/waiting.ts';
 import { linePoints, SPAN } from '../src/renderer/system/history.ts';
 import { cacheLeft, current, level } from '../src/renderer/panels/claude-values.ts';
@@ -110,6 +111,18 @@ test('A session on another device shows its state like an own one, only without 
 test('No look takes the color of its state from the edge of a card', () => {
     const themes = readFileSync(new URL('../src/renderer/styles/themes.css', import.meta.url), 'utf8');
     for (const [rule, selector = ''] of themes.matchAll(/^ *([^{}\n]*\.card\b[^{}\n]*) \{[^}]*\}/gm)) if (/border(-color)?:/.test(rule)) assert.match(selector, /^:where\(&\) \.card$/);
+});
+
+test('Pulses: the same course as before in fewer steps, everything else is left alone', () => {
+    const fade = (animationName: string, currentTime: number): Fade & { paused: number } => ({ animationName, currentTime, paused: 0, pause() { this.paused++; } });
+    const [glyph, dot, loading] = [fade('pulse', 0), fade('pulse', 700), fade('sweep', 5)];
+    const pulses = new Pulses();
+    assert.equal(pulses.step([glyph, loading], 1000), true);
+    assert.equal(pulses.step([glyph, dot, loading], 1066), true);
+    assert.equal(pulses.step([glyph, dot, loading], 1133), true);
+    assert.deepEqual([glyph.currentTime, dot.currentTime, loading.currentTime], [133, 767, 5]);
+    assert.deepEqual([glyph.paused, dot.paused, loading.paused], [1, 1, 0]);
+    assert.equal(pulses.step([loading], 1200), false);
 });
 
 test('Empty map: the first steps never cover an open session', () => {
