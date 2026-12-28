@@ -1,12 +1,13 @@
 import { system } from '../../shared/platform.ts';
-import { session, shell, type BrowserWindow, type Session } from 'electron';
+import { session, type BrowserWindow, type Session } from 'electron';
+import { openInBrowser } from '../app/browser.ts';
+import { isWeb } from '../lib/outside.ts';
 import { isPreviewArea } from '../../shared/preview-area.ts';
 import { isPressedByClaude, trackPreview } from './preview-page.ts';
 
 const APP_KEYS = /^[0-9degjklnoptw,+=-]$/;
 /** Without a check of its own Electron grants these silently, for example notifications in the name of the app. */
 const SENSITIVE = new Set(['notifications', 'media', 'geolocation', 'clipboard-read', 'idle-detection', 'midi', 'midiSysex', 'hid', 'serial', 'usb', 'openExternal', 'display-capture']);
-const isWeb = (url: string) => /^https?:\/\//.test(url);
 
 const previews = new Set<Session>();
 
@@ -56,7 +57,7 @@ export function guard(window: BrowserWindow, appUrl: string): void {
     });
 
     window.webContents.setWindowOpenHandler(({ url }) => {
-        if (isWeb(url)) void shell.openExternal(url);
+        void openInBrowser(url);
         return { action: 'deny' };
     });
     window.webContents.on('will-navigate', (event, url) => {

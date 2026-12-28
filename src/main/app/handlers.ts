@@ -27,6 +27,7 @@ import { diffOverview, filePatch, readCommits } from '../projects/git.ts';
 import { actDocker, openDocker, readDocker } from '../system/docker.ts';
 import { blockSecret } from '../widgets/widget-sources.ts';
 import { licenseFolder, readAbout } from './about.ts';
+import { openInBrowser } from './browser.ts';
 import type { Camera } from './camera.ts';
 import type { createDesk } from './desk.ts';
 import { createKnown } from './known.ts';
@@ -117,7 +118,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         statusPage: (id) => hub.sources.status(id),
         weather: (id) => hub.sources.weather(id),
         evdina: (id) => hub.sources.evdina(id),
-        loginEvdina: (id) => hub.sources.loginEvdina(id, (url) => shell.openExternal(url)),
+        loginEvdina: (id) => hub.sources.loginEvdina(id, openInBrowser),
         pictures: (id) => hub.sources.pictures(id).length,
         picture: (widgetId, index) => thumbnail(hub.sources.pictures(widgetId)[index]),
         choosePictures: async () => {
@@ -176,9 +177,7 @@ function createHandlers({ hub, windows, notices, camera, focus, desk, devices, s
         },
         about: () => readAbout(app.getAppPath(), app.getVersion()),
         showLicenses: () => shell.showItemInFolder(licenseFolder(app.getAppPath())),
-        openExternal: async (url) => {
-            if (/^https?:\/\//.test(url)) await shell.openExternal(url);
-        },
+        openExternal: openInBrowser,
         follow: (view) => {
             followed = view;
             windows.emit('follow', view);
