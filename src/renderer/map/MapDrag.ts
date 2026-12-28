@@ -1,6 +1,7 @@
 import { panFor, sounds } from '../lib/sound.ts';
 import type { Rect } from './layouts.ts';
 import type { CameraSpot } from './MapCamera.ts';
+import { halt } from './moves.ts';
 import { isOpenFolder, type Hooks, type Item, type Scene } from './scene.ts';
 
 const CLICK_SLOP = 5;
@@ -69,6 +70,7 @@ export class MapDrag {
             const pan = panFor(event.clientX, camera.size.width);
             if (grip.world) sounds.playDragMove(Math.hypot(event.movementX, event.movementY), pan);
             else sounds.playDragPickup(item, pan);
+            if (!grip.world) halt(item);
             grip.world ??= { ...item.world };
             item.world = { ...grip.world, x: grip.world.x + dx / camera.spot.z, y: grip.world.y + dy / camera.spot.z };
             if (item.node.kind === 'tool') this.swapUnder(event, grip, item);

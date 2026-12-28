@@ -58,6 +58,8 @@ button.label:focus-visible {
     cursor: pointer;
     outline: 0;
     --tone: var(--accent);
+    /* Runs around the edge once when the state changes. */
+    --light: var(--fg3);
 }
 .card .glow {
     position: absolute;
@@ -109,6 +111,44 @@ button.label:focus-visible {
     background: var(--sunken);
     border-color: var(--border);
     cursor: crosshair;
+}
+.card.busy {
+    --light: var(--accent);
+}
+.card.ready {
+    --light: var(--green);
+}
+.card:is(.asks, .done) {
+    --light: var(--alert);
+}
+.edge-light {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    /* Strong at the edge, with a soft glow inwards. */
+    --fall: #000 2px, rgb(0 0 0 / 0.3) 3px, transparent 18px;
+    mask: linear-gradient(to right, var(--fall)), linear-gradient(to left, var(--fall)), linear-gradient(to bottom, var(--fall)), linear-gradient(to top, var(--fall));
+    pointer-events: none;
+}
+.edge-light > i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    /* A square that covers the card in every direction while it turns. */
+    width: 150cqmax;
+    height: 150cqmax;
+    margin: -75cqmax;
+    background: conic-gradient(transparent 0 52%, var(--light) 90%, color-mix(in srgb, var(--light) 55%, var(--fg)) 98%, transparent);
+}
+.card-shade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 45;
+    border-radius: 10px;
+    box-shadow: 0 18px 40px var(--shadow), 0 4px 12px var(--shadow);
+    pointer-events: none;
 }
 .glyph {
     width: 12px;

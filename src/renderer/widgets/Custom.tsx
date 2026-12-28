@@ -97,7 +97,7 @@ export function CustomWidget() {
                                     {shown(result?.value)} {t.widgets.of} {shown(block.most)}
                                 </small>
                                 <i className="track">
-                                    <i style={{ width: `${Number.isFinite(share) ? Math.max(0, Math.min(100, share)) : 0}%` }} />
+                                    <i style={{ transform: `scaleX(${(Number.isFinite(share) ? Math.max(0, Math.min(100, share)) : 0) / 100})` }} />
                                 </i>
                             </div>
                         );

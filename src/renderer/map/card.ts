@@ -1,6 +1,9 @@
 import { hostOf } from '../widgets/hosts.ts';
 import type { Bar, CardContent, MapNode } from './graph.ts';
+import { Counters, EdgeLight, glideBar } from './effects.ts';
 import { morph, Pace } from './morph.ts';
+import { isStill } from './still.ts';
+import { fitClaims, keepWholeLines } from './whole-lines.ts';
 import { t } from '../../texts/index.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -44,7 +47,7 @@ function glyph(name: Glyph): SVGElement {
 
 function track(share: number, delay: number): HTMLElement {
     const fill = el('i', '');
-    fill.style.width = `${Math.round(share * 100)}%`;
+    fill.style.transform = `scaleX(${Math.round(share * 100) / 100})`;
     fill.style.animationDelay = `${delay}ms`;
     return el('span', 'track', fill);
 }
@@ -117,8 +120,10 @@ const dotRow = (colors: string[]) => el('span', 'card-dots', ...colors.map((colo
 const cardRows = (rows: NonNullable<CardContent['rows']>) => el('div', 'card-rows lod3', ...rows.map(({ icon, text, amount }) => el('div', '', glyph(icon), el('span', '', text), el('b', '', amount))));
 
 function contextMeter(share: number): HTMLElement {
-    const text = `${Math.round(share * 100)} %`;
-    const row = el('div', 'context lod1', el('span', '', t.map.context), track(share, 0), el('b', '', text));
+    const percent = Math.round(share * 100);
+    const number = el('b', '', `${percent} %`);
+    number.dataset.count = String(percent);
+    const row = el('div', 'context lod1', el('span', '', t.map.context), track(share, 0), number);
     if (share >= 0.8) row.classList.add('tight');
     return row;
 }
@@ -185,7 +190,10 @@ function line(content: CardContent): HTMLElement {
 }
 
 const FADE = 220;
-const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+/** So long a new card only comes to rest: what is read in at the start is no change. */
+const FRESH = 3000;
+const LIFTED = 0.045;
+const counters = new Counters();
 
 export interface CardState {
     attention: number;
@@ -193,6 +201,8 @@ export interface CardState {
     isNeighbor: boolean;
     isOpenFolder: boolean;
     isQuiet: boolean;
+    /** 0 to 1, how far it is lifted above the others. */
+    lift: number;
 }
 
 /** A card in the DOM. Its size alone decides how much it shows (container queries in map.css). */
@@ -206,35 +216,76 @@ export class Card {
     private readonly pace = new Pace();
     private shift: ReturnType<typeof setTimeout> | undefined;
     private need: number | undefined;
+    private state: MapNode['state'];
+    private readonly light = new EdgeLight();
+    private shade: HTMLElement | undefined;
+    private stopFitting: (() => void) | undefined;
 
     constructor(node: MapNode) {
         this.element.tabIndex = 0;
         this.element.dataset.id = node.id;
+        this.element.toggleAttribute('data-fresh', true);
+        setTimeout(() => this.element.removeAttribute('data-fresh'), FRESH);
         this.update(node);
     }
 
     update(node: MapNode): void {
         this.need = node.need;
+        const hasOtherState = node.state !== this.state;
+        this.state = node.state;
         this.kind = `card ${node.kind} ${node.state ?? ''} ${node.alert ?? ''} ${node.remote ? 'remote' : ''} ${node.remote === 'away' ? 'away' : ''}`;
         this.element.toggleAttribute('data-mark', node.color !== undefined);
         this.element.style.setProperty('--mark', node.color ?? '');
         const key = JSON.stringify(node.content);
-        if (key === this.content) return;
+        if (key !== this.content) this.show(node, key);
+        if (hasOtherState && node.kind === 'session' && !this.isFresh && !this.element.hidden && !isStill()) this.light.run(this.element);
+    }
+
+    get isFresh(): boolean {
+        return this.element.hasAttribute('data-fresh');
+    }
+
+    remove(): void {
+        this.stopFitting?.();
+        this.dropShade();
+        this.element.remove();
+    }
+
+    dropShade(): void {
+        if (!this.shade) return;
+        this.shade.remove();
+        this.shade = undefined;
+        this.element.style.willChange = '';
+    }
+
+    private show(node: MapNode, key: string): void {
         this.content = key;
         this.element.setAttribute('aria-label', [node.content.title, node.content.device].filter(Boolean).join(', '));
-        if (!this.element.firstChild) this.element.append(el('i', 'glow'), ...(node.kind === 'tool' ? [hostOf(node.id)] : [line(node.content), body(node.content)]));
-        else if (node.kind !== 'tool') this.renew(node.content);
+        if (this.element.firstChild) {
+            if (node.kind !== 'tool') this.renew(node.content);
+            return;
+        }
+        if (node.kind === 'tool') return this.element.append(el('i', 'glow'), hostOf(node.id));
+        const inside = body(node.content);
+        this.element.append(el('i', 'glow'), line(node.content), inside);
+        this.stopFitting = keepWholeLines(inside);
     }
 
     /** Only what is different moves, everything else stays as it is. */
     private renew(content: CardContent): void {
-        const { changed, moved, added } = morph(this.element, [el('i', 'glow'), line(content), body(content)]);
-        if (this.element.hidden) return;
-        const restless = this.pace.restless(new Set([...changed, ...moved, ...added]), performance.now());
-        // Bars glide by themselves, see map-levels.css.
-        for (const part of moved) if (restless.has(part)) for (const glide of part.getAnimations()) glide.finish();
-        if (calm?.matches) return;
-        for (const part of new Set([...changed, ...added])) if (!restless.has(part) && part.checkVisibility()) part.animate({ opacity: [0.2, 1] }, { duration: FADE, easing: 'ease-out' });
+        const isAtOnce = this.element.hidden !== false || this.isFresh || isStill();
+        const glide = isAtOnce ? undefined : glideBar(this.element);
+        const light = this.element.querySelector(':scope > .edge-light');
+        light?.remove();
+        const { changed, counted, added } = morph(this.element, [el('i', 'glow'), line(content), body(content)]);
+        if (light) this.element.append(light);
+        if (this.element.hidden === false) fitClaims(this.element.querySelectorAll(':scope > .body'));
+        for (const part of counted) if (part instanceof HTMLElement) counters.run(part, isAtOnce);
+        if (isAtOnce) return;
+        glide?.();
+        const parts = new Set([...changed, ...added]);
+        const restless = this.pace.restless(parts, performance.now());
+        for (const part of parts) if (!restless.has(part) && part.checkVisibility()) part.animate({ opacity: [0.2, 1] }, { duration: FADE, easing: 'ease-out' });
     }
 
     /** The colors of a state go over into those of the next one. Everywhere else, such as under the mouse, they are there at once. */
@@ -249,7 +300,9 @@ export class Card {
 
     place(x: number, y: number, w: number, h: number, state: CardState): void {
         const { style } = this.element;
-        style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        const spot = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${state.lift > 0 ? ` scale(${(1 + LIFTED * state.lift).toFixed(4)})` : ''}`;
+        style.transform = spot;
+        this.castShade(spot, w, h, state.lift);
         const box = `${w.toFixed(1)}:${h.toFixed(1)}`;
         if (box !== this.box) {
             this.box = box;
@@ -258,12 +311,24 @@ export class Card {
             // Flat but complete, a widget should not collapse into one line.
             if (this.need !== undefined) this.element.querySelector('.widget-host')?.toggleAttribute('data-fits', h >= this.need - 4 && w >= LEAST_WIDGET);
         }
-        const depth = state.isPrimary ? 60 : Math.round(state.attention * 40) + (state.isNeighbor ? 5 : 0);
+        const depth = state.isPrimary ? 60 : (state.lift > 0 ? 45 : 0) + Math.round(state.attention * 40) + (state.isNeighbor ? 5 : 0);
         const look = `${this.kind}${state.isPrimary ? ' primary' : ''}${state.isNeighbor ? ' neighbor' : ''}${state.isOpenFolder ? ' open' : ''}${state.isQuiet ? ' quiet' : ''}|${depth}`;
         if (look === this.look) return;
         this.look = look;
         this.changeState();
         this.element.className = look.split('|')[0] ?? '';
         style.zIndex = String(state.isOpenFolder ? 0 : depth + 1);
+    }
+
+    /** The shadow is an element of its own, so that it only has to fade and not to be drawn anew. */
+    private castShade(spot: string, w: number, h: number, lift: number): void {
+        const { style } = this.element;
+        if (lift <= 0) return this.dropShade();
+        if (!this.shade) {
+            this.shade = el('i', 'card-shade');
+            style.willChange = 'transform';
+            this.element.before(this.shade);
+        }
+        this.shade.style.cssText = `width: ${w.toFixed(1)}px; height: ${h.toFixed(1)}px; transform: ${spot}; opacity: ${lift.toFixed(3)}`;
     }
 }

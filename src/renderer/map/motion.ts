@@ -1,5 +1,6 @@
 import { approach, attentionGoals, part, smoothstep } from './attention.ts';
 import { toScreen } from './draw.ts';
+import { halt, swing } from './moves.ts';
 import { ROW, ROW_GAP, TABLE_HEAD, type Rect } from './layouts.ts';
 import { isOpenFolder, isWide, ROW_BLOOM, type Item, type Scene } from './scene.ts';
 
@@ -36,8 +37,16 @@ export function settle(scene: Scene, { scroll, seconds, isCalm, dragged }: Settl
     for (const [id, item] of scene.items) {
         const goal = table?.get(id) ?? scene.arrangement.targets.get(id)?.rect;
         if (!goal || dragged === item) continue;
+        if (isCalm || table) halt(item);
         const { world } = item;
         const gap = Math.abs(goal.x - world.x) + Math.abs(goal.y - world.y) + Math.abs(goal.w - world.w) + Math.abs(goal.h - world.h);
+        if (item.move) {
+            const size = { w: world.w + (goal.w - world.w) * share, h: world.h + (goal.h - world.h) * share };
+            if (swing(item, goal, seconds)) item.world = { ...goal };
+            else item.world = { ...item.world, ...size };
+            isMoving = true;
+            continue;
+        }
         if (gap < 0.05) {
             item.world = { ...goal };
             continue;

@@ -6,7 +6,7 @@ What is new in each version. The section of a version becomes the text of its re
 
 - **Sessions of the other device are easy to read:** they show whether they are working, finished, waiting for you or ready exactly like your own, with the same colors and the same movement. A sign with the name says which device they are on. Only without a connection they are gray
 - **States in every look:** in “Nordic calm”, “Light and plain” and “Dusk” the edge of a card shows its state and the color of its project too
-- **Cards stay calm:** when something changes on a card, only that part moves from the old to the new state. Before, the whole card appeared anew each time
+- **Cards come alive and stay calm:** only what changes on a card moves from the old to the new state. A card that changes places is lifted over the others, which make room one after the other. A new state runs around the edge once as a light, and the context counts to its new value. With less motion in the system settings everything is there at once. Texts only show whole lines
 
 ## 0.2.0
 

@@ -50,8 +50,8 @@ function part(name: string, more: Record<string, string> = {}, ...children: Part
 const chip = (name: string) => part('SPAN', { class: 'gh-tag' }, name);
 const card = (title: string, meta: string, chips: string[], width = '10%') => [part('DIV', { class: 'title' }, title), part('DIV', { class: 'meta lod1' }, meta), ...(chips.length ? [part('DIV', { class: 'card-chips' }, ...chips.map(chip))] : []), part('SPAN', { class: 'track' }, part('I', { style: `width: ${width}` }))];
 const apply = (parent: Fake, next: Fake[]) => {
-    const { changed, moved, added } = morph(parent as unknown as Element, next as unknown as Node[]);
-    return { changed: (changed as unknown as Fake[]).map((entry) => entry.text), added: (added as unknown as Fake[]).map((entry) => entry.text), ...(moved.length > 0 ? { moved: moved.length } : {}) };
+    const { changed, counted, added } = morph(parent as unknown as Element, next as unknown as Node[]);
+    return { changed: (changed as unknown as Fake[]).map((entry) => entry.text), added: (added as unknown as Fake[]).map((entry) => entry.text), ...(counted.length > 0 ? { counted: counted.map((entry) => entry.getAttribute('data-count')) } : {}) };
 };
 
 test('Cards: the same content keeps every element and changes nothing', () => {
@@ -65,7 +65,7 @@ test('Cards: only the part that is different is touched, and it goes on in the s
     const parent = part('ARTICLE', {}, ...card('Cart', 'shop', ['2 changed']));
     const [title, meta, , track] = parent.childNodes;
     const bar = track?.childNodes[0];
-    assert.deepEqual(apply(parent, card('Cart', 'app', ['2 changed'], '60%')), { changed: ['app'], added: [], moved: 1 });
+    assert.deepEqual(apply(parent, card('Cart', 'app', ['2 changed'], '60%')), { changed: ['app'], added: [] });
     assert.ok(parent.childNodes[0] === title && parent.childNodes[1] === meta && parent.childNodes[3] === track && track?.childNodes[0] === bar);
     assert.deepEqual([meta?.text, bar?.getAttribute('style')], ['app', 'width: 60%']);
 });
@@ -96,4 +96,13 @@ test('Cards: only what changes again right away is restless, a new text and colo
     assert.equal(pace.restless(new Set([chip, chip]), 0).size, 0);
     assert.deepEqual([...pace.restless(new Set([chip, bar]), 900)], [chip]);
     assert.equal(pace.restless(new Set([chip, bar]), 2500).size, 0);
+});
+
+test('Cards: a number that is counted keeps what it shows, only its goal changes', () => {
+    const number = (value: string) => part('B', { 'data-count': value }, `${value} %`);
+    const parent = part('ARTICLE', {}, number('38'));
+    const [shown] = parent.childNodes;
+    assert.deepEqual(apply(parent, [number('71')]), { changed: [], added: [], counted: ['71'] });
+    assert.ok(parent.childNodes[0] === shown);
+    assert.equal(shown?.text, '38 %');
 });

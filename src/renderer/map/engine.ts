@@ -10,6 +10,8 @@ import { MapCamera, type CameraSpot } from './MapCamera.ts';
 import { MapDrag } from './MapDrag.ts';
 import { closestTo, neighborOf, settle, spread } from './motion.ts';
 import { getOptions, type MapOptions } from './options.ts';
+import { carried, halt, setOff } from './moves.ts';
+import { isStill } from './still.ts';
 import { Painter, type Current } from './Painter.ts';
 import { centerOf, isOpenFolder, ROW_BLOOM, type Hooks, type Item, type Label, type MapSurfaces, type Scene } from './scene.ts';
 import { t } from '../../texts/index.ts';
@@ -47,6 +49,8 @@ export class MapEngine {
     private readonly drag: MapDrag;
     private scroll = 0;
     private frame = 0;
+    /** The frame before asked for this one. */
+    private isRunning = false;
     private last = 0;
     private hasArrived = false;
     private arrivedAt = -Infinity;
@@ -55,7 +59,6 @@ export class MapEngine {
     private readonly gesture = new WheelGesture();
     private readonly surfaces: MapSurfaces;
     private readonly hooks: Hooks;
-    private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
     private readonly stop = new AbortController();
 
     constructor(surfaces: MapSurfaces, hooks: Hooks) {
@@ -107,13 +110,31 @@ export class MapEngine {
     }
 
     setGraph(graph: Graph): void {
+        const { targets, table } = this.arrangement;
         this.graph = graph;
         this.rearrange(false);
+        if (!table && !isStill()) this.setOff(targets);
+    }
+
+    /** Cards that changed places are carried over the others. Everything else, such as another view, simply glides. */
+    private setOff(before: Arrangement['targets']): void {
+        const { targets } = this.arrangement;
+        const kindOf = (id: string) => this.items.get(id)?.node.kind;
+        const movers = [...targets].flatMap(([id, { rect: goal }]) => {
+            const [item, old] = [this.items.get(id), before.get(id)?.rect];
+            const isMoved = item && old && !item.card.isFresh && item !== this.drag.item && Math.hypot(goal.x - old.x, goal.y - old.y) >= 1;
+            return isMoved ? [{ item, goal }] : [];
+        });
+        for (const [kind, group] of Map.groupBy(movers, ({ item }) => item.node.kind)) {
+            const lifted = carried([...before.keys()].filter((id) => kindOf(id) === kind), [...targets.keys()].filter((id) => kindOf(id) === kind));
+            setOff(group.map((mover) => ({ ...mover, isCarried: lifted.has(mover.item.id) })));
+        }
     }
 
     setOptions(options: MapOptions): void {
         const before = this.options;
         this.options = options;
+        if (before.layout !== options.layout || before.filter !== options.filter || before.sort !== options.sort) for (const item of this.items.values()) halt(item);
         if (before.layout !== options.layout) {
             this.camera.world = worldSize(options, this.camera.size);
             this.scroll = 0;
@@ -250,7 +271,7 @@ export class MapEngine {
             const node = this.graph.byId.get(id);
             const target = this.arrangement.targets.get(id);
             if (!node || !target) {
-                item.card.element.remove();
+                item.card.remove();
                 this.items.delete(id);
                 if (this.focused === id) this.focus(undefined);
                 continue;
@@ -262,7 +283,10 @@ export class MapEngine {
             const node = this.graph.byId.get(id);
             if (!node) continue;
             const item = this.items.get(id) ?? this.add(node, target.rect);
-            if (isInstant) item.world = { ...target.rect };
+            if (isInstant) {
+                halt(item);
+                item.world = { ...target.rect };
+            }
             delete item.parent;
             if (target.parent) item.parent = target.parent;
             item.row = target.row ?? 0;
@@ -301,7 +325,7 @@ export class MapEngine {
     }
 
     private add(node: MapNode, rect: Rect): Item {
-        const item: Item = { id: node.id, node, card: new Card(node), world: { ...rect }, base: { ...rect }, bloom: BLOOM[node.kind], attention: 0, w: rect.w, h: rect.h, dx: 0, dy: 0, row: 0, score: 0, mass: 0, isShown: false };
+        const item: Item = { id: node.id, node, card: new Card(node), world: { ...rect }, base: { ...rect }, bloom: BLOOM[node.kind], attention: 0, w: rect.w, h: rect.h, vx: 0, vy: 0, lift: 0, dx: 0, dy: 0, row: 0, score: 0, mass: 0, isShown: false };
         this.items.set(node.id, item);
         return item;
     }
@@ -312,14 +336,20 @@ export class MapEngine {
     }
 
     private request(): void {
-        if (!this.frame && !(this.window.isAsleep && !this.camera.goal)) this.frame = requestAnimationFrame((now) => this.tick(now));
+        if (this.frame || (this.window.isAsleep && !this.camera.goal)) return;
+        this.frame = requestAnimationFrame((now) => {
+            this.tick(now);
+            this.isRunning = this.frame !== 0;
+        });
     }
 
     private tick(now: number): void {
         this.frame = 0;
-        const seconds = Math.min(0.05, (now - this.last) / 1000 || 0.016);
+        const gap = (now - this.last) / 1000;
+        // After a rest the time in between does not count, otherwise everything would begin with a leap.
+        const seconds = this.isRunning && gap > 0 ? Math.min(0.05, gap) : 0.016;
         this.last = now;
-        const isCalm = this.calm.matches;
+        const isCalm = isStill();
         // Without movement the flight is over after one step and the destination forgotten afterwards.
         const { arriving } = this.camera;
         const isFlying = this.camera.fly(seconds, isCalm);

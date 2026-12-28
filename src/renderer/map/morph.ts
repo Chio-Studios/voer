@@ -2,8 +2,8 @@
 export interface Changes {
     /** Words, numbers or a drawing are different now. */
     changed: Element[];
-    /** Has another size or color. */
-    moved: Element[];
+    /** A number (`data-count`) has another value. What it shows is up to whoever counts. */
+    counted: Element[];
     /** Was not there before. */
     added: Element[];
 }
@@ -48,7 +48,7 @@ function takeAttributes(old: Element, next: Element, changes: Changes): void {
         if (old.getAttribute(name) === value) continue;
         old.setAttribute(name, value);
         if (name === 'd') changes.changed.push(old);
-        if (name === 'style') changes.moved.push(old);
+        if (name === 'data-count') changes.counted.push(old);
     }
 }
 
@@ -68,14 +68,14 @@ function morphInto(parent: Element, after: Node[], changes: Changes): void {
             changes.changed.push(parent);
         } else if (!old.isEqualNode(next)) {
             takeAttributes(old as Element, next as Element, changes);
-            morphInto(old as Element, [...next.childNodes], changes);
+            if (!(next as Element).hasAttribute('data-count')) morphInto(old as Element, [...next.childNodes], changes);
         }
     });
 }
 
 /** Turns what is in `parent` into `after` and touches only what differs. */
 export function morph(parent: Element, after: Node[]): Changes {
-    const changes: Changes = { changed: [], moved: [], added: [] };
+    const changes: Changes = { changed: [], counted: [], added: [] };
     morphInto(parent, after, changes);
     return changes;
 }

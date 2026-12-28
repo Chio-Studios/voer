@@ -4,6 +4,7 @@ import type { Graph, MapNode } from './graph.ts';
 import type { Arrangement, Rect } from './layouts.ts';
 import type { Staged } from '../intro/finds.ts';
 import type { MapCamera } from './MapCamera.ts';
+import type { Mover } from './moves.ts';
 import type { MapOptions } from './options.ts';
 
 export interface MapSurfaces {
@@ -44,7 +45,7 @@ export interface Stage {
     isLive: boolean;
 }
 
-export interface Item extends Body {
+export interface Item extends Body, Mover {
     node: MapNode;
     card: Card;
     /** Current place in the world; moves to the new target when rearranging. */

@@ -1,5 +1,5 @@
-import { screenRect, smoothstep } from './attention.ts';
-import { drawGrid, drawGuides, drawReticle, drawTable, drawWires, pointOn, readPalette, toScreen, type Palette, type TableRow, type Wire } from './draw.ts';
+import { screenRect, smoothstep, type Lens } from './attention.ts';
+import { drawGrid, drawGuides, drawReticle, drawTable, drawWires, pointOn, readPalette, toScreen, type Palette, type TableRow, type View, type Wire } from './draw.ts';
 import type { Staged } from '../intro/finds.ts';
 import type { CardState } from './card.ts';
 import { isWaiting } from './graph.ts';
@@ -7,7 +7,7 @@ import { TABLE_HEAD, type Rect } from './layouts.ts';
 import { isOpenFolder, type Item, type MapSurfaces, type Scene } from './scene.ts';
 import { linkedTo, MAX_LIT, wiresOf } from './wiring.ts';
 
-const PLAIN: CardState = { attention: 0, isPrimary: false, isNeighbor: false, isOpenFolder: false, isQuiet: false };
+const PLAIN: CardState = { attention: 0, isPrimary: false, isNeighbor: false, isOpenFolder: false, isQuiet: false, lift: 0 };
 
 /** How far the current on the connections has come. */
 export interface Current {
@@ -21,6 +21,9 @@ export class Painter {
     private readonly surfaces: MapSurfaces;
     private readonly pills: HTMLElement[] = [];
     private palette: Palette = readPalette();
+    private isFrontEmpty = false;
+    /** The grid as it was drawn last. It is thousands of dots and stays the same while only cards move. */
+    private grid: { key: string; picture?: OffscreenCanvas } = { key: '' };
 
     constructor(surfaces: MapSurfaces) {
         this.surfaces = surfaces;
@@ -28,6 +31,7 @@ export class Painter {
 
     retheme(): void {
         this.palette = readPalette();
+        this.grid = { key: '' };
     }
 
     resize({ width, height }: { width: number; height: number }): void {
@@ -35,6 +39,8 @@ export class Painter {
             canvas.width = width * devicePixelRatio;
             canvas.height = height * devicePixelRatio;
         }
+        this.grid = { key: '' };
+        this.isFrontEmpty = false;
     }
 
     paint(scene: Scene, now: number): Current {
@@ -67,11 +73,14 @@ export class Painter {
             const { element } = item.card;
             if (element.style.opacity) element.style.opacity = '';
             element.hidden = !item.isShown;
-            if (!item.isShown) continue;
+            if (!item.isShown) {
+                item.card.dropShade();
+                continue;
+            }
             if (!element.isConnected) this.surfaces.cards.append(element);
             const place = screenRect(item);
             const box = place.w > camera.size.width * 1.5 ? clipped(place, camera.size) : place;
-            item.card.place(box.x, box.y, box.w, box.h, { attention: item.attention, isPrimary: item.id === focused, isNeighbor: neighbors.has(item.id), isOpenFolder: isOpenFolder(item), isQuiet: focused !== undefined && !neighbors.has(item.id) && item.id !== focused });
+            item.card.place(box.x, box.y, box.w, box.h, { attention: item.attention, isPrimary: item.id === focused, isNeighbor: neighbors.has(item.id), isOpenFolder: isOpenFolder(item), isQuiet: focused !== undefined && !neighbors.has(item.id) && item.id !== focused, lift: item.lift });
         }
     }
 
@@ -90,13 +99,33 @@ export class Painter {
         const context = this.surface(this.surfaces.back, camera.size);
         if (!context) return { wires: [], wave, strength };
         const pulse = { wave, time: now, strength, height: camera.size.height };
-        drawGrid(context, arrangement.table ? { ...camera.view, camera: camera.home } : camera.view, scene.lens, this.palette);
+        this.paintGrid(context, arrangement.table ? { ...camera.view, camera: camera.home } : camera.view, scene.lens);
         if (arrangement.table) return { wires: this.paintTable(context, scene, item, neighbors, pulse), wave, strength };
         drawGuides(context, camera.view, arrangement, this.palette);
         const { wires, verbs } = wiresOf(scene);
         drawWires(context, wires, pulse, this.palette);
         this.paintPills(scene, strength > 0.3 && wave > 0.5 ? wires : [], verbs);
         return { wires, wave, strength };
+    }
+
+    private paintGrid(context: CanvasRenderingContext2D, view: View, lens: Lens): void {
+        const { x, y, z } = view.camera;
+        const key = lens.strength < 0.02 ? [x, y, z, view.width, view.height].join() : '';
+        if (key === '' || key !== this.grid.key) {
+            this.grid = { key };
+            return drawGrid(context, view, lens, this.palette);
+        }
+        this.grid.picture ??= this.pictureOfGrid(view, lens);
+        context.drawImage(this.grid.picture, 0, 0, view.width, view.height);
+    }
+
+    private pictureOfGrid(view: View, lens: Lens): OffscreenCanvas {
+        const { width, height } = this.surfaces.back;
+        const picture = new OffscreenCanvas(width, height);
+        const context = picture.getContext('2d');
+        context?.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+        if (context) drawGrid(context, view, lens, this.palette);
+        return picture;
     }
 
     private paintTable(context: CanvasRenderingContext2D, scene: Scene, item: Item | undefined, neighbors: Set<string>, pulse: Parameters<typeof drawWires>[2]): Wire[] {
@@ -144,9 +173,12 @@ export class Painter {
     }
 
     private paintFront({ items, focused, lens, arrangement, camera }: Scene, now: number): void {
-        const context = this.surface(this.surfaces.front, camera.size);
         const item = focused ? items.get(focused) : undefined;
         const target = item?.isShown ? item : undefined;
+        const isEmpty = !target && lens.strength <= 0.02;
+        if (isEmpty && this.isFrontEmpty) return;
+        this.isFrontEmpty = isEmpty;
+        const context = this.surface(this.surfaces.front, camera.size);
         if (context) drawReticle(context, lens, target && screenRect(target), target?.attention ?? 0, target ? isWaiting(target.node) : false, !arrangement.table && camera.spot.z < 3, now, this.palette);
     }
 }
