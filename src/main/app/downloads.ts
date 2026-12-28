@@ -32,18 +32,26 @@ export interface FoundRelease extends Release {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
-/** The latest release, if this app can use it: a plain version number, both files there, everything from our own repo. */
-export function readRelease(answer: unknown, arch: string, files = GITHUB.files, { fileOf, isSealed: hasSeal }: Pick<ReleaseFiles, 'fileOf' | 'isSealed'> = platform.app.release): FoundRelease | undefined {
+const placeOf = (files: string) => `${files}/${REPO}/releases/`;
+
+/** The latest release with a plain version number, whether or not there are files for this computer. */
+function readPublished(answer: unknown, files: string): Release | undefined {
     if (!isFields(answer) || answer.draft === true || answer.prerelease === true) return undefined;
     const version = /^v(\d+\.\d+\.\d+)$/.exec(text(answer.tag_name))?.[1];
     if (!version) return undefined;
-    const file = fileOf(version, arch);
+    const url = text(answer.html_url);
+    return { version, notes: text(answer.body).slice(0, MOST_NOTES), url: url.startsWith(placeOf(files)) ? url : `${placeOf(files)}latest` };
+}
+
+/** The latest release, if this app can use it: both files there, everything from our own repo. */
+export function readRelease(answer: unknown, arch: string, files = GITHUB.files, { fileOf, isSealed: hasSeal }: Pick<ReleaseFiles, 'fileOf' | 'isSealed'> = platform.app.release): FoundRelease | undefined {
+    const published = readPublished(answer, files);
+    if (!published || !isFields(answer)) return undefined;
+    const file = fileOf(published.version, arch);
     const addressOf = (name: string) => (Array.isArray(answer.assets) ? answer.assets : []).filter(isFields).flatMap((asset) => (asset.name === name ? text(asset.browser_download_url) : []))[0] ?? '';
     const [zip, sums, seal] = [addressOf(file), addressOf(SUMS), hasSeal ? addressOf(`${file}${SEAL}`) : undefined];
-    const place = `${files}/${REPO}/releases/`;
-    if (![zip, sums, ...(seal === undefined ? [] : [seal])].every((address) => address.startsWith(`${place}download/`))) return undefined;
-    const url = text(answer.html_url);
-    return { version, notes: text(answer.body).slice(0, MOST_NOTES), url: url.startsWith(place) ? url : `${place}latest`, zip, sums, file, ...(seal === undefined ? {} : { seal }) };
+    if (![zip, sums, ...(seal === undefined ? [] : [seal])].every((address) => address.startsWith(`${placeOf(files)}download/`))) return undefined;
+    return { ...published, zip, sums, file, ...(seal === undefined ? {} : { seal }) };
 }
 
 /** Checksums and seal are a few lines. Whoever sends more has something else in mind. */
@@ -69,6 +77,8 @@ interface DownloadOptions {
     check?: ReleaseFiles['check'];
     /** Whose seal counts. */
     keys?: readonly string[];
+    /** Nothing is ever loaded, so it also counts if there are no files for this computer. */
+    isOnlyLooking?: boolean;
 }
 
 /** New versions from GitHub Releases. Asks without any sign-in and tells GitHub nothing about this Mac. */
@@ -78,7 +88,7 @@ export class Downloads {
     answer: unknown;
 
     constructor(options: DownloadOptions) {
-        this.options = { github: GITHUB, arch: process.arch, files: platform.app.release, check: (options.files ?? platform.app.release).check, keys: UPDATE_KEYS, ...options };
+        this.options = { github: GITHUB, arch: process.arch, files: platform.app.release, check: (options.files ?? platform.app.release).check, keys: UPDATE_KEYS, isOnlyLooking: false, ...options };
     }
 
     private async ask(address: string, signal?: AbortSignal): Promise<Response> {
@@ -90,8 +100,9 @@ export class Downloads {
 
     /** Checks an answer from GitHub, just now or remembered. Only a newer version, never an older one. */
     recall(answer: unknown): FoundRelease | undefined {
-        const { github, arch, version, files } = this.options;
-        const release = readRelease(answer, arch, github.files, files);
+        const { github, arch, version, files, isOnlyLooking } = this.options;
+        const published = isOnlyLooking ? readPublished(answer, github.files) : undefined;
+        const release = published ? { ...published, zip: '', sums: '', file: '' } : readRelease(answer, arch, github.files, files);
         const isNewer = release !== undefined && compareVersions(release.version, version) > 0;
         this.answer = isNewer ? answer : undefined;
         return isNewer ? release : undefined;

@@ -10,6 +10,7 @@ What is new in each version. The section of a version becomes the text of its re
 - **Pictures in the diff:** a changed picture shows before and after next to each other with their size, a new or deleted one alone, and one that was only moved just once. A click enlarges it. For PNG, JPEG, WebP, GIF, AVIF, SVG and ICO, in every comparison and also from another device
 - **Sessions of the other device are easy to read:** they show whether they are working, finished, waiting for you or ready exactly like your own, with the same colors and the same movement. A sign with the name says which device they are on. Only without a connection they are gray
 - **States in every look:** in “Nordic calm”, “Light and plain” and “Dusk” the edge of a card shows its state and the color of its project too
+- **Which version is running:** the settings say at the top whether it is the version from GitHub or one you built, and from which folder. A built one now also says when GitHub has a newer version, and how to get it
 
 ## 0.2.0
 

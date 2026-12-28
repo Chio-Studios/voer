@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { compareVersions } from '../../shared/claude-version.ts';
 import type { Release, UpdateState } from '../../shared/desk.ts';
 import type { Settings } from '../../shared/types.ts';
 import { attempt } from '../lib/actions.ts';
@@ -85,19 +86,56 @@ function LastSwap({ last }: { last: NonNullable<UpdateState['last']> }) {
     );
 }
 
-function FromGitHub({ update }: { update: UpdateState }) {
+function LookSwitch({ note }: { note: string }) {
     const isOn = useStore((state) => state.data.settings.updateCheck);
-    const { phase, release, version, checkedAt, progress, output, last } = update;
-    const note = phase === 'waiting' ? <WaitingFor /> : phase === 'failed' ? output : phase === 'built' ? output || t.settings.checkedAndReady : phase === 'downloading' ? t.settings.percentLoaded(Math.round(progress * 100)) : checkedAt > 0 ? t.settings.lastLooked(when(checkedAt)) : '';
+    return <Switch title={t.settings.lookForNewVersions} note={note} isOn={isOn} onChange={(updateCheck) => void attempt(() => api.request('saveSettings', { updateCheck } satisfies Partial<Settings>))} />;
+}
+
+const lastLooked = (checkedAt: number) => (checkedAt > 0 ? t.settings.lastLooked(when(checkedAt)) : '');
+
+function FromGitHub({ update }: { update: UpdateState }) {
+    const { phase, release, version, isSourceGone, checkedAt, progress, output, last } = update;
+    const note = phase === 'waiting' ? <WaitingFor /> : phase === 'failed' ? output : phase === 'built' ? output || t.settings.checkedAndReady : phase === 'downloading' ? t.settings.percentLoaded(Math.round(progress * 100)) : lastLooked(checkedAt);
     return (
         <>
             {last && <LastSwap last={last} />}
             {last?.isDone && last.release && <Notes release={last.release} />}
-            <Field title={release ? t.settings.versionIsThere(release.version) : t.settings.youHaveVersion(version)} note={note}>
+            <Field title={isSourceGone ? t.settings.versionBuiltHere(version) : t.settings.versionFromGithub(version)} note={isSourceGone ? t.settings.sourceIsGone : t.settings.versionFromGithubNote} />
+            <Field title={release ? t.settings.versionIsThere(release.version) : checkedAt > 0 ? t.settings.nothingNewerKnown : t.settings.notLookedYet} note={note}>
                 <Buttons phase={phase} isFromGitHub hasRelease={release !== undefined} />
             </Field>
             {release && <Notes release={release} />}
-            <Switch title={t.settings.lookForNewVersions} note={t.settings.lookForNewVersionsNote} isOn={isOn} onChange={(updateCheck) => void attempt(() => api.request('saveSettings', { updateCheck } satisfies Partial<Settings>))} />
+            <LookSwitch note={t.settings.lookForNewVersionsNote} />
+        </>
+    );
+}
+
+function WaysToGetIt({ place }: { place: string }) {
+    return (
+        <>
+            {t.settings.byBuilding}
+            <br />
+            {place.startsWith('/Applications/') ? t.settings.byReplacing : t.settings.byChanging(place)}
+        </>
+    );
+}
+
+/** Whether there is a newer version on GitHub than the one built here, and how to get it. */
+function NewerOnGitHub({ update }: { update: UpdateState }) {
+    const home = useStore((state) => state.data.home);
+    const { release, checkedAt, sourceVersion, phase, place } = update;
+    if (!release)
+        return (
+            <Field title={checkedAt > 0 ? t.settings.nothingNewerOnGithub : t.settings.notLookedYet} note={lastLooked(checkedAt)}>
+                <ActionButton action="lookForUpdate" icon="reload" label={t.settings.lookNow} />
+            </Field>
+        );
+    const isInSource = sourceVersion !== '' && compareVersions(sourceVersion, release.version) >= 0;
+    const isResting = phase === 'idle' || phase === 'failed';
+    return (
+        <>
+            <Field title={t.settings.newerOnGithub(release.version)} note={isResting && (isInSource ? t.settings.sourceIsReady : <WaysToGetIt place={shortPath(place, home)} />)} />
+            <Notes release={release} />
         </>
     );
 }
@@ -105,7 +143,7 @@ function FromGitHub({ update }: { update: UpdateState }) {
 function FromSource({ update }: { update: UpdateState }) {
     const home = useStore((state) => state.data.home);
     const end = useRef<HTMLPreElement>(null);
-    const { phase, commits, changed, source, output, last } = update;
+    const { phase, commits, changed, source, version, output, last } = update;
     useEffect(() => {
         if (end.current) end.current.scrollTop = end.current.scrollHeight;
     }, [output]);
@@ -113,8 +151,9 @@ function FromSource({ update }: { update: UpdateState }) {
     return (
         <>
             {last && <LastSwap last={last} />}
-            <p className="lead">{t.settings.buildsFrom} {shortPath(source, home)} {t.settings.andOpensTheResultNext}</p>
-            <Field title={news || t.settings.nothingNewInTheSource} note={phase === 'waiting' ? <WaitingFor /> : PHASES[phase]}>
+            <Field title={t.settings.versionBuiltHere(version)} note={t.settings.versionBuiltHereNote(shortPath(source, home))} />
+            <NewerOnGitHub update={update} />
+            <Field title={news ? t.settings.inTheSource(news) : t.settings.nothingNewInTheSource} note={phase === 'waiting' ? <WaitingFor /> : PHASES[phase] || t.settings.whatBuildingDoes}>
                 <Buttons phase={phase} isFromGitHub={false} hasRelease={false} />
             </Field>
             {commits.length > 0 && (
@@ -129,6 +168,7 @@ function FromSource({ update }: { update: UpdateState }) {
                     {output}
                 </pre>
             )}
+            <LookSwitch note={t.settings.onlyLooksNote} />
         </>
     );
 }
