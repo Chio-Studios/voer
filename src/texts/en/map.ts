@@ -75,6 +75,7 @@ export const map: typeof Form = {
     last2: (more: string | number, when: string | number) => `${more}last ${when}`,
     onlyOnThisMac: 'only on this Mac, ',
     everythingSaved: 'everything saved, ',
+    readyToMerge: 'Ready to merge',
     approval: 'approval',
     approvals: 'approvals',
     notSaved: (count: string | number) => `${count} not saved`,

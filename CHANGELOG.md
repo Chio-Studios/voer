@@ -24,6 +24,7 @@ What is new in each version. The section of a version becomes the text of its re
 - **Every session has its place:** cards no longer change places all the time. Only a session that asks you something comes to the front and goes back afterwards. Places survive a restart, and nothing moves while the mouse is on the sessions. Their cards are large, in at most two columns, and keep their size whatever else you show or hide
 - **Signs that live:** every state has its own form and color, the same on cards, in lists and in the search, and one turns softly into the other. While a session works, a small wave leaves its sign with each step, in between it only breathes
 - **A card becomes its session:** the card you open grows into the window, title and sign wander along, and it shrinks back to its place when you leave. Also from the table, with the keys and out of the search. You can type at once, and turn back at any moment
+- **Only sessions look like cards:** projects are folders in their color, issues and pull requests are tickets with the reason below the title, and knowledge is a note with a folded corner. If you like it calmer, choose “Calm list” in the settings under “Look”: no boxes, only rows
 
 ## 0.2.0
 

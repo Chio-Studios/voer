@@ -73,6 +73,7 @@ export const map = {
     last2: (more: string | number, when: string | number) => `${more}zuletzt ${when}`,
     onlyOnThisMac: 'nur auf diesem Mac, ',
     everythingSaved: 'alles gesichert, ',
+    readyToMerge: 'Bereit zum Mergen',
     approval: 'Abnahme',
     approvals: 'Abnahmen',
     notSaved: (count: string | number) => `${count} nicht gesichert`,

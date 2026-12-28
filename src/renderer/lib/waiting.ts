@@ -15,12 +15,15 @@ export interface WaitingItem {
     pull?: GitHubPull;
 }
 
+/** Approved, and nothing is left to do except merging it. */
+export const isReadyToMerge = (pull: GitHubPull) => !pull.wantsReview && pull.isMine && pull.review === 'approved' && pull.checks !== 'failed' && pull.checks !== 'running' && pull.openThreads === 0;
+
 /** Why a PR needs something from you, empty if not. */
 export function pullReason(pull: GitHubPull): string {
     if (pull.wantsReview) return t.lib.yourReviewIsRequested;
     if (!pull.isMine) return '';
     const reasons = [pull.checks === 'failed' ? t.lib.checksRed : '', pull.review === 'changes' ? t.lib.changesRequested : '', pull.openThreads > 0 ? count(pull.openThreads, t.lib.openComment, t.lib.openComments) : ''];
-    return reasons.filter(Boolean).join(', ') || (pull.review === 'approved' && pull.checks !== 'running' ? t.lib.approvedReadyToMerge : '');
+    return reasons.filter(Boolean).join(', ') || (isReadyToMerge(pull) ? t.lib.approvedReadyToMerge : '');
 }
 
 /** Everything currently waiting for you, sessions before GitHub, those here before those on other devices. */
