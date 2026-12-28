@@ -27,9 +27,9 @@ interface DeskParts {
 
 /** A place on this computer the person decides about. Private folders are their business then, keys still stay out. */
 export const ownFolder = (root: string) => new SafeFolder({ root, includes: [], excludes: [], privateNames: new Set() });
-/** Turn the writing direction around or cannot be seen, so a line could look like another one. */
-const HIDDEN = /[\u202a-\u202e\u2066-\u2069\u200b\u200c\u200e\u200f\u2060-\u2064\ufeff]/g;
-const shownCharacter = (found: string) => `⟨U+${(found.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`;
+/** Turn the writing direction around or cannot be seen, so a line could look like another one or say more than it shows. Real emojis need some of them and stay whole. */
+const HIDDEN = new RegExp(String.raw`(?<emoji>\p{RGI_Emoji})|[\p{Cf}\p{Default_Ignorable_Code_Point}[\p{Cc}--[\n\r\t]]]`, 'gv');
+const shownCharacter = (found: string, emoji?: string) => emoji ?? `⟨U+${(found.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`;
 const isText = (data: Buffer) => !data.subarray(0, 8000).includes(0);
 
 /** What the person does with files between the devices. Nothing here is reachable for Claude or for another device. */
@@ -143,12 +143,16 @@ export class ShareDesk {
         const { tray } = this.parts;
         const item = tray.find(id);
         const next = tray.read(id);
-        const base = item.direction === 'in' ? await ownFolder(item.root).stateOf(item.path) : '';
+        const base = item.direction === 'in' ? await ownFolder(item.root).stateOf(item.path).catch((error: unknown) => Promise.reject(this.said(error))) : '';
         const before = base === '' ? Buffer.alloc(0) : (await ownFolder(item.root).content(item.path));
         const isBinary = !isText(next) || !isText(before);
         const patch = isBinary ? '' : await this.patch(before, next);
         const isCut = patch.length > LONGEST_PATCH;
         return { base, patch: patch.slice(0, LONGEST_PATCH).replace(HIDDEN, shownCharacter), isBinary, isCut, isBlocked: item.isSteering && (isBinary || isCut) };
+    }
+
+    private said(error: unknown): unknown {
+        return error instanceof WithheldError ? new SpokenError(() => t.shares.notThere(t.shares.reasons[error.reason])) : error;
     }
 
     private async patch(before: Buffer, next: Buffer): Promise<string> {
@@ -195,7 +199,7 @@ export class ShareDesk {
             return backup ? { backup, root, path, written: hashOf(data) } : undefined;
         } catch (error) {
             const { message } = error instanceof Error ? error : new Error(String(error));
-            if (error instanceof WithheldError) throw new SpokenError(() => t.shares.notThere(t.shares.reasons[error.reason]));
+            if (error instanceof WithheldError) throw this.said(error);
             throw new SpokenError(() => (message === 'changed' ? t.shares.changed : t.shares.notWritten(message)));
         }
     }

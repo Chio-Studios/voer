@@ -11,17 +11,22 @@ OWN.addSubnet('127.0.0.0', 8);
 OWN.addSubnet('0.0.0.0', 8);
 OWN.addAddress('::1', 'ipv6');
 OWN.addAddress('::', 'ipv6');
-OWN.addSubnet('::ffff:127.0.0.0', 104, 'ipv6');
 /** Concern only the way to the proxy. */
 const HOP = new Set(['proxy-authorization', 'proxy-connection', 'connection', 'keep-alive', 'proxy-authenticate']);
 
 const plain = (host: string) => host.replace(/^\[|\]$/g, '').toLowerCase();
-const isOwnAddress = (address: string) => isIP(address) !== 0 && OWN.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+/** Compares the address and not how it is written: one of IPv4 can also come as one of IPv6. */
+const isIn = (list: BlockList, address: string) => isIP(address) !== 0 && list.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+const isOwnAddress = (address: string) => isIn(OWN, address);
 /** What a page calls its own computer. For a page of another device that is the other device. */
 const isThere = (host: string) => host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.test') || isOwnAddress(host);
 
 /** Under its address in the network this computer is meant as well, and what runs here is not what the page asks for. */
-const isThisComputer = (address: string) => isOwnAddress(address) || Object.values(networkInterfaces()).some((entries) => entries?.some((entry) => entry.address === address));
+function isThisComputer(address: string): boolean {
+    const own = new BlockList();
+    for (const entry of Object.values(networkInterfaces()).flatMap((entries) => entries ?? [])) own.addAddress(entry.address, entry.family === 'IPv6' ? 'ipv6' : 'ipv4');
+    return isOwnAddress(address) || isIn(own, address);
+}
 
 /** A name that leads back to this computer would reach what runs here instead of over there. */
 const outside: LookupFunction = (host, options, done) => {

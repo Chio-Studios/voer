@@ -8,7 +8,7 @@ import { ClaudeShares } from './ClaudeShares.ts';
 import type { ShareParts } from './handlers.ts';
 import { RemoteFiles } from './RemoteFiles.ts';
 import { Rules } from './Rules.ts';
-import { SharedFiles } from './SharedFiles.ts';
+import { FREE_A_DAY, SharedFiles } from './SharedFiles.ts';
 import { ShareDesk } from './ShareDesk.ts';
 import { ShareStore } from './ShareStore.ts';
 import { TransferLog } from './TransferLog.ts';
@@ -26,10 +26,11 @@ interface SharesOptions {
     onChange: (waiting: number) => void;
     onNews: (heading: string, words: string) => void;
     claude?: string;
+    freeADay?: typeof FREE_A_DAY;
 }
 
 /** Everything about files between the devices, put together. */
-export function createShares({ data, devices, settings, onChange, onNews, claude = join(homedir(), '.claude') }: SharesOptions): ShareParts & { claude: ClaudeShares } {
+export function createShares({ data, devices, settings, onChange, onNews, claude = join(homedir(), '.claude'), freeADay = FREE_A_DAY }: SharesOptions): ShareParts & { claude: ClaudeShares } {
     const news = new Map<string, { count: number; timer: ReturnType<typeof setTimeout> }>();
     const tell = (deviceName: string, isWaiting: boolean) => {
         const key = `${isWaiting} ${deviceName}`;
@@ -49,7 +50,7 @@ export function createShares({ data, devices, settings, onChange, onNews, claude
     const tray: Tray = new Tray(data, changed);
     const rules = new Rules(() => ({ claude, workspace: settings().workspace, knowledgeRoots: settings().knowledgeRoots, hidden: settings().hiddenFolders }));
     const remote = new RemoteFiles(devices);
-    new SharedFiles(devices, { store, rules, tray, log, data, onWaiting: (name) => tell(name, true), onWritten: (name) => tell(name, false) });
+    new SharedFiles(devices, { store, rules, tray, log, data, freeADay, onWaiting: (name) => tell(name, true), onWritten: (name) => tell(name, false) });
     const desk = new ShareDesk({ devices, store, rules, tray, log, remote });
     setInterval(() => log.clean(), CLEANED).unref();
     changed();

@@ -84,7 +84,7 @@ export class SafeFolder {
             const { size } = await this.checked(full, await file.stat());
             if (size > MOST_FILE_SIZE) throw new WithheldError('large');
             const data = await file.readFile();
-            if (hasKey(data)) throw new WithheldError('secret');
+            if (await hasKey(data)) throw new WithheldError('secret');
             return { data, hash: hashOf(data) };
         } finally {
             await file.close();
@@ -147,13 +147,14 @@ export class SafeFolder {
         return { path, size: read.data.length, hash: read.hash };
     }
 
-    /** What lies there now, whether it may leave or not. Empty if there is nothing. */
+    /** What lies there now, whether it may leave or not. Empty if there is nothing. Something larger than can ever come is not read. */
     async stateOf(path: string): Promise<string> {
         const full = this.place(path);
         if (!lstatSync(full, { throwIfNoEntry: false })) return '';
         const file = await open(full, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
         try {
-            await this.checked(full, await file.stat());
+            const { size } = await this.checked(full, await file.stat());
+            if (size > MOST_FILE_SIZE) throw new WithheldError('large');
             return hashOf(await file.readFile());
         } finally {
             await file.close();

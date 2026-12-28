@@ -20,7 +20,6 @@ const MINUTE = 60_000;
 
 export interface Caller {
     terminalId: string;
-    isMaster: boolean;
     /** Title of the session, for the history. */
     name: string;
     /** Where this session may work. */
@@ -156,10 +155,10 @@ export class ClaudeShares {
         return real;
     }
 
-    /** Only from folders the person has shared with that device. A normal session needs their click for every file. */
+    /** Only from folders the person has shared with that device. Every file waits here for their click, also from the master. */
     async send(caller: Caller, device: string, folder: string, file: string, path: string): Promise<string> {
         this.count(caller);
-        const { devices, store, tray, desk } = this.parts;
+        const { devices, store, tray } = this.parts;
         const { id, name } = findDevice(devices, device);
         let real = '';
         try {
@@ -174,12 +173,8 @@ export class ClaudeShares {
         const target = await this.folderOn(id, folder, 'canWrite');
         const wanted = path || inside;
         if (!partsOf(wanted)) throw new Error('The target path has to be relative, with “/” and without “..”.');
-        if (!caller.isMaster) {
-            tray.add({ direction: 'out', deviceId: id, deviceName: name, by: caller.name, path: wanted, place: target.name, root: target.id, hash, isSteering: isSteering(wanted, data) }, data);
-            return `Not sent yet: the person has to agree in Vör, under “Files between devices”. Tell them that “${basename(real)}” should go to “${name}”.`;
-        }
-        const outcome = await desk.send(id, target.id, wanted, data, caller.name);
-        return outcome === 'written' ? `Is on “${name}” now.` : `Arrived on “${name}” and waits there for the person to accept it.`;
+        tray.add({ direction: 'out', deviceId: id, deviceName: name, by: caller.name, path: wanted, place: target.name, root: target.id, hash, isSteering: isSteering(wanted, data) }, data);
+        return `Not sent yet: the person has to agree in Vör, under “Files between devices”. Tell them that “${basename(real)}” should go to “${name}”.`;
     }
 
     /** Without a name what differs, with one both versions. */

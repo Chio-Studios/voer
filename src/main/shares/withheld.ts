@@ -10,19 +10,22 @@ const NEVER_FILES = [
     /^\.?(?:credentials?|secrets?)(?:\.(?:json|ya?ml|toml|ini|txt|properties))?$/,
     /^(?:service[-_]?account|client[-_]secret).*\.json$/,
 ];
+/** Every repetition has an end: without one a file made for it takes quadratic time, and a match could be longer than two pieces share. */
 const KEYS = [
-    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-    /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,})/,
-    /\bsk-(?:ant-|proj-|live-)?[A-Za-z0-9_-]{32,}/,
+    /-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----/,
+    /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50})/,
+    /\bsk-(?:ant-|proj-|live-)?[A-Za-z0-9_-]{32}/,
     /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
     /\bAIza[A-Za-z0-9_-]{35}\b/,
-    /\bxox[abprs]-[A-Za-z0-9-]{20,}/,
-    /\b(?:npm_[A-Za-z0-9]{36}|glpat-[A-Za-z0-9_-]{20}|hf_[A-Za-z0-9]{34}|ops_[A-Za-z0-9_=-]{60,}|[rs]k_live_[A-Za-z0-9]{20,})/,
-    /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20,}/,
-    /\b(?:password|passwd|passwort|secret|api_?key|token)["']?\s*[:=]\s*["']?(?=[^\s"']*\d)[A-Za-z0-9+/_=-]{24,}/i,
+    /\bxox[abprs]-[A-Za-z0-9-]{20}/,
+    /\b(?:npm_[A-Za-z0-9]{36}|glpat-[A-Za-z0-9_-]{20}|hf_[A-Za-z0-9]{34}|ops_[A-Za-z0-9_=-]{60}|[rs]k_live_[A-Za-z0-9]{20})/,
+    /[A-Za-z0-9_-]{15}\.eyJ[A-Za-z0-9_-]{15}/,
+    /\b(?:password|passwd|passwort|secret|api_?key|token)["']?\s{0,20}[:=]\s{0,20}["']?(?=[^\s"']{0,100}\d)[A-Za-z0-9+/_=-]{24}/i,
 ];
-/** Beyond that a file is no text anybody has written. */
-const SEARCHED = 5_000_000;
+/** Searched in one go, in between everything else gets its turn. */
+const PIECE = 256_000;
+/** Longer than any match, also with four bytes for each character. */
+const OVERLAP = 1000;
 
 /** Tells Claude Code or an editor what to do, or runs by itself. */
 const STEERING_FOLDERS = new Set(['.claude', '.claude-plugin', '.cursor', '.codex', '.agents', '.github', '.githooks', '.husky', '.vscode', '.idea', 'skills', 'hooks', 'agents', 'commands', 'rules', 'plugins', 'output-styles', 'conventions', 'konventionen', 'memory', 'memories']);
@@ -52,9 +55,15 @@ export function isNever(parts: string[]): boolean {
     return names.some((name) => NEVER_FOLDERS.has(name)) || NEVER_FILES.some((pattern) => pattern.test(last));
 }
 
-export function hasKey(data: Buffer): boolean {
-    const text = data.subarray(0, SEARCHED).toString('latin1');
-    return KEYS.some((pattern) => pattern.test(text));
+/** The whole file. UTF-16 in either order is plain text again without its zeros. */
+export async function hasKey(data: Buffer): Promise<boolean> {
+    for (let from = 0; from === 0 || from < data.length; from += PIECE) {
+        if (from > 0) await new Promise((done) => setImmediate(done));
+        const text = data.toString('latin1', from, from + PIECE + OVERLAP);
+        const texts = text.includes('\0') ? [text, text.replaceAll('\0', '')] : [text];
+        if (texts.some((part) => KEYS.some((pattern) => pattern.test(part)))) return true;
+    }
+    return false;
 }
 
 /** Best asked with the full path: a shared folder can itself be one with rules. */

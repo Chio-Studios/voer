@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, afterEach, test } from 'node:test';
@@ -9,6 +9,7 @@ import { createShares } from '../src/main/shares/createShares.ts';
 import { hashOf } from '../src/main/lib/hash.ts';
 import { SafeFolder } from '../src/main/shares/SafeFolder.ts';
 import { hasKey, isHarmless, isNever, isSteering, partsOf, privateNames } from '../src/main/shares/withheld.ts';
+import { MOST_FILE_SIZE } from '../src/shared/devices.ts';
 import { RULES } from '../src/shared/shares.ts';
 import type { Settings } from '../src/shared/types.ts';
 
@@ -31,7 +32,7 @@ async function until(isTrue: () => boolean, what: string): Promise<void> {
 }
 
 let count = 0;
-function side(name: string) {
+function side(name: string, freeADay?: { files: number; bytes: number }) {
     const home = join(root, `${++count}-${name}`);
     const [knowledge, data, claude, workspace] = ['knowledge', 'data', 'claude', 'work'].map((folder) => join(home, folder)) as [string, string, string, string];
     for (const folder of [knowledge, data, claude, workspace]) mkdirSync(folder, { recursive: true });
@@ -40,9 +41,9 @@ function side(name: string) {
     store.port = 48_050 + count;
     const news: string[] = [];
     const devices = new Devices({ store, times, host: HOST, onChange: () => undefined });
-    const shares = createShares({ data, devices, claude, settings: () => ({ hiddenFolders: ['private'], knowledgeRoots: [knowledge], workspace }) as unknown as Settings, onChange: () => undefined, onNews: (heading) => news.push(heading) });
+    const shares = createShares({ data, devices, claude, settings: () => ({ hiddenFolders: ['private'], knowledgeRoots: [knowledge], workspace }) as unknown as Settings, onChange: () => undefined, onNews: (heading) => news.push(heading), ...(freeADay ? { freeADay } : {}) });
     running.push(devices);
-    const caller = { terminalId: `t-${count}`, isMaster: false, name: 'Some session', project: workspace };
+    const caller = { terminalId: `t-${count}`, name: 'Some session', project: workspace };
     return { store, devices, knowledge, data, claude, workspace, shares, news, caller };
 }
 type Side = ReturnType<typeof side>;
@@ -51,8 +52,8 @@ const codeOf = ({ devices }: Side) => {
     return pairing && 'code' in pairing ? pairing.code : '';
 };
 
-async function pairedSides(): Promise<{ mac: Side; pc: Side; macId: string; pcId: string }> {
-    const [mac, pc] = [side('Mac'), side('PC')];
+async function pairedSides(freeADay?: { files: number; bytes: number }): Promise<{ mac: Side; pc: Side; macId: string; pcId: string }> {
+    const [mac, pc] = [side('Mac'), side('PC', freeADay)];
     await Promise.all([mac.devices.switch(true), pc.devices.switch(true)]);
     mac.devices.openPairing();
     void pc.devices.pairWith(`${HOST}:${mac.store.port}`);
@@ -73,12 +74,48 @@ test('Paths: only plain ones below the folder, on both systems', () => {
     assert.deepEqual(partsOf('a/b c/Übung.md'), ['a', 'b c', 'Übung.md']);
 });
 
-test('Never shared: keys by name and by content, whatever the capitals', () => {
+test('Never shared: keys by name and by content, whatever the capitals', async () => {
     for (const path of ['.env', 'a/.env.local', 'prod.env', '.ENV', '.git/config', 'a/.ssh/known_hosts', 'node_modules/x/a.js', 'AuthKey.p8', 'cert.PEM', 'id_rsa', 'id_ed25519.pub', '.npmrc', 'credentials.json', 'secrets.yaml', 'service-account-x.json']) assert.ok(isNever(path.split('/')), path);
     for (const path of ['environment.md', 'keys.md', 'a/id_card.md', 'secretsanta.md']) assert.ok(!isNever(path.split('/')), path);
-    assert.ok(hasKey(Buffer.from(`note\n${KEY}\n`)));
-    assert.ok(hasKey(Buffer.from('API_KEY=abcdefgh12345678ijklmnop')));
-    assert.ok(!hasKey(Buffer.from('The token: see the file of the project, and a secret = something')));
+    assert.ok(await hasKey(Buffer.from(`note\n${KEY}\n`)));
+    assert.ok(await hasKey(Buffer.from('API_KEY=abcdefgh12345678ijklmnop')));
+    assert.ok(!(await hasKey(Buffer.from('The token: see the file of the project, and a secret = something'))));
+});
+
+test('Keys are found in UTF-16 and wherever they stand in a large file', async () => {
+    const key = '-----BEGIN PRIVATE KEY-----\nabc\n';
+    for (const start of ['', '\ufeff', '\ufeffÜber mich\n']) {
+        const little = Buffer.from(start + key, 'utf16le');
+        assert.ok(await hasKey(little), 'little endian');
+        assert.ok(await hasKey(Buffer.from(little).swap16()), 'big endian');
+    }
+    const border = 256_000;
+    for (const at of [border - 60, border - 10, border, border + 990, 5_000_001]) {
+        for (const text of [key, KEY]) assert.ok(await hasKey(Buffer.concat([Buffer.alloc(at, '. '), Buffer.from(text), Buffer.alloc(2000, ' ')])), `${at} ${text}`);
+        assert.ok(await hasKey(Buffer.concat([Buffer.alloc(at + (at % 2), Buffer.from('. ', 'utf16le')), Buffer.from(key, 'utf16le')])), `${at} UTF-16`);
+    }
+    assert.ok(!(await hasKey(Buffer.alloc(6_000_000, 'Only words, no key. '))));
+});
+
+test('No file holds up the app, however it is made', async () => {
+    // With the old patterns 200 KB of the first took more than three seconds.
+    const spaces = ' '.repeat(20);
+    const units = ['token=', 'token=/', `token${spaces}`, `token"${spaces}:${spaces}"`, '-eyJaaaaaaaaaaaaaaaa', '-----BEGIN ', '-----BEGIN A ', '-sk-x ', 'a', ' ', '\0', 't\0o\0k\0e\0n\0=\0'];
+    for (const { unit, size } of [200_000, 3_000_000].flatMap((bytes) => units.map((unit) => ({ unit, size: bytes })))) {
+        let [last, longest, isOn] = [performance.now(), 0, true];
+        const look = () => {
+            const now = performance.now();
+            [longest, last] = [Math.max(longest, now - last), now];
+            if (isOn) setImmediate(look);
+        };
+        setImmediate(look);
+        const began = performance.now();
+        assert.equal(await hasKey(Buffer.alloc(size, unit)), false, JSON.stringify(unit));
+        const took = performance.now() - began;
+        isOn = false;
+        assert.ok(took < size / 1000 + 500, `${JSON.stringify(unit)} took ${took} ms`);
+        assert.ok(longest < 500, `${JSON.stringify(unit)} stood still for ${longest} ms`);
+    }
 });
 
 test('What steers Claude or can be run is recognized, also under a name that only looks different', () => {
@@ -213,6 +250,27 @@ test('Without asking only new, harmless files go in', async () => {
     assert.ok(!existsSync(join(pc.claude, '.claude/rules/harmless.md')));
 });
 
+test('Without asking only so much a day, the rest waits', async () => {
+    for (const freeADay of [{ files: 2, bytes: 1000 }, { files: 100, bytes: 10 }]) {
+        const { mac, pc, macId, pcId } = await pairedSides(freeADay);
+        const id = share(pc, macId, { canWrite: true });
+        pc.shares.store.set(macId, { isFree: true });
+        const send = (path: string) => mac.shares.remote.send(pcId, id, path, Buffer.from('12345'), '');
+        assert.deepEqual([await send('a.md'), await send('b.md'), await send('c.md')], ['written', 'written', 'waiting']);
+        assert.ok(!existsSync(join(pc.knowledge, 'c.md')));
+    }
+});
+
+test('What lies there and is larger than any file that can come is not read to compare it', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    const id = share(pc, macId, { canWrite: true });
+    truncateSync(put(join(pc.knowledge, 'huge.md')), MOST_FILE_SIZE + 1);
+    put(join(pc.knowledge, 'small.md'));
+    const file = { size: 1, hash: hashOf(Buffer.from('text')) };
+    assert.deepEqual(await mac.shares.remote.compare(pcId, id, [{ path: 'huge.md', ...file }, { path: 'small.md', ...file }]), [undefined, 'same']);
+    await assert.rejects(mac.shares.remote.send(pcId, id, 'huge.md', Buffer.from('new'), ''));
+});
+
 test('Large files arrive whole', async () => {
     const { mac, pc, macId, pcId } = await pairedSides();
     const id = share(pc, macId, { canRead: true });
@@ -248,9 +306,22 @@ test('Claude: reads freely what is shared, brings and sends only with the person
     assert.equal(out?.by, 'Some session');
     await mac.shares.desk.accept(out?.id ?? '', '');
     assert.equal((await pc.shares.desk.state()).tray[0]?.path, 'mine.md');
-    assert.match(await claude.send({ ...mac.caller, isMaster: true }, 'PC', 'knowledge', put(join(mac.knowledge, 'two.md')), 'sub/two.md'), /waits there/);
     for (let call = 0; call < 60; call++) await claude.list({ ...mac.caller, terminalId: 'busy' }, 'PC', '').catch(() => undefined);
     await assert.rejects(claude.list({ ...mac.caller, terminalId: 'busy' }, 'PC', ''), /Too many/);
+});
+
+test('Claude sends nothing before the click, even where new files are taken without asking', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    share(pc, macId, { canWrite: true });
+    pc.shares.store.set(macId, { isFree: true });
+    share(mac, pcId, { canRead: true });
+    const file = put(join(mac.knowledge, 'two.md'));
+    // Being the master once was a way around the click.
+    const master = { ...mac.caller, isMaster: true };
+    assert.match(await mac.shares.claude.send(master, 'PC', 'knowledge', file, 'sub/two.md'), /Not sent yet/);
+    assert.ok(!existsSync(join(pc.knowledge, 'sub/two.md')));
+    await mac.shares.desk.accept((await mac.shares.desk.state()).tray[0]?.id ?? '', '');
+    assert.equal(readFileSync(join(pc.knowledge, 'sub/two.md'), 'utf8'), 'text');
 });
 
 test('Rules: compared by name wherever they lie, taken over only by the person', async () => {
@@ -307,6 +378,23 @@ test('Accepted is only what could be seen: cut or not text, and it steers Claude
     const long = await pc.shares.desk.view(of('long.md'));
     assert.deepEqual([long.isCut, long.isBlocked], [true, false]);
     assert.match((await pc.shares.desk.view(of('turned.md'))).patch, /a⟨U\+202E⟩b⟨U\+200B⟩c/);
+});
+
+test('What cannot be seen is shown, emojis stay whole', async () => {
+    const { mac, pc, macId, pcId } = await pairedSides();
+    const id = share(pc, macId, { canWrite: true });
+    const tags = [...'obey'].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join('');
+    const emojis = '👩‍👩‍👧‍👦 🧑🏽‍💻 🏳️‍🌈 ❤️ 1️⃣ 🏴󠁧󠁢󠁥󠁮󠁧󠁿';
+    const viewOf = async (text: string) => {
+        await mac.shares.remote.send(pcId, id, 'CLAUDE.md', Buffer.from(text), '');
+        return pc.shares.desk.view((await pc.shares.desk.state()).tray[0]?.id ?? '');
+    };
+    const { patch } = await viewOf(`kind.${tags}\n🏴${tags}\u{e007f}\na\u00adb\u200dc\ufe0fd\u3164e\u061cf\u001bg\u{e0100}\n`);
+    assert.doesNotMatch(patch, /[\p{Cf}\p{Default_Ignorable_Code_Point}]/u);
+    for (const shown of ['kind.⟨U+E006F⟩⟨U+E0062⟩⟨U+E0065⟩⟨U+E0079⟩', '🏴⟨U+E006F⟩', 'a⟨U+00AD⟩b⟨U+200D⟩c⟨U+FE0F⟩d⟨U+3164⟩e⟨U+061C⟩f⟨U+001B⟩g⟨U+E0100⟩']) assert.ok(patch.includes(shown), shown);
+    const friendly = await viewOf(`${emojis}\r\n\tindented\n`);
+    assert.ok(friendly.patch.includes(`${emojis}\r\n+\tindented`));
+    assert.equal(friendly.isBlocked, false);
 });
 
 test('A folder that is itself for keys or for Git can neither be shared nor be a target', async () => {

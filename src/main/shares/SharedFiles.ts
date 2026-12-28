@@ -21,6 +21,9 @@ const LONGEST_HIT = 200;
 const SEARCHED_FILE = 1_000_000;
 const SEARCHES_A_MINUTE = 60;
 const MINUTE = 60_000;
+/** What a device may put here in a day without asking. Beyond that it waits, so it cannot fill the disk. */
+export const FREE_A_DAY = { files: 5000, bytes: 500_000_000 };
+const DAY = 24 * 3_600_000;
 /** Between two parts of a file. */
 const PART_WAITS = 60_000;
 
@@ -40,6 +43,7 @@ interface SharedFilesAccess {
     /** Something new waits for the person. */
     onWaiting: (deviceName: string) => void;
     onWritten: (deviceName: string, path: string) => void;
+    freeADay: { files: number; bytes: number };
 }
 
 /** The folders of this computer for the other devices. Every question is checked against what the person has set here. */
@@ -50,6 +54,7 @@ export class SharedFiles {
     private readonly wanted = new Map<string, { deviceId: string; folder: string; path: string; hash: string; by: string }>();
     private readonly open = new Map<string, Open>();
     private readonly searches = new Map<string, number[]>();
+    private readonly free = new Map<string, { since: number; files: number; bytes: number }>();
 
     constructor(devices: Devices, access: SharedFilesAccess) {
         this.devices = devices;
@@ -205,8 +210,17 @@ export class SharedFiles {
         this.wanted.delete(id);
         const data = readFileSync(arrived);
         rmSync(dirname(arrived), { recursive: true, force: true });
-        if (!wish || hashOf(data) !== wish.hash || hasKey(data)) throw new Error('refused');
+        if (!wish || hashOf(data) !== wish.hash || (await hasKey(data))) throw new Error('refused');
         return { outcome: await this.take(link, this.shareOf(link, { folder: wish.folder }, 'canWrite'), wish, data) };
+    }
+
+    /** Counts it right away: several files can arrive at the same time. */
+    private hasRoom(deviceId: string, size: number): boolean {
+        const last = this.free.get(deviceId);
+        const { since, files, bytes } = last && Date.now() - last.since < DAY ? last : { since: Date.now(), files: 0, bytes: 0 };
+        if (files >= this.access.freeADay.files || bytes + size > this.access.freeADay.bytes) return false;
+        this.free.set(deviceId, { since, files: files + 1, bytes: bytes + size });
+        return true;
     }
 
     private async take(link: Link, share: Share, { path, hash, by }: { path: string; hash: string; by: string }, data: Buffer): Promise<'written' | 'waiting'> {
@@ -217,7 +231,7 @@ export class SharedFiles {
         const place = folder.fullPath(path);
         const steers = isSteering(place, data);
         const note = { direction: 'in' as const, deviceId: link.id, deviceName, by, place: share.folder, files: [path] };
-        if (store.of(link.id).isFree && now === '' && isHarmless(place, data)) {
+        if (store.of(link.id).isFree && now === '' && isHarmless(place, data) && this.hasRoom(link.id, data.length)) {
             await folder.write(path, data, '');
             log.note({ ...note, outcome: 'written' });
             this.access.onWritten(deviceName, path);
