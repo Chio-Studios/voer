@@ -256,6 +256,7 @@ export class Devices {
     }
 
     private adopt(socket: TLSSocket, id: string, isDialer: boolean): Link {
+        const told = this.store.name;
         const link: Link = new Link(socket, {
             id,
             isDialer,
@@ -264,7 +265,11 @@ export class Devices {
             actions: this.actions,
             mayAsk: (from) => this.store.find(id) !== undefined && this.links.get(id) === from,
             times: this.times,
-            onUp: (up, introduction) => this.up(up, introduction),
+            onUp: (up, introduction) => {
+                this.up(up, introduction);
+                // Renamed after the hello: the connection that has heard of it may just have been given up for this one.
+                if (this.store.name !== told) up.tell('name', { name: this.store.name });
+            },
             onEvent: (from, name, body) => this.hear(from, name, body),
             onDown: (down, end) => this.down(down, end),
         });
@@ -527,16 +532,29 @@ export class Devices {
 
     /** There and back in both directions, and messages nobody has asked for. */
     async test(id: string): Promise<DeviceTest> {
-        const link = this.links.get(id);
+        let link = this.links.get(id);
         if (!link) throw new Error(t.devices.notConnected);
+        while (link) {
+            const result = await this.tryOut(link).catch(() => undefined);
+            if (result) return result;
+            link = await this.successor(link);
+        }
+        throw new Error(t.devices.noAnswer);
+    }
+
+    /** If both have called at the same moment, one of the two connections is given up, also while something is asked on it. */
+    private async successor(given: Link): Promise<Link | undefined> {
+        const next = this.links.get(given.id) ?? [...this.all].find((link) => link.id === given.id);
+        return next && next !== given && (await next.outcome) ? next : undefined;
+    }
+
+    private async tryOut(link: Link): Promise<DeviceTest> {
         const test = randomUUID();
         this.ticks.set(test, 0);
         try {
             const thereMs = await this.roundTrip(link);
             const { backMs } = await link.ask('test', { test });
             return { thereMs, backMs: Number(backMs) || 0, events: this.ticks.get(test) ?? 0, expected: TEST_EVENTS };
-        } catch {
-            throw new Error(t.devices.noAnswer);
         } finally {
             this.ticks.delete(test);
         }

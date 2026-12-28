@@ -187,6 +187,18 @@ test('Both directions: ask, answer and messages, no matter who has called', asyn
     await until(() => first.state().devices[0]?.name === 'Desk', 'new name back');
 });
 
+test('Both call each other at the same moment: what is asked or renamed meanwhile still arrives', async (context) => {
+    context.mock.method(Math, 'random', () => 0);
+    for (let round = 0; round < 12; round++) {
+        const { first, second } = await paired();
+        const results = await Promise.all([first, second].map(({ devices, state }) => devices.test(state().devices[0]?.id ?? '')));
+        for (const { events, expected } of results) assert.equal(events, expected);
+        first.devices.rename('Studio');
+        await until(() => second.state().devices[0]?.name === 'Studio', 'new name');
+        await Promise.all([first.devices.stop(), second.devices.stop()]);
+    }
+});
+
 test('Pairing: nothing is kept until both have confirmed', async () => {
     const [first, second] = [device('First'), device('Second')];
     await Promise.all([first.devices.switch(true), second.devices.switch(true)]);

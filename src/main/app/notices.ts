@@ -6,6 +6,7 @@ import { issueNotes } from '../github/issues.ts';
 import { LimitWatch } from './limits.ts';
 import { watchResult, watchTitle } from '../../shared/watch-words.ts';
 import type { Watch } from '../../shared/watches.ts';
+import { waitingAmount } from './waiting-amount.ts';
 import type { Windows } from './windows.ts';
 import { t } from '../../texts/index.ts';
 
@@ -32,8 +33,8 @@ export class Notices {
         this.windows = windows;
     }
 
-    countWaiting(sessions: SessionSummary[]): void {
-        app.setBadgeCount(sessions.filter((entry) => entry.state === 'asks' || entry.state === 'done').length);
+    countWaiting(state: Pick<Snapshot, 'sessions' | 'remotes'>): void {
+        app.setBadgeCount(waitingAmount(state));
     }
 
     attention(session: SessionSummary): void {

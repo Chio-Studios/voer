@@ -11,6 +11,8 @@ What is new in each version. The section of a version becomes the text of its re
 - **Sessions of the other device are easy to read:** they show whether they are working, finished, waiting for you or ready exactly like your own, with the same colors and the same movement. A sign with the name says which device they are on. Only without a connection they are gray
 - **States in every look:** in “Nordic calm”, “Light and plain” and “Dusk” the edge of a card shows its state and the color of its project too
 - **Which version is running:** the settings say at the top whether it is the version from GitHub or one you built, and from which folder. A built one now also says when GitHub has a newer version, and how to get it
+- **Waiting on the other device counts too:** the number at the top, ⌘J, the end of the day and the number on the app icon include sessions of a connected device
+- **Testing the connection right after pairing:** no longer says that the device did not answer when both have called each other at the same moment
 
 ## 0.2.0
 

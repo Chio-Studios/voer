@@ -124,6 +124,7 @@ interface SessionAccess {
     detail: (sessionId: string) => Promise<SessionDetail | null>;
     onRemotes: (remotes: RemoteSession[]) => void;
     onDetail: (detail: SessionDetail) => void;
+    isFocused: () => boolean;
 }
 
 /** Shows the own open sessions to the paired devices, and theirs here. */
@@ -135,6 +136,8 @@ export class SharedSessions {
     private readonly sent = new WeakMap<Link, string>();
     private readonly remotes = new Map<string, { sessions: SharedSession[]; isAway: boolean }>();
     private readonly details = new Map<string, SessionDetail>();
+    /** Finished over there and looked at here, with the time of its last line. */
+    private readonly seen = new Map<string, number>();
     private watching: string[] = [];
     private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -199,12 +202,31 @@ export class SharedSessions {
     }
 
     private remote(deviceId: string, session: SharedSession, isAway: boolean): RemoteSession {
-        return { ...session, key: remoteKey(deviceId, session.id), deviceId, deviceName: this.devices.nameOf(deviceId), isAway };
+        const key = remoteKey(deviceId, session.id);
+        return { ...session, state: session.state === 'done' && this.seen.has(key) ? 'ready' : session.state, key, deviceId, deviceName: this.devices.nameOf(deviceId), isAway };
+    }
+
+    /** Like an own session, a finished one is only waiting until someone has looked at it. The other device does not hear of it. */
+    seeWatched(): void {
+        const finished = this.list().filter(({ key, state }) => state === 'done' && this.watching.includes(key));
+        for (const { key, updatedAt } of finished) this.seen.set(key, updatedAt);
+        if (finished.length > 0) this.publish();
+    }
+
+    /** It has worked again since, perhaps while there was no connection. */
+    private forgetSeen(deviceId: string, sessions: SharedSession[]): void {
+        const wasAway = this.remotes.get(deviceId)?.isAway === true;
+        const known = new Map(sessions.map((session) => [remoteKey(deviceId, session.id), session]));
+        for (const [key, at] of this.seen) {
+            const session = known.get(key);
+            if (key.startsWith(`${deviceId}/`) && (session?.state !== 'done' || (wasAway && session.updatedAt !== at))) this.seen.delete(key);
+        }
     }
 
     /** Which sessions of others someone is looking at here. What is known of them is shown at once. */
     watch(keys: string[]): void {
         this.watching = keys.slice(0, MOST_WATCHED);
+        this.seeWatched();
         for (const key of this.watching) {
             const known = this.details.get(key);
             if (known) this.access.onDetail(known);
@@ -248,7 +270,10 @@ export class SharedSessions {
     }
 
     private take(link: Link, value: unknown): void {
-        this.remotes.set(link.id, { sessions: readShared(value), isAway: false });
+        const sessions = readShared(value);
+        this.forgetSeen(link.id, sessions);
+        this.remotes.set(link.id, { sessions, isAway: false });
+        if (this.access.isFocused()) this.seeWatched();
         this.publish();
     }
 
@@ -265,6 +290,7 @@ export class SharedSessions {
 
     private forget(id: string): void {
         this.remotes.delete(id);
+        this.forgetSeen(id, []);
         for (const key of [...this.details.keys()]) if (key.startsWith(`${id}/`)) this.details.delete(key);
         this.publish();
     }

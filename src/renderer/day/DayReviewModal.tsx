@@ -84,9 +84,9 @@ function SessionPart({ days }: { days: DayProject[] }) {
 }
 
 function OpenPart() {
-    const { sessions, terminals, github, projects, approvals } = useStore((state) => state.data);
+    const { sessions, remotes, terminals, github, projects, approvals } = useStore((state) => state.data);
     const colorOf = useColors();
-    const waiting = useMemo(() => waitingItems({ sessions, terminals, github }), [sessions, terminals, github]);
+    const waiting = useMemo(() => waitingItems({ sessions, remotes, terminals, github }), [sessions, remotes, terminals, github]);
     const unsaved = useMemo(() => unsavedProjects(projects), [projects]);
     const toCheck = approvals.filter((entry) => entry.state === 'open').length;
     return (

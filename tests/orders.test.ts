@@ -41,7 +41,7 @@ function side(name: string) {
     const world = { sessions: [] as SessionSummary[], terminals: [] as OpenTerminal[], projects: [] as Project[], status: 'idle', hasInput: false, delivered: [] as string[], started: [] as string[], orders: [] as Order[], unreal: [] as string[] };
     let orders: Orders | undefined = undefined as Orders | undefined;
     const devices = new Devices({ store, times, host: HOST, onChange: () => orders?.changed() });
-    const shared = new SharedSessions(devices, { state: () => ({ ...world, statuses: [], settings: { workspace: 'C:\\' } as Snapshot['settings'] }), detail: async (id) => ({ id, messages: [{ at: 1, from: 'claude', text: 'Built the map' }], steps: [], shots: [], ports: [] }), onRemotes: () => undefined, onDetail: () => undefined });
+    const shared = new SharedSessions(devices, { state: () => ({ ...world, statuses: [], settings: { workspace: 'C:\\' } as Snapshot['settings'] }), detail: async (id) => ({ id, messages: [{ at: 1, from: 'claude', text: 'Built the map' }], steps: [], shots: [], ports: [] }), onRemotes: () => undefined, onDetail: () => undefined, isFocused: () => true });
     const log = new OrderLog(join(folder, 'orders.json'), () => undefined);
     const outbox = new Outbox({
         statusNow: () => world.status,
