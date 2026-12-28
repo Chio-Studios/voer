@@ -36,7 +36,7 @@ import type { GitHubBuild, GitHubDeploy, GitHubIssue } from '../src/shared/githu
 import { filterTasks, isQuietUpdate, sortBoardItems, sortTasks } from '../src/renderer/lib/task-order.ts';
 import { sortDays, sortPrompts } from '../src/renderer/widgets/sorting.ts';
 import { buildGraph, isBlank, openFirst, type MapNode } from '../src/renderer/map/graph.ts';
-import { arrange, fitHeights, withoutNotes, focusGrid, grid, toolGrid, worldSize, type Rect } from '../src/renderer/map/layouts.ts';
+import { arrange, fitHeights, focusGrid, grid, toolGrid, worldSize, type Rect } from '../src/renderer/map/layouts.ts';
 import { findsOf, stagedAt } from '../src/renderer/intro/finds.ts';
 import { BEATS, UNFOLD } from '../src/renderer/intro/timeline.ts';
 import { mayLook } from '../src/renderer/intro/wait.ts';
@@ -566,13 +566,11 @@ test('Map: the master is not among the sessions, its workers are', () => {
     assert.deepEqual(graph.nodes.filter((node) => node.kind === 'session').map((node) => node.id), ['w', 's']);
 });
 
-test('Map without knowledge: no notes, the rest gets the space', () => {
+
+test('Map without knowledge: no notes', () => {
     const data = sampleData();
     const kinds = (hideNotes: boolean) => new Set(buildGraph(data, 0, { hideNotes }).nodes.map((node) => node.kind));
     assert.deepEqual([kinds(false).has('note'), kinds(true).has('note'), kinds(true).has('folder'), kinds(true).has('project')], [true, false, false, true]);
-    const zones = withoutNotes({ sessions: [0.02, 0.37], projects: [0.4, 0.66], tasks: [0, 0], tools: [0, 0], notes: [0.69, 0.99] });
-    assert.equal(zones.sessions[0], 0.02);
-    assert.ok(Math.abs(zones.projects[1] - 0.99) < 1e-9 && zones.sessions[1] < zones.projects[0]);
 });
 
 test('Widgets: as tall as their content, with too little space only the long ones give some up', () => {

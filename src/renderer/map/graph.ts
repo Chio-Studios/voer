@@ -12,6 +12,7 @@ import { needsYou, openTabs, STATE_TEXT } from '../lib/tabs.ts';
 import { isStuck, teamChips, workersOf, workerText } from '../lib/team.ts';
 import { pullReason } from '../lib/waiting.ts';
 import { filterTasks, isPull, isQuietUpdate, sortTasks, type TaskFilter, type TaskOrder } from '../lib/task-order.ts';
+import { NO_PLACES, type Places, type Seat } from './places.ts';
 import { byAlphabet, dateFormat } from '../../shared/words.ts';
 import { t } from '../../texts/index.ts';
 
@@ -101,6 +102,7 @@ export interface Graph {
     neighbors: Map<string, Set<string>>;
     /** All open issues and PRs, including those hidden on the map. */
     openTasks: number;
+    places: Places;
 }
 
 export const mixNames = (): [short: string, name: string][] => [
@@ -419,8 +421,18 @@ export function isBlank({ projectsAt, projects, sessions, terminals }: Pick<Snap
     return projectsAt > 0 && projects.length === 0 && sessions.every((session) => session.state === 'ended' || session.id === master);
 }
 
+/** Everything on the map that has a place as a session: own ones, those of other devices, and plain terminals. */
+export function seatsOf({ sessions, remotes, terminals }: Pick<Snapshot, 'sessions' | 'remotes' | 'terminals'>): Seat[] {
+    const open = new Set(sessions.filter(({ state }) => state !== 'ended').map(({ id }) => id));
+    return [
+        ...sessions.map(({ id, state, lead, startedAt, updatedAt }) => ({ id, state, startedAt, updatedAt, isOpen: state !== 'ended' || (lead !== undefined && open.has(lead)) })),
+        ...remotes.map(({ key, state, startedAt, updatedAt, deviceId, isAway }) => ({ id: key, state, startedAt, updatedAt, isOpen: state !== 'ended', device: { id: deviceId, isAway } })),
+        ...terminals.filter(({ kind }) => kind === 'shell').map(({ id }) => ({ id, state: 'ready' as const, startedAt: Number.MAX_SAFE_INTEGER, updatedAt: 0, isOpen: true })),
+    ];
+}
+
 /** `hideEnded` leaves out ended sessions, except `keep`, which is currently open. */
-export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false, keep = '', hideTasks = false, hideNotes = false, tools = [] as Tool[], resumable = new Set<string>(), taskChoice = ALL_TASKS } = {}): Graph {
+export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false, keep = '', hideTasks = false, hideNotes = false, tools = [] as Tool[], resumable = new Set<string>(), taskChoice = ALL_TASKS, places = NO_PLACES } = {}): Graph {
     const { workspace } = data.settings;
     const known = new Set(data.projects.map((project) => project.path));
     const terminals = new Map(data.terminals.map((terminal) => [terminal.sessionId, terminal.project]));
@@ -461,7 +473,7 @@ export function buildGraph(data: Snapshot, now = Date.now(), { hideEnded = false
         if (color && node.kind !== 'tool') node.color = color;
     }
     [...nodes].sort((a, b) => byAlphabet(b.content.title, a.content.title)).forEach((node, index) => (node.metrics.name = index));
-    return { nodes, byId, edges: valid, neighbors, openTasks: hideTasks ? 0 : data.github.pulls.length + data.github.issues.length };
+    return { nodes, byId, edges: valid, neighbors, openTasks: hideTasks ? 0 : data.github.pulls.length + data.github.issues.length, places };
 }
 
 /** Largest value first; open sessions win a tie. */

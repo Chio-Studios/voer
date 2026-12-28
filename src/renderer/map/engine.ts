@@ -1,6 +1,6 @@
 import { isControl, isWidgetHandle, scrollerOf, WheelGesture, zoomDelta } from '../lib/scroll.ts';
 import { panFor, sounds, zoomSound } from '../lib/sound.ts';
-import { approach, screenRect, type Lens } from './attention.ts';
+import { approach, distanceTo, screenRect, type Lens } from './attention.ts';
 import { Card } from './card.ts';
 import { isWaiting, sorted, type Graph, type MapNode } from './graph.ts';
 import { arrange, defaultHub, ROW, ROW_GAP, TABLE_HEAD, type Arrangement, type Rect, worldSize } from './layouts.ts';
@@ -11,12 +11,17 @@ import { MapDrag } from './MapDrag.ts';
 import { closestTo, neighborOf, settle, spread } from './motion.ts';
 import { getOptions, type MapOptions } from './options.ts';
 import { carried, halt, setOff } from './moves.ts';
+import { NO_PLACES, type Places } from './places.ts';
 import { isStill } from './still.ts';
 import { Painter, type Current } from './Painter.ts';
 import { centerOf, isOpenFolder, ROW_BLOOM, type Hooks, type Item, type Label, type MapSurfaces, type Scene } from './scene.ts';
 import { t } from '../../texts/index.ts';
 
 const MIN_ZOOM = 0.7;
+/** Between two cards the mouse is still on them. */
+const BESIDE = 24;
+const LEFT_FOR = 350;
+const YOUNG = 8000;
 const TOUR_STEP = 3200;
 const TOUR_PAUSE = 4000;
 /** At this width a widget shows everything, a click no longer has to bring it closer. */
@@ -34,7 +39,7 @@ const BLOOM: Record<MapNode['kind'], { w: number; h: number }> = { session: { w:
 /** The map: arranges, moves, enlarges under the lens and draws the connections. */
 export class MapEngine {
     private readonly camera = new MapCamera();
-    private graph: Graph = { nodes: [], byId: new Map(), edges: [], neighbors: new Map(), openTasks: 0 };
+    private graph: Graph = { nodes: [], byId: new Map(), edges: [], neighbors: new Map(), openTasks: 0, places: NO_PLACES };
     private options: MapOptions = getOptions();
     private arrangement: Arrangement = { targets: new Map(), labels: [], rings: [], columns: [] };
     private readonly items = new Map<string, Item>();
@@ -49,6 +54,12 @@ export class MapEngine {
     private readonly drag: MapDrag;
     private scroll = 0;
     private frame = 0;
+    /** What was last said about the sessions, and how they lay when the hand came. */
+    private fresh: Graph | undefined;
+    private kept: { places: Places; open: MapNode[] } | undefined;
+    private hub = '';
+    private readonly bornAt = performance.now();
+    private catching: ReturnType<typeof setTimeout> | undefined;
     /** The frame before asked for this one. */
     private isRunning = false;
     private last = 0;
@@ -94,6 +105,7 @@ export class MapEngine {
 
     dispose(): void {
         this.stop.abort();
+        clearTimeout(this.catching);
         cancelAnimationFrame(this.frame);
     }
 
@@ -111,9 +123,63 @@ export class MapEngine {
 
     setGraph(graph: Graph): void {
         const { targets, table } = this.arrangement;
-        this.graph = graph;
+        this.fresh = graph;
+        this.graph = this.isResting ? this.asBefore(graph) : graph;
+        if (this.graph === graph) this.kept = undefined;
         this.rearrange(false);
         if (!table && !isStill()) this.setOff(targets);
+        this.settleMoved();
+    }
+
+    /** Center of the orbit. What it was at first stays it, otherwise every step of a session could turn everything around. */
+    private get center(): string {
+        const { hub } = this.options;
+        if (hub) return hub;
+        if (!this.graph.byId.has(this.hub)) this.hub = defaultHub(this.graph);
+        return this.hub;
+    }
+
+    /** The hand is on the sessions, with the mouse or the arrow keys. Then none of them may slip away from under it. */
+    private get isResting(): boolean {
+        // At the start everything still has to find its place.
+        if (this.isYoung || this.arrangement.table || this.window.isOpen || this.isGuided) return false;
+        if (this.focused && this.items.get(this.focused)?.node.kind === 'session') return true;
+        const { pointer } = this;
+        return pointer !== undefined && [...this.items.values()].some(({ node, isShown, base }) => node.kind === 'session' && isShown && distanceTo(base, pointer.x, pointer.y) < BESIDE);
+    }
+
+    /** The same sessions on the same places as when the hand came, only with their new content. */
+    private asBefore(graph: Graph): Graph {
+        this.kept ??= { places: this.graph.places, open: this.graph.nodes.filter((node) => node.kind === 'session' && node.isOpen) };
+        const { places, open } = this.kept;
+        const gone = open.filter(({ id }) => !graph.byId.has(id));
+        const staying = new Set(open.map(({ id }) => id));
+        // A new one would make all cards lower, it can wait until the hand is gone.
+        const nodes = [...graph.nodes.filter((node) => node.kind !== 'session' || !node.isOpen || staying.has(node.id)), ...gone];
+        return { ...graph, nodes, byId: new Map(nodes.map((node) => [node.id, node])), places: { ...places, staying } };
+    }
+
+    private get isYoung(): boolean {
+        return performance.now() - this.bornAt < YOUNG;
+    }
+
+    /** Cards used to be remembered by how far they were moved. That is turned into their place once, from then on they stay there. */
+    private settleMoved(): void {
+        if (this.isYoung || this.options.layout !== 'map' || this.kept) return;
+        const { width, height } = this.camera.world;
+        for (const [id, { isPlace }] of Object.entries(this.options.moved)) {
+            const rect = isPlace ? undefined : this.arrangement.targets.get(id)?.rect;
+            if (rect) this.hooks.onMove(id, { x: rect.x / width, y: rect.y / height, isPlace: true });
+        }
+    }
+
+    /** The hand has left: what has been waiting is made up for. */
+    private catchUp(): void {
+        if (!this.kept || this.catching || this.isResting) return;
+        this.catching = setTimeout(() => {
+            this.catching = undefined;
+            if (this.kept && this.fresh && !this.isResting) this.setGraph(this.fresh);
+        }, LEFT_FOR);
     }
 
     /** Cards that changed places are carried over the others. Everything else, such as another view, simply glides. */
@@ -266,7 +332,7 @@ export class MapEngine {
     }
 
     private rearrange(isInstant: boolean): void {
-        this.arrangement = arrange(this.graph, this.options, this.camera.world);
+        this.arrangement = arrange(this.graph, { ...this.options, hub: this.center }, this.camera.world);
         for (const [id, item] of this.items) {
             const node = this.graph.byId.get(id);
             const target = this.arrangement.targets.get(id);
@@ -350,6 +416,7 @@ export class MapEngine {
         const seconds = this.isRunning && gap > 0 ? Math.min(0.05, gap) : 0.016;
         this.last = now;
         const isCalm = isStill();
+        this.catchUp();
         // Without movement the flight is over after one step and the destination forgotten afterwards.
         const { arriving } = this.camera;
         const isFlying = this.camera.fly(seconds, isCalm);
@@ -506,7 +573,7 @@ export class MapEngine {
         const pressed = this.items.get(id);
         if (pressed?.node.kind === 'tool' && pressed.w >= READABLE) return;
         // In the orbit the first click brings something to the center, the second opens it.
-        if (this.options.layout === 'orbit' && id !== (this.options.hub || defaultHub(this.graph))) {
+        if (this.options.layout === 'orbit' && id !== this.center) {
             const item = this.items.get(id);
             sounds.playSunburstRecenter(item ?? null, item ? panFor(item.base.x, this.camera.size.width) : 0);
             this.focus(undefined);

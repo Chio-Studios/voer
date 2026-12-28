@@ -319,8 +319,20 @@
         display: block !important;
     }
 }
+/* What the session says comes before the mix of its tools. */
+@container card (max-height: 208px) {
+    .card.session .mix.lod2 {
+        display: none !important;
+    }
+}
 @container card (min-width: 260px) and (min-height: 236px) {
     .lod3 {
+        display: block !important;
+    }
+}
+/* What is going on in a project fits into less width than a list of tools. */
+@container card (min-width: 210px) and (min-height: 236px) {
+    .card.project .lod3 {
         display: block !important;
     }
 }

@@ -27,7 +27,7 @@ export interface Hooks {
     onMenu: (node: MapNode, x: number, y: number) => void;
     /** The dragged widget now lies on another's place, without arguments the dragging is over. */
     onSwap: (moved?: string, over?: string) => void;
-    onMove: (id: string, shift: { x: number; y: number }) => void;
+    onMove: (id: string, place: { x: number; y: number; isPlace: true }) => void;
     /** The window in front of the map is far enough away to leave it. */
     onLeave: () => void;
     /** Where and how large the window is while zooming; `undefined` if it fills the area. */

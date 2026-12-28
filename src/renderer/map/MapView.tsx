@@ -13,7 +13,8 @@ import { MapEngine } from './engine.ts';
 import { CARD_AT } from './HeldWindow.ts';
 import type { Stage } from './scene.ts';
 import { setHud } from './focus.ts';
-import { buildGraph } from './graph.ts';
+import { buildGraph, seatsOf } from './graph.ts';
+import { PlaceBook, readPlaces } from './places.ts';
 import { useNow } from '../lib/useNow.ts';
 import { useWidth } from '../workspace/useWidth.ts';
 import { cardOf, widgetOf } from '../widgets/hosts.ts';
@@ -70,6 +71,9 @@ function placeWindow(area: HTMLElement, stage: Stage | undefined): void {
     main.style.setProperty('--flow-height', `${((height * share) / scale).toFixed(1)}px`);
 }
 
+const PLACES = 'map-places';
+const book = new PlaceBook(readPlaces(localStorage.getItem(PLACES)));
+
 export function MapView() {
     const box = useRef<HTMLDivElement>(null);
     const cards = useRef<HTMLDivElement>(null);
@@ -87,7 +91,7 @@ export function MapView() {
     const hasCards = hasWidgets && options.layout === 'map';
     const hasColumns = hasWidgets && !hasCards;
     const isWide = outerWidth >= BOTH_SIDES;
-    const { sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals } = data;
+    const { sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, ready } = data;
     const hideEnded = !options.ended;
     const hideNotes = !options.notes && !(options.layout === 'table' && options.table === 'note');
     const keep = hideEnded && view ? nodeOf(view) : '';
@@ -97,7 +101,9 @@ export function MapView() {
     const now = useNow(30_000);
     const workplaces = useStore((state) => state.workplaces);
     const resumeKey = useMemo(() => [...resumable(workplaces, sessions, projects)].join('\n'), [workplaces, sessions, projects]);
-    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.taskFilter, showsUpdates: options.showsUpdates } }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey]);
+    const places = useMemo(() => book.update(seatsOf({ sessions, remotes, terminals }), ready, Date.now()), [sessions, remotes, terminals, ready, now]);
+    const graph = useMemo(() => buildGraph({ ...getState().data, sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals }, now, { hideEnded, keep, hideTasks: !options.tasks, hideNotes, tools, resumable: new Set(resumeKey.split('\n')), taskChoice: { order: options.taskOrder, filter: options.taskFilter, showsUpdates: options.showsUpdates }, places }), [sessions, remotes, orders, terminals, projects, notes, github, settings, statuses, builds, services, approvals, hideEnded, keep, options.tasks, options.taskOrder, options.taskFilter, options.showsUpdates, hideNotes, tools, now, resumeKey, places]);
+    useEffect(() => localStorage.setItem(PLACES, JSON.stringify(places)), [places]);
 
     useEffect(() => {
         if (!box.current || !cards.current || !labels.current || !pills.current || !back.current || !front.current) return;
