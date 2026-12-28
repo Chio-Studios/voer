@@ -22,6 +22,11 @@ function PlanList({ plan, chosen, onChoose }: { plan: TransferPlan; chosen: Set<
     const same = plan.files.length - open.length;
     // What steers Claude is chosen one by one.
     const easy = open.filter(({ isSteering }) => !isSteering);
+    const allLabel = t.shares.chooseAll(easy.length, open.length - easy.length);
+    const chooseAll = (isOn: boolean) => {
+        const single = open.filter(({ path, isSteering }) => isSteering && chosen.has(path));
+        onChoose(new Set([...(isOn ? easy : []), ...single].map(({ path }) => path)));
+    };
     const toggle = (path: string, isOn: boolean) => {
         const next = new Set(chosen);
         if (isOn) next.add(path);
@@ -36,8 +41,8 @@ function PlanList({ plan, chosen, onChoose }: { plan: TransferPlan; chosen: Set<
                     {easy.length > 1 && (
                         <li>
                             <label>
-                                <CheckInput aria-label={t.shares.fileCount(easy.length)} isOn={easy.every(({ path }) => chosen.has(path))} isPartly={chosen.size > 0} onChange={(isOn) => onChoose(new Set(isOn ? easy.map(({ path }) => path) : []))} />
-                                <span>{t.shares.fileCount(easy.length)}</span>
+                                <CheckInput aria-label={allLabel} isOn={easy.every(({ path }) => chosen.has(path))} isPartly={easy.some(({ path }) => chosen.has(path))} onChange={chooseAll} />
+                                <span>{allLabel}</span>
                             </label>
                         </li>
                     )}

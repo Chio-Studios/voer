@@ -54,6 +54,7 @@ export const shares: typeof Form = {
     steering: 'steers Claude or can be run',
     held: (amount: string | number) => `Stays where it is: ${amount}`,
     reasons: { secret: 'key or login', private: 'private', excluded: 'not shared', large: 'too large', link: 'link', unreadable: 'not readable', many: 'too many' },
+    chooseAll: (easy: string | number, single: string | number) => (Number(single) === 0 ? `All ${easy} files` : `${easy} files at once, ${single} more only one by one (${Number(single) === 1 ? 'steers' : 'steer'} Claude or can be run)`),
     nothingToDo: 'Everything is the same already.',
     sendNow: (amount: string | number, device: string | number) => `Send ${amount} to ${device}`,
     fetchNow: (amount: string | number) => `Fetch ${amount} and look at them`,
