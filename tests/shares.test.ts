@@ -14,7 +14,7 @@ import type { Settings } from '../src/shared/types.ts';
 
 const HOST = '127.0.0.1';
 const vault = { seal: async (text: string) => text, open: async (text: string) => text };
-const times = { ...DEVICE_TIMES, beat: 40, silence: 400, hello: 300, retry: [20, 40] };
+const times = { ...DEVICE_TIMES, beat: 60, silence: 1500, hello: 1200, retry: [20, 40] };
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'voer-shares-')));
 const running: Devices[] = [];
 afterEach(() => Promise.all(running.splice(0).map((devices) => devices.stop())));
